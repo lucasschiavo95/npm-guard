@@ -1,0 +1,105 @@
+import { dirname, resolve } from "node:path";
+import { cacheTtlMs, loadCache, saveCache } from "./cache.js";
+import { isAllowed, loadConfig } from "./config.js";
+import { parseLockfile, type LockDep, type SkippedDep } from "./lockfile.js";
+import { mapLimit } from "./pool.js";
+import { scanPackage } from "./scan.js";
+import type { Report } from "./types.js";
+
+export type Status = "primeiro-scan" | "novo" | "atualizado" | "igual";
+
+export interface Entry {
+  dep: LockDep;
+  status: Status;
+  prevVersion?: string;
+  report?: Report;
+  error?: string;
+  fromCache: boolean;
+  allowed: boolean;
+}
+
+export interface ScanResult {
+  lockfile: string;
+  entries: Entry[];
+  skipped: SkippedDep[];
+}
+
+export interface LockScanOptions {
+  concurrency: number;
+  useCache: boolean;
+  prodOnly: boolean;
+  onProgress?: (done: number, total: number) => void;
+}
+
+/** Comparação simples de versões semver (suficiente para escolher "a maior"). */
+function cmp(a: string, b: string): number {
+  const [pa, preA = ""] = a.split("-", 2);
+  const [pb, preB = ""] = b.split("-", 2);
+  const na = pa.split(".").map(Number), nb = pb.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((na[i] ?? 0) !== (nb[i] ?? 0)) return (na[i] ?? 0) - (nb[i] ?? 0);
+  if (preA === preB) return 0;
+  return preA === "" ? 1 : preB === "" ? -1 : preA < preB ? -1 : 1;
+}
+
+export async function scanLockfile(lockPath: string, opts: LockScanOptions): Promise<ScanResult> {
+  const abs = resolve(lockPath);
+  const parsed = parseLockfile(abs);
+  const deps = opts.prodOnly ? parsed.deps.filter((d) => !d.dev) : parsed.deps;
+  const cfg = loadConfig(dirname(abs));
+  const cache = loadCache();
+  const snapshot = cache.snapshots[abs];
+
+  const entries: Entry[] = deps.map((dep) => {
+    let status: Status = "primeiro-scan";
+    let prevVersion: string | undefined;
+    if (snapshot) {
+      const seen = snapshot[dep.name];
+      if (!seen) status = "novo";
+      else if (seen.includes(dep.version)) status = "igual";
+      else {
+        status = "atualizado";
+        prevVersion = [...seen].sort(cmp).at(-1);
+      }
+    }
+    return { dep, status, prevVersion, fromCache: false, allowed: false };
+  });
+
+  let done = 0;
+  await mapLimit(entries, opts.concurrency, async (e) => {
+    // A integridade do lockfile entra na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
+    const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
+    const hit = cache.reports[key];
+    const fresh = hit && Date.now() - hit.at < cacheTtlMs;
+    // Um pacote atualizado precisa do diff; só reaproveita o cache se ele já foi comparado com a mesma versão.
+    const usable = opts.useCache && fresh && (e.status !== "atualizado" || hit.diffedFrom === e.prevVersion);
+    try {
+      if (usable) {
+        e.report = hit.report;
+        e.fromCache = true;
+      } else {
+        e.report = await scanPackage(`${e.dep.name}@${e.dep.version}`, {
+          metadataOnly: e.dep.platformSpecific,
+          lockIntegrity: e.dep.integrity,
+          diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
+        });
+        e.report.findings = e.report.findings.slice(0, 60);
+        cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom: e.status === "atualizado" ? e.prevVersion : undefined };
+      }
+      // Aprovar não silencia divergência de integridade: isso nunca é "comportamento esperado".
+      const tampered = e.report.signals.some((s) => s.id.endsWith("mismatch"));
+      e.allowed = isAllowed(cfg, e.dep.name, e.dep.version) && !tampered;
+    } catch (err) {
+      e.error = (err as Error).message;
+    }
+    opts.onProgress?.(++done, entries.length);
+  });
+
+  // Novo snapshot: base do diff automático no próximo scan.
+  const snap: Record<string, string[]> = {};
+  for (const { dep } of entries) (snap[dep.name] ??= []).push(dep.version);
+  cache.snapshots[abs] = snap;
+  saveCache(cache);
+
+  entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
+  return { lockfile: abs, entries, skipped: parsed.skipped };
+}

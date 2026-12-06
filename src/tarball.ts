@@ -1,0 +1,70 @@
+import { createHash } from "node:crypto";
+import { fetchRetry } from "./http.js";
+import { gunzipSync } from "node:zlib";
+
+export interface SourceFile {
+  path: string;
+  content: string;
+}
+
+const SCAN_EXT = /\.(c|m)?js$/i;
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+
+export async function downloadTarball(url: string): Promise<Buffer> {
+  const res = await fetchRetry(url);
+  if (!res.ok) throw new Error(`Falha ao baixar tarball (${res.status})`);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** Confere o hash sha512 contra o `dist.integrity` publicado no registry. */
+export function verifyIntegrity(buf: Buffer, integrity?: string): boolean | null {
+  if (!integrity?.startsWith("sha512-")) return null;
+  const actual = createHash("sha512").update(buf).digest("base64");
+  return `sha512-${actual}` === integrity;
+}
+
+const str = (b: Buffer, start: number, end: number) =>
+  b.toString("utf8", start, end).replace(/\0.*$/s, "");
+
+/**
+ * Leitor de tar mínimo (formato ustar + extensões PAX/GNU de nome longo).
+ * Feito à mão de propósito: uma ferramenta de segurança deve ter poucas
+ * dependências, e nada é extraído para o disco (evita path traversal).
+ */
+export function extractJsFiles(tgz: Buffer): SourceFile[] {
+  const tar = gunzipSync(tgz);
+  const files: SourceFile[] = [];
+  let offset = 0;
+  let longName: string | null = null;
+  let paxPath: string | null = null;
+
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512);
+    if (header.every((b) => b === 0)) break; // fim do arquivo
+
+    const size = parseInt(str(header, 124, 136).trim() || "0", 8);
+    const type = String.fromCharCode(header[156] || 48);
+    const prefix = str(header, 345, 500);
+    let name = str(header, 0, 100);
+    if (prefix) name = `${prefix}/${name}`;
+
+    const dataStart = offset + 512;
+    const data = tar.subarray(dataStart, dataStart + size);
+    offset = dataStart + Math.ceil(size / 512) * 512;
+
+    if (type === "L") { longName = str(data, 0, data.length); continue; }
+    if (type === "x") {
+      const m = /\d+ path=([^\n]+)\n/.exec(data.toString("utf8"));
+      if (m) paxPath = m[1];
+      continue;
+    }
+
+    const path = (paxPath ?? longName ?? name).replace(/^package\//, "");
+    longName = paxPath = null;
+
+    if ((type === "0" || type === "\0") && SCAN_EXT.test(path) && size <= MAX_FILE_BYTES) {
+      files.push({ path, content: data.toString("utf8") });
+    }
+  }
+  return files;
+}

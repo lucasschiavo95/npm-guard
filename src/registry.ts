@@ -1,0 +1,65 @@
+import { fetchRetry } from "./http.js";
+
+const REGISTRY = "https://registry.npmjs.org";
+const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
+
+export interface VersionMeta {
+  version: string;
+  scripts?: Record<string, string>;
+  repository?: { url?: string } | string;
+  deprecated?: string;
+  dist: { tarball: string; integrity?: string; attestations?: unknown };
+}
+
+export interface Packument {
+  name: string;
+  "dist-tags": Record<string, string>;
+  versions: Record<string, VersionMeta>;
+  time: Record<string, string>;
+  maintainers?: { name: string }[];
+}
+
+export function parseSpec(spec: string): { name: string; version?: string } {
+  const at = spec.lastIndexOf("@");
+  if (at > 0) return { name: spec.slice(0, at), version: spec.slice(at + 1) };
+  return { name: spec };
+}
+
+// Vários pacotes do lockfile compartilham o mesmo nome em versões diferentes:
+// guardamos a promessa para baixar cada packument uma única vez por execução.
+const packumentCache = new Map<string, Promise<Packument>>();
+
+export function fetchPackument(name: string): Promise<Packument> {
+  let p = packumentCache.get(name);
+  if (!p) {
+    p = (async () => {
+      const res = await fetchRetry(`${REGISTRY}/${name.replace("/", "%2f")}`);
+      if (res.status === 404) throw new Error(`Pacote "${name}" não existe no npm.`);
+      if (!res.ok) throw new Error(`Registry respondeu ${res.status} para ${name}`);
+      return (await res.json()) as Packument;
+    })();
+    packumentCache.set(name, p);
+    p.catch(() => packumentCache.delete(name)); // não guarda falhas
+  }
+  return p;
+}
+
+export async function fetchWeeklyDownloads(name: string): Promise<number | null> {
+  try {
+    const res = await fetchRetry(`${DOWNLOADS}/${name}`, 2);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { downloads?: number };
+    return data.downloads ?? null;
+  } catch {
+    return null; // sem rede para a API de downloads: segue sem esse sinal
+  }
+}
+
+/** Versão publicada imediatamente antes de `version`, pela ordem de publicação. */
+export function previousVersion(p: Packument, version: string): string | null {
+  const ordered = Object.keys(p.versions)
+    .filter((v) => p.time[v])
+    .sort((a, b) => Date.parse(p.time[a]) - Date.parse(p.time[b]));
+  const i = ordered.indexOf(version);
+  return i > 0 ? ordered[i - 1] : null;
+}
