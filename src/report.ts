@@ -38,12 +38,14 @@ export function printScan(r: ScanResult, minLevel: number): void {
   const shown = ok.filter((e) => !e.allowed && RANK[e.report!.level] >= minLevel);
 
   console.log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
-  const parts = [`${r.entries.length} pacotes`, `${cached} do cache`];
+  const parts = r.baseMode
+    ? [`${r.entries.length} novo(s) ou alterado(s) de ${r.totalInLock}`, `${cached} do cache`]
+    : [`${r.entries.length} pacotes`, `${cached} do cache`];
   if (allowed) parts.push(`${allowed} aprovados`);
   if (metaOnly) parts.push(`${metaOnly} só metadados (binários por plataforma)`);
   console.log(c.dim(parts.join(" · ")));
 
-  const first = r.entries.length > 0 && r.entries.every((e) => e.status === "primeiro-scan");
+  const first = !r.baseMode && r.entries.length > 0 && r.entries.every((e) => e.status === "primeiro-scan");
   if (first) console.log(c.dim("Primeiro scan deste lockfile: nas próximas vezes, pacotes atualizados serão comparados com a versão anterior."));
 
   if (!shown.length) console.log(`\n${c.green("Nenhum pacote pede atenção.")}`);
@@ -74,4 +76,55 @@ export function printScan(r: ScanResult, minLevel: number): void {
     console.log();
   }
   console.log(c.dim("Aviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.\n"));
+}
+
+const ICON = { ALTO: "🔴", "MÉDIO": "🟡", BAIXO: "🟢" } as const;
+// O lockfile de um PR pode ser escrito por qualquer pessoa: nada que venha dele entra no Markdown sem sanitizar
+// (evita links, imagens, menções @usuario, referências #123 e HTML injetados no comentário).
+const esc = (t: string) =>
+  t.replace(/[\r\n]+/g, " ").replace(/[&\\`*_\[\]<>|!~@:#]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+/** Para texto dentro de `código`: só impede que o trecho "escape" do code span. */
+const code = (t: string) => "`" + t.replace(/[`|\r\n<>]/g, "'") + "`";
+
+/** Relatório para comentário de PR / GitHub Step Summary. O marcador permite atualizar o mesmo comentário. */
+export function renderMarkdown(r: ScanResult, minLevel: number): string {
+  const ok = r.entries.filter((e) => e.report);
+  const errors = r.entries.filter((e) => e.error);
+  const allowed = ok.filter((e) => e.allowed).length;
+  const shown = ok.filter((e) => !e.allowed && RANK[e.report!.level] >= minLevel);
+  const out: string[] = ["<!-- npm-guard -->", "## 🛡️ npm-guard", ""];
+
+  out.push(
+    r.baseMode
+      ? `Analisei **${r.entries.length}** dependência(s) nova(s) ou alterada(s) por este PR (de ${r.totalInLock} no lockfile).`
+      : `Analisei **${r.entries.length}** dependência(s).`,
+  );
+  if (allowed) out.push(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`);
+  out.push("");
+
+  if (!shown.length) out.push("✅ **Nenhuma dependência pede atenção.**", "");
+  else {
+    out.push(`**${shown.length} dependência(s) pedem atenção:**`, "", "| Risco | Pacote | Mudança | Motivos |", "|---|---|---|---|");
+    for (const e of shown) {
+      const rep = e.report!;
+      const change = e.status === "novo" ? "nova" : e.status === "atualizado" ? `atualizada de ${esc(e.prevVersion ?? "?")}` : "—";
+      const reasons = rep.signals.slice(0, 4).map((s) => esc(s.reason)).join("<br>") || "—";
+      const more = rep.signals.length > 4 ? `<br>… e mais ${rep.signals.length - 4}` : "";
+      out.push(`| ${ICON[rep.level]} ${rep.level} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`);
+    }
+    out.push("", "Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.", "");
+  }
+
+  if (r.skipped.length) {
+    out.push(`<details><summary>${r.skipped.length} dependência(s) <b>não analisada(s)</b></summary>`, "");
+    for (const s of r.skipped.slice(0, 20)) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${esc(s.reason)}`);
+    out.push("", "</details>", "");
+  }
+  if (errors.length) {
+    out.push(`⚠️ ${errors.length} pacote(s) com erro de rede; rode o job de novo.`, "");
+    for (const e of errors.slice(0, 5)) out.push(`- ${code(`${e.dep.name}@${e.dep.version}`)}: ${esc(e.error ?? "")}`);
+    out.push("");
+  }
+  out.push("<sub>Heurística, não garantia: pontuação alta pede revisão manual; baixa não prova que é seguro.</sub>");
+  return out.join("\n") + "\n";
 }

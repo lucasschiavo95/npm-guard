@@ -9,6 +9,7 @@ export interface SourceFile {
 
 const SCAN_EXT = /\.(c|m)?js$/i;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
 export async function downloadTarball(url: string): Promise<Buffer> {
   const res = await fetchRetry(url);
@@ -32,7 +33,7 @@ const str = (b: Buffer, start: number, end: number) =>
  * dependências, e nada é extraído para o disco (evita path traversal).
  */
 export function extractJsFiles(tgz: Buffer): SourceFile[] {
-  const tar = gunzipSync(tgz);
+  const tar = gunzipSync(tgz, { maxOutputLength: MAX_UNPACKED_BYTES }); // limite contra zip bombs
   const files: SourceFile[] = [];
   let offset = 0;
   let longName: string | null = null;

@@ -5,10 +5,10 @@ import { scanPackage } from "./scan.js";
 import { scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
-import { c, parseLevel, printReport, printScan } from "./report.js";
+import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 
 const program = new Command();
-program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.2.0");
+program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.3.0");
 
 program
   .command("check <pacote...>")
@@ -43,25 +43,33 @@ program
   .option("--prod", "ignora devDependencies")
   .option("--all", "mostra todos os pacotes, inclusive de risco baixo")
   .option("--min <nivel>", "nível mínimo exibido: baixo | medio | alto", "medio")
+  .option("--base <lockfile>", "analisa só o que é novo ou mudou em relação a este lockfile (ex.: o da branch base do PR)")
   .option("--json", "saída em JSON")
+  .option("--markdown", "saída em Markdown (comentário de PR)")
   .option("--fail-on <nivel>", "sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)")
-  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; json?: boolean; failOn?: string }) => {
+  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; failOn?: string }) => {
     const file = lockfile ?? "package-lock.json";
     if (!existsSync(file)) {
       console.error(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha package-lock.json (ou gere com: npm install --package-lock-only).`);
       process.exit(2);
     }
-    const showProgress = !o.json && !process.env.CI;
+    if (o.base && !existsSync(o.base)) {
+      console.error(`Lockfile base não encontrado: ${o.base}`);
+      process.exit(2);
+    }
+    const showProgress = !o.json && !o.markdown && !process.env.CI;
     try {
       const result = await scanLockfile(file, {
         concurrency: Math.max(1, Number(o.concurrency) || 6),
         useCache: o.cache,
         prodOnly: !!o.prod,
+        baseLock: o.base,
         onProgress: showProgress ? (d, t) => process.stderr.write(`\r${c.dim(`analisando ${d}/${t}`)}   `) : undefined,
       });
       if (showProgress) process.stderr.write("\r" + " ".repeat(30) + "\r");
 
       if (o.json) console.log(JSON.stringify(result, null, 2));
+      else if (o.markdown) process.stdout.write(renderMarkdown(result, o.all ? 0 : parseLevel(o.min)));
       else printScan(result, o.all ? 0 : parseLevel(o.min));
 
       if (o.failOn) {

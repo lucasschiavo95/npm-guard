@@ -22,12 +22,17 @@ export interface ScanResult {
   lockfile: string;
   entries: Entry[];
   skipped: SkippedDep[];
+  /** Total de dependências no lockfile (no modo --base, `entries` traz só as que mudaram). */
+  totalInLock: number;
+  baseMode: boolean;
 }
 
 export interface LockScanOptions {
   concurrency: number;
   useCache: boolean;
   prodOnly: boolean;
+  /** Lockfile de referência (ex.: o da branch base do PR): analisa só o que é novo ou mudou em relação a ele. */
+  baseLock?: string;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -47,9 +52,15 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   const deps = opts.prodOnly ? parsed.deps.filter((d) => !d.dev) : parsed.deps;
   const cfg = loadConfig(dirname(abs));
   const cache = loadCache();
-  const snapshot = cache.snapshots[abs];
+  const toSnapshot = (list: LockDep[]) => {
+    const snap: Record<string, string[]> = {};
+    for (const { name, version } of list) (snap[name] ??= []).push(version);
+    return snap;
+  };
+  const baseMode = !!opts.baseLock;
+  const snapshot = baseMode ? toSnapshot(parseLockfile(resolve(opts.baseLock!)).deps) : cache.snapshots[abs];
 
-  const entries: Entry[] = deps.map((dep) => {
+  let entries: Entry[] = deps.map((dep) => {
     let status: Status = "primeiro-scan";
     let prevVersion: string | undefined;
     if (snapshot) {
@@ -63,6 +74,9 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
     }
     return { dep, status, prevVersion, fromCache: false, allowed: false };
   });
+
+  const totalInLock = entries.length;
+  if (baseMode) entries = entries.filter((e) => e.status !== "igual");
 
   let done = 0;
   await mapLimit(entries, opts.concurrency, async (e) => {
@@ -95,11 +109,10 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   });
 
   // Novo snapshot: base do diff automático no próximo scan.
-  const snap: Record<string, string[]> = {};
-  for (const { dep } of entries) (snap[dep.name] ??= []).push(dep.version);
-  cache.snapshots[abs] = snap;
+  // (No modo --base o snapshot vem do lockfile de referência e não é gravado.)
+  if (!baseMode) cache.snapshots[abs] = toSnapshot(deps);
   saveCache(cache);
 
   entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
-  return { lockfile: abs, entries, skipped: parsed.skipped };
+  return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock, baseMode };
 }

@@ -1,0 +1,110 @@
+name: "npm-guard"
+description: "Analisa as dependências npm novas ou alteradas por um pull request e comenta os riscos encontrados."
+author: "npm-guard"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  lockfile:
+    description: "Caminho do package-lock.json, relativo à raiz do repositório."
+    default: "package-lock.json"
+  fail-on:
+    description: "Falha o job se houver dependência não aprovada com risco igual ou maior: medio, alto ou none."
+    default: "none"
+  min-level:
+    description: "Nível mínimo mostrado no relatório: baixo, medio ou alto."
+    default: "medio"
+  comment:
+    description: "Comenta o resultado no PR (true ou false). O relatório sempre vai para o resumo do job."
+    default: "true"
+  node-version:
+    description: "Versão do Node usada para rodar o npm-guard."
+    default: "22"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Configurar Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Restaurar cache do npm-guard
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm-guard
+        key: npm-guard-${{ runner.os }}-${{ hashFiles(inputs.lockfile) }}
+        restore-keys: npm-guard-${{ runner.os }}-
+
+    - name: Instalar npm-guard
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --ignore-scripts --no-audit --no-fund
+        npm run build
+
+    - name: Obter o lockfile da branch base
+      id: base
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        LOCKFILE: ${{ inputs.lockfile }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        out="$RUNNER_TEMP/npm-guard-base-lock.json"
+        if git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null && git show "FETCH_HEAD:$LOCKFILE" > "$out" 2>/dev/null; then
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+        else
+          echo "Lockfile não encontrado na branch base: todas as dependências serão analisadas."
+        fi
+
+    - name: Analisar dependências
+      id: scan
+      shell: bash
+      env:
+        LOCKFILE: ${{ inputs.lockfile }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        MIN_LEVEL: ${{ inputs.min-level }}
+        BASE_LOCK: ${{ steps.base.outputs.path }}
+      run: |
+        report="$RUNNER_TEMP/npm-guard-report.md"
+        args=(scan "$LOCKFILE" --min "$MIN_LEVEL" --markdown)
+        if [ -n "$BASE_LOCK" ]; then args+=(--base "$BASE_LOCK"); fi
+        if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
+        set +e
+        node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" > "$report"
+        code=$?
+        set -e
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comentar no PR
+      if: inputs.comment == 'true' && github.event_name == 'pull_request' && steps.scan.outputs.report != ''
+      continue-on-error: true # PRs de forks têm token somente leitura: o resumo do job continua valendo
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        REPORT: ${{ steps.scan.outputs.report }}
+      with:
+        script: |
+          const fs = require("fs");
+          const file = process.env.REPORT;
+          if (!fs.existsSync(file) || fs.statSync(file).size === 0) return;
+          const body = fs.readFileSync(file, "utf8");
+          const { owner, repo } = context.repo;
+          const issue_number = context.payload.pull_request.number;
+          const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+          const mine = comments.find((c) => c.user.type === "Bot" && c.body.includes("<!-- npm-guard -->"));
+          if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+          else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+    - name: Aplicar resultado
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+      run: |
+        if [ "$EXIT_CODE" != "0" ]; then
+          echo "npm-guard terminou com código $EXIT_CODE (1 = risco acima do limite, 2 = erro)."
+          exit 1
+        fi

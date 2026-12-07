@@ -1,6 +1,6 @@
 {
   "name": "npm-guard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Analisa pacotes npm em busca de sinais de malware antes de você instalar",
   "type": "module",
   "bin": {

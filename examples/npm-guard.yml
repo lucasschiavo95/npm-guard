@@ -1,0 +1,20 @@
+# Copie este arquivo para .github/workflows/npm-guard.yml no SEU projeto.
+name: npm-guard
+
+on:
+  pull_request:
+    paths:
+      - package-lock.json
+
+permissions:
+  contents: read
+  pull-requests: write # para comentar no PR
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: SEU_USUARIO/npm-guard@v0.3.0
+        with:
+          fail-on: alto # ou "medio"; use "none" para só comentar
