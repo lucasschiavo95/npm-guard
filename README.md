@@ -1,17 +1,85 @@
-# npm-guard
+<div align="center">
 
-Analisa pacotes npm em busca de sinais de malware **antes** de você instalar, e avisa nos pull requests quando uma dependência nova ou atualizada parece suspeita.
+# 🛡️ npm-guard
 
-Baixa o tarball em memória (nada é escrito em disco nem executado), lê o código com um parser de AST e devolve uma pontuação de risco com os motivos.
+**Descubra se uma dependência npm parece maliciosa _antes_ de ela rodar na sua máquina.**
 
-> **É heurística, não garantia.** Pontuação alta pede revisão manual; pontuação baixa não prova que o pacote é seguro.
+Análise local, aberta e sem conta. Em cada pull request, comenta só o que as dependências mudaram.
+
+[![CI](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
+![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
+![Dependências de runtime: 3](https://img.shields.io/badge/depend%C3%AAncias%20de%20runtime-3-blue)
+
+</div>
+
+---
+
+## Por que isso existe
+
+Quando você roda `npm install`, você executa código escrito por centenas de pessoas que você nunca viu. Um script `postinstall` roda com as suas permissões, no seu computador ou no servidor de CI, onde costumam estar tokens e chaves.
+
+Ataques à cadeia de suprimentos do npm acontecem de verdade: o `event-stream` (2018), o `ua-parser-js` (2021) e as campanhas de 2025 que comprometeram pacotes muito populares mostraram que o código malicioso quase sempre chega **como uma atualização de uma dependência confiável**.
+
+O `npm audit` não ajuda nesse caso: ele só avisa sobre vulnerabilidades **já catalogadas**. Um pacote que acabou de ser comprometido ainda não está em nenhuma lista.
+
+O npm-guard olha para o que o pacote **faz**: baixa o código publicado, lê com um parser de verdade (AST, não `grep`) e mostra os sinais suspeitos antes da instalação.
+
+## Como fica na prática
+
+### No pull request
+
+Quando um PR altera o `package-lock.json`, a Action analisa **só as dependências novas ou atualizadas** e comenta o resultado:
+
+> ### 🛡️ npm-guard
+>
+> Analisei **2** dependência(s) nova(s) ou alterada(s) por este PR (de 214 no lockfile).
+>
+> **1 dependência(s) pedem atenção:**
+>
+> | Risco | Pacote | Mudança | Motivos |
+> |---|---|---|---|
+> | 🔴 ALTO 100 | `widget@1.0.1` | atualizada de 1.0.0 | Versão 1.0.1 passou a usar "network", o que a anterior não fazia<br>Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia<br>Lê process.env inteiro ou variáveis de segredo e usa rede (possível exfiltração)<br>Referencia arquivos sensíveis (.ssh, .npmrc, .aws…) |
+>
+> Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.
+
+_Exemplo ilustrativo, baseado em um dos testes automatizados do projeto._
+
+### No terminal
+
+```text
+$ npm-guard scan
+
+npm-guard scan  ./package-lock.json
+214 pacotes · 180 do cache · 12 aprovados · 31 só metadados (binários por plataforma)
+
+1 pacote(s) pedem atenção:
+
+ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
+        • Versão 1.0.1 passou a usar "network", o que a anterior não fazia
+        • Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia
+        • Lê process.env inteiro ou variáveis de segredo e usa rede (possível exfiltração)
+        • Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)
+        aprovar depois de revisar: npm-guard allow widget@1.0.1
+```
+
+## O que ele faz
+
+- 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), base64 + execução, ofuscação.
+- 🔀 **Diff entre versões**: o sinal mais forte contra ataques de supply chain é um pacote que **passa a fazer algo novo** numa atualização. O npm-guard compara cada versão com a anterior.
+- 📦 **Projeto inteiro de uma vez**: lê o `package-lock.json` (formatos v1, v2 e v3), analisa tudo em paralelo e mostra só o que merece atenção.
+- ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
+- ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
+- 🔐 **Verificação de integridade do lockfile**: compara o hash do `package-lock.json` com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**.
+- 🔤 **Typosquatting**: nomes parecidos com pacotes populares (`lodahs`, `expresss`).
+- 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
 
 ## Instalação
 
 Requer Node.js 18 ou superior.
 
 ```bash
-git clone https://github.com/seu-usuario-aqui/npm-guard.git
+git clone https://github.com/lucasschiavo95/npm-guard.git
 cd npm-guard
 npm install
 npm run build
@@ -25,48 +93,48 @@ npm-guard --version
 npm-guard check express
 ```
 
-No Windows (Git Bash), se o comando não for encontrado depois do `npm link`, adicione a pasta global do npm ao PATH:
+Se o comando não for encontrado depois do `npm link` (comum no Windows com Git Bash), adicione a pasta global do npm ao `PATH`. Para saber onde ela fica: `npm config get prefix`.
 
-```bash
-echo 'export PATH="$PATH:/c/Users/seu-usuario-aqui/AppData/Roaming/npm"' >> ~/.bashrc
-source ~/.bashrc
-```
-
-Sem o `npm link`, rode direto: `node dist/cli.js check express`. Para desenvolver sem compilar: `npm run dev -- check express`.
+Sem o `npm link`, rode direto: `node dist/cli.js check express`.
 
 ## Uso
 
-### Projeto inteiro (`package-lock.json`)
+### Projeto inteiro
+
+Dentro da pasta de um projeto que tenha `package-lock.json`:
 
 ```bash
-npm-guard scan                   # mostra só o que é MÉDIO ou ALTO
-npm-guard scan --all             # mostra todos
-npm-guard scan --prod            # ignora devDependencies
-npm-guard scan --fail-on alto    # código de saída 1 se houver risco ALTO não aprovado
-npm-guard scan --base outro-lock.json   # só o que é novo ou mudou em relação a outro lockfile
-npm-guard scan --markdown        # saída em Markdown (usada pela GitHub Action)
-npm-guard allow tsx@4.23.15      # aprova uma versão exata depois de revisar
+npm-guard scan
 ```
 
-- **Cache** em `~/.npm-guard/cache.json` (7 dias): a segunda execução é quase instantânea.
-- **Diff automático**: guarda o que viu no último scan; pacote que mudou de versão é comparado com a versão anterior.
-- **Allowlist** em `.npm-guard.json` (ao lado do lockfile): versões exatas já revisadas. Subiu a versão, o alerta volta. Versione esse arquivo no Git.
-- **Integridade do lockfile**: compara o hash do `package-lock.json` com o publicado no registry. Divergência é risco ALTO e **não pode ser silenciada** pela allowlist.
-- Dependências vindas de git, URL ou outro registry são listadas como **não analisadas**.
-- Pacotes de binário por plataforma (`@esbuild/*`, `@swc/*`…) só têm os metadados analisados, para não baixar centenas de MB.
+| Opção | O que faz |
+|---|---|
+| `--all` | Mostra todos os pacotes, inclusive os de risco baixo |
+| `--min <nivel>` | Nível mínimo mostrado: `baixo`, `medio` (padrão) ou `alto` |
+| `--prod` | Ignora `devDependencies` |
+| `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile |
+| `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` |
+| `--json` / `--markdown` | Saída para outras ferramentas / comentário de PR |
+| `-c, --concurrency <n>` | Downloads em paralelo (padrão: 6) |
+| `--no-cache` | Ignora o cache local |
 
-### Um pacote
+### Aprovar o que você já revisou
 
 ```bash
-npm-guard check lodash axios
-npm-guard check express@4.18.2 -v      # -v mostra arquivo:linha de cada ocorrência
-npm-guard check pkg --diff             # compara com a versão anterior
-npm-guard check pkg --json --fail-on alto
+npm-guard allow tsx@4.23.15 esbuild@0.28.2
+```
+
+Grava as versões exatas em `.npm-guard.json`, ao lado do lockfile. **Versione esse arquivo no Git**, para a aprovação valer em qualquer máquina e no CI.
+
+### Um pacote só
+
+```bash
+npm-guard check express
+npm-guard check axios@1.7.0 -v      # -v mostra arquivo:linha de cada ocorrência
+npm-guard check algum-pacote --diff # compara com a versão anterior
 ```
 
 ## GitHub Action
-
-Em cada pull request que altera o `package-lock.json`, a Action analisa **só as dependências novas ou alteradas** em relação à branch base e comenta o resultado no PR (o mesmo comentário é atualizado a cada push).
 
 Crie `.github/workflows/npm-guard.yml` no seu projeto:
 
@@ -86,13 +154,11 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: seu-usuario-aqui/npm-guard@v0.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lucasschiavo95/npm-guard@v0.3.1
         with:
           fail-on: alto # ou "medio"; "none" só comenta
 ```
-
-Em um projeto real, prefira fixar as actions por SHA de commit (veja `examples/npm-guard.yml`).
 
 | Entrada | Padrão | O que faz |
 |---|---|---|
@@ -100,23 +166,53 @@ Em um projeto real, prefira fixar as actions por SHA de commit (veja `examples/n
 | `fail-on` | `none` | Reprova o job se houver dependência não aprovada com risco >= `medio` ou `alto` |
 | `min-level` | `medio` | Nível mínimo mostrado no relatório |
 | `comment` | `true` | Comenta no PR (o resumo do job é sempre gerado) |
-| `node-version` | `22` | Versão do Node |
+| `node-version` | `22` | Versão do Node usada para rodar o npm-guard |
 
-Notas de segurança:
+O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
 
-- A Action **nunca instala nem executa** as dependências do PR: só lê o lockfile e baixa os tarballs para analisar.
-- Use o gatilho `pull_request`, **não** `pull_request_target`: ele rodaria com permissões de escrita sobre código de terceiros.
-- Em PRs de forks o token é somente leitura: o comentário falha sem derrubar o job, e o relatório continua no resumo do job.
-- Tudo que vem do lockfile é sanitizado antes de entrar no comentário (links, imagens, menções e HTML são neutralizados).
-- A Action precisa do checkout padrão (com credenciais) para buscar o lockfile da branch base. Sem ele, analisa todas as dependências.
+## Como funciona
 
-## O que verifica
+```text
+package-lock.json ──► só o que mudou ──► baixa o tarball ──► lê o código (AST) ──► pontua ──► relatório
+ (ou um pacote)        (--base / cache)    (em memória)        + metadados + diff
+```
 
-**Metadados:** idade do pacote, typosquatting (distância de edição com troca de letras, como `lodahs`), downloads semanais, repositório declarado, scripts `preinstall/install/postinstall` (e se baixam ou executam comandos), pacote deprecated, hash do tarball contra o `dist.integrity` do registry.
+Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** de 25 a 49 e **ALTO** a partir de 50.
 
-**Análise estática (AST com acorn):** `child_process`, módulos de rede, `eval`/`new Function`, leitura de `process.env` inteiro ou de variáveis tipo TOKEN/SECRET, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`…), base64 + execução, ofuscação (`_0x…`, blobs codificados, alta entropia).
+| Sinal | Pontos |
+|---|---|
+| Hash do tarball ou do lockfile diferente do registry | 50 |
+| Versão nova passou a usar rede, `child_process` ou caminhos sensíveis | 30 cada |
+| Nome parecido com um pacote popular | 30 |
+| Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
+| Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
+| Código ofuscado ou blobs codificados | 25 |
+| Lê `process.env` inteiro ou variáveis de segredo **e** usa rede | 25 |
+| `child_process` | 20 |
+| Script de instalação que baixa ou executa comandos (`curl`, `wget`, `sh`…) | 20 |
+| Decodifica base64 **e** executa | 20 |
+| `eval` / `new Function` | 15 |
+| Pacote com menos de 30 dias | 15 |
+| Módulos de rede | 10 |
+| Menos de 500 downloads semanais / sem repositório declarado | 10 cada |
 
-**Diff entre versões:** avisa quando uma versão passa a usar `child_process`, rede ou caminhos sensíveis que a anterior não usava. É o sinal mais forte contra ataques de supply chain.
+Nenhum sinal sozinho prova nada: o objetivo é combinar vários e **apontar onde vale a pena olhar**.
+
+## Segurança do próprio npm-guard
+
+Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela analisa:
+
+- **Nunca executa o código analisado.** Só lê. O tarball é descompactado em memória, nada é extraído para o disco (sem risco de _path traversal_) e há limite de tamanho contra _zip bombs_.
+- **Só 3 dependências de runtime**: `commander`, `acorn` e `acorn-walk`. O leitor de `.tar` é próprio, para não depender de mais uma biblioteca.
+- **Comentário de PR à prova de injeção.** O lockfile de um PR pode ser escrito por qualquer pessoa; links, imagens, menções (`@usuario`), referências (`#123`) e HTML vindos dele são neutralizados antes de entrar no comentário.
+- **Actions fixadas por SHA de commit**, não por tag.
+- **Gatilho `pull_request`**, nunca `pull_request_target`, que rodaria com permissão de escrita sobre código de terceiros.
+- A Action **nunca instala** as dependências do PR: só lê o lockfile e baixa os tarballs para análise.
+
+## npm-guard e as alternativas
+
+- **`npm audit`** cobre vulnerabilidades já conhecidas. O npm-guard cobre **comportamento suspeito**, que é o que aparece antes de qualquer catalogação. Use os dois.
+- **Serviços como Socket e Snyk** oferecem análise parecida como produto, com bases de dados e equipes dedicadas, e são bem mais maduros do que este projeto. O npm-guard é uma alternativa **local, aberta e simples de auditar**, que não envia o seu lockfile para ninguém além do registry público do npm.
 
 ## Testes
 
@@ -124,18 +220,37 @@ Notas de segurança:
 npm test
 ```
 
-Usa o test runner nativo do Node (sem dependências extras) e roda **offline**: um registry falso em memória serve os pacotes de teste. Cobre:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 56 testes, cobrindo:
 
-- **Analisador**: fixtures sintéticas com os padrões de ataque descritos em relatórios públicos de incidentes (leitura de `~/.npmrc` e `~/.ssh`, despejo de `process.env` em requisição, payload em base64 + `eval`, ofuscação, shell com `curl | sh`) e fixtures benignas para garantir que não geram alarme.
-- **Pontuação, typosquatting, tarball e lockfile** (formatos v1, v2 e v3).
-- **Ponta a ponta do `scan`**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache, binários por plataforma e falha de um pacote sem derrubar o resto.
+- **Analisador**: fixtures com os padrões de ataque descritos em relatórios públicos (leitura de `~/.npmrc` e `~/.ssh`, `process.env` enviado por requisição, base64 + `eval`, ofuscação, `curl | sh`) e fixtures benignas, para garantir que não geram alarme.
+- **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
+- **`scan` ponta a ponta**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache e falha de um pacote sem derrubar o resto.
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
 
-As fixtures são **inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório.
+> As fixtures são **sintéticas e inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório. Isso significa que os testes provam que a ferramenta reconhece os **padrões**, não que ela detectaria um ataque real específico.
+
+## Limitações (leia antes de confiar)
+
+O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontuação baixa **não prova** que o pacote é seguro.
+
+- **Falsos positivos na primeira execução.** Bibliotecas legítimas que executam processos (`typescript`, `tsx`, `esbuild`) ou leem o `process.env` inteiro e usam rede (`axios`, `debug`) aparecem como risco. O fluxo é revisar uma vez e aprovar com `npm-guard allow`; depois só o que **mudar** volta a alertar.
+- **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
+- **Só analisa JavaScript** (`.js`, `.cjs`, `.mjs`). Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
+- **Só lê `package-lock.json`.** `pnpm-lock.yaml` e `yarn.lock` ainda não são suportados.
+- **Lista de typosquatting pequena**: cerca de 50 nomes, e ignora nomes populares com menos de 5 letras para não gerar falsos positivos.
+- **Dependências fora do registry npm** (git, URL, outros registries) são listadas como **não analisadas**.
+- **Não foi validado contra ataques reais.** Os pacotes maliciosos conhecidos já foram removidos do npm, e os testes usam fixtures sintéticas.
+
+## Roadmap
+
+- [ ] Suporte a `pnpm-lock.yaml` e `yarn.lock`
+- [ ] Lista de typosquatting com os ~5 mil pacotes mais baixados
+- [ ] Publicação no npm
+- [ ] Mais regras de detecção (acesso a carteiras de criptomoedas, _clipboard_, persistência)
 
 ## Estrutura
 
-```
+```text
 action.yml          GitHub Action (composite)
 examples/           workflow de exemplo para copiar
 src/
@@ -144,28 +259,24 @@ src/
   scan-lock.ts      lockfile inteiro: paralelismo, cache, diff, allowlist
   lockfile.ts       leitor de package-lock.json (v1, v2 e v3)
   registry.ts       registry.npmjs.org e api.npmjs.org
-  tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo (sem dependência)
+  tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST
-  typosquat.ts      nomes populares + Levenshtein
+  typosquat.ts      nomes populares + distância de edição com troca de letras
   score.ts          pesos e nível de risco
   cache.ts, config.ts, http.ts, pool.ts, report.ts, types.ts
 test/               testes (node --test) e utilitários (registry falso)
 ```
 
-## Limitações conhecidas
+## Contribuindo
 
-- Na primeira execução, bibliotecas legítimas que leem o `process.env` inteiro e usam rede (axios, debug) ou executam processos (tsx, typescript, esbuild) aparecem como risco. Revise uma vez e aprove com `npm-guard allow`.
-- Só analisa arquivos `.js/.cjs/.mjs`; binários e WASM não são inspecionados.
-- Lê apenas `package-lock.json` (npm). `pnpm-lock.yaml` e `yarn.lock` ainda não são suportados.
-- A lista de typosquatting tem ~50 nomes e ignora nomes populares com menos de 5 letras (vue, zod…) para não gerar falsos positivos; troque pelos ~5 mil mais baixados.
-- A API de downloads (`api.npmjs.org`) é opcional: se falhar, o sinal é ignorado.
+Issues e pull requests são bem-vindos. O que mais ajuda:
 
-## Próximos passos
+- **Falsos positivos**: abra uma issue com o pacote e a versão.
+- **Padrões de ataque** que o analisador não reconhece, descritos em relatórios públicos.
+- **Suporte a outros gerenciadores de pacotes.**
 
-1. Suporte a `pnpm-lock.yaml` e `yarn.lock`
-2. Lista de typosquatting completa
-3. Suíte de testes com pacotes maliciosos documentados em relatórios públicos
+Antes de abrir um PR, rode `npm test`.
 
 ## Licença
 
-MIT
+[MIT](LICENSE)
