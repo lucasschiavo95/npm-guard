@@ -18,7 +18,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run build
+      - run: npm test # compila e roda a suíte de testes
 
   # O próprio npm-guard analisando as dependências alteradas nos seus PRs.
   dependency-scan:

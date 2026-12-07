@@ -1,0 +1,87 @@
+// Utilitários de teste: tarball em memória e um "registry" falso (nenhum teste usa a rede de verdade).
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
+
+function tarEntry(name, content) {
+  const data = Buffer.from(content);
+  const h = Buffer.alloc(512);
+  h.write(name, 0, 100);
+  h.write("0000644\0", 100);
+  h.write("0000000\0", 108);
+  h.write("0000000\0", 116);
+  h.write(data.length.toString(8).padStart(11, "0") + "\0", 124);
+  h.write("00000000000\0", 136);
+  h.write("        ", 148);
+  h.write("0", 156);
+  h.write("ustar\0", 257);
+  h.write("00", 263);
+  let sum = 0;
+  for (const b of h) sum += b;
+  h.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
+  return Buffer.concat([h, data, Buffer.alloc((512 - (data.length % 512)) % 512)]);
+}
+
+/** Monta um .tgz no formato do npm (tudo sob "package/"). */
+export function makeTgz(files) {
+  const parts = Object.entries(files).map(([n, c]) => tarEntry(`package/${n}`, c));
+  parts.push(Buffer.alloc(1024));
+  return gzipSync(Buffer.concat(parts));
+}
+
+export const integrityOf = (buf) => "sha512-" + createHash("sha512").update(buf).digest("base64");
+
+/**
+ * packages: { nome: { "1.0.0": { files: {...}, scripts?: {...} }, ... } }
+ * Substitui globalThis.fetch por um registry em memória. Devolve { integrity(nome, versao), restore() }.
+ */
+export function installFakeRegistry(packages) {
+  const tarballs = new Map();
+  const packuments = new Map();
+  const integrity = new Map();
+
+  for (const [name, versions] of Object.entries(packages)) {
+    const pk = { name, "dist-tags": {}, versions: {}, time: { created: "2020-01-01T00:00:00.000Z" }, maintainers: [{ name: "m1" }, { name: "m2" }] };
+    let day = 1;
+    for (const [version, spec] of Object.entries(versions)) {
+      const tgz = makeTgz(spec.files);
+      const url = `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`;
+      const sri = integrityOf(tgz);
+      tarballs.set(url, tgz);
+      integrity.set(`${name}@${version}`, sri);
+      pk.versions[version] = {
+        version,
+        scripts: spec.scripts,
+        repository: { url: "git+https://example.invalid/repo.git" },
+        dist: { tarball: url, integrity: sri },
+      };
+      pk.time[version] = `2021-01-${String(day++).padStart(2, "0")}T00:00:00.000Z`;
+      pk["dist-tags"].latest = version;
+    }
+    packuments.set(name, pk);
+  }
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.startsWith("https://api.npmjs.org/downloads/")) return Response.json({ downloads: 500000 });
+    if (tarballs.has(url)) return new Response(tarballs.get(url));
+    const m = url.match(/^https:\/\/registry\.npmjs\.org\/(.+)$/);
+    if (m) {
+      const pk = packuments.get(decodeURIComponent(m[1]));
+      return pk ? Response.json(pk) : new Response("{}", { status: 404 });
+    }
+    throw new Error(`fetch inesperado nos testes: ${url}`);
+  };
+  return { integrity: (n, v) => integrity.get(`${n}@${v}`), restore: () => (globalThis.fetch = original) };
+}
+
+/** Escreve um package-lock.json (v3) mínimo e devolve o caminho. */
+export function lockEntry(name, version, extra = {}) {
+  return {
+    [`node_modules/${name}`]: {
+      version,
+      resolved: `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`,
+      ...extra,
+    },
+  };
+}

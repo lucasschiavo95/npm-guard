@@ -11,7 +11,7 @@ Baixa o tarball em memória (nada é escrito em disco nem executado), lê o cód
 Requer Node.js 18 ou superior.
 
 ```bash
-git clone https://github.com/SEU_USUARIO/npm-guard.git
+git clone https://github.com/seu-usuario-aqui/npm-guard.git
 cd npm-guard
 npm install
 npm run build
@@ -28,7 +28,7 @@ npm-guard check express
 No Windows (Git Bash), se o comando não for encontrado depois do `npm link`, adicione a pasta global do npm ao PATH:
 
 ```bash
-echo 'export PATH="$PATH:/c/Users/SEU_USUARIO/AppData/Roaming/npm"' >> ~/.bashrc
+echo 'export PATH="$PATH:/c/Users/seu-usuario-aqui/AppData/Roaming/npm"' >> ~/.bashrc
 source ~/.bashrc
 ```
 
@@ -87,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: SEU_USUARIO/npm-guard@v0.3.0
+      - uses: seu-usuario-aqui/npm-guard@v0.3.1
         with:
           fail-on: alto # ou "medio"; "none" só comenta
 ```
@@ -112,11 +112,26 @@ Notas de segurança:
 
 ## O que verifica
 
-**Metadados:** idade do pacote, typosquatting (distância de Levenshtein), downloads semanais, repositório declarado, scripts `preinstall/install/postinstall` (e se baixam ou executam comandos), pacote deprecated, hash do tarball contra o `dist.integrity` do registry.
+**Metadados:** idade do pacote, typosquatting (distância de edição com troca de letras, como `lodahs`), downloads semanais, repositório declarado, scripts `preinstall/install/postinstall` (e se baixam ou executam comandos), pacote deprecated, hash do tarball contra o `dist.integrity` do registry.
 
 **Análise estática (AST com acorn):** `child_process`, módulos de rede, `eval`/`new Function`, leitura de `process.env` inteiro ou de variáveis tipo TOKEN/SECRET, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`…), base64 + execução, ofuscação (`_0x…`, blobs codificados, alta entropia).
 
 **Diff entre versões:** avisa quando uma versão passa a usar `child_process`, rede ou caminhos sensíveis que a anterior não usava. É o sinal mais forte contra ataques de supply chain.
+
+## Testes
+
+```bash
+npm test
+```
+
+Usa o test runner nativo do Node (sem dependências extras) e roda **offline**: um registry falso em memória serve os pacotes de teste. Cobre:
+
+- **Analisador**: fixtures sintéticas com os padrões de ataque descritos em relatórios públicos de incidentes (leitura de `~/.npmrc` e `~/.ssh`, despejo de `process.env` em requisição, payload em base64 + `eval`, ofuscação, shell com `curl | sh`) e fixtures benignas para garantir que não geram alarme.
+- **Pontuação, typosquatting, tarball e lockfile** (formatos v1, v2 e v3).
+- **Ponta a ponta do `scan`**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache, binários por plataforma e falha de um pacote sem derrubar o resto.
+- **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
+
+As fixtures são **inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório.
 
 ## Estrutura
 
@@ -134,6 +149,7 @@ src/
   typosquat.ts      nomes populares + Levenshtein
   score.ts          pesos e nível de risco
   cache.ts, config.ts, http.ts, pool.ts, report.ts, types.ts
+test/               testes (node --test) e utilitários (registry falso)
 ```
 
 ## Limitações conhecidas
@@ -141,7 +157,7 @@ src/
 - Na primeira execução, bibliotecas legítimas que leem o `process.env` inteiro e usam rede (axios, debug) ou executam processos (tsx, typescript, esbuild) aparecem como risco. Revise uma vez e aprove com `npm-guard allow`.
 - Só analisa arquivos `.js/.cjs/.mjs`; binários e WASM não são inspecionados.
 - Lê apenas `package-lock.json` (npm). `pnpm-lock.yaml` e `yarn.lock` ainda não são suportados.
-- A lista de typosquatting tem ~50 nomes; troque pelos ~5 mil mais baixados.
+- A lista de typosquatting tem ~50 nomes e ignora nomes populares com menos de 5 letras (vue, zod…) para não gerar falsos positivos; troque pelos ~5 mil mais baixados.
 - A API de downloads (`api.npmjs.org`) é opcional: se falhar, o sinal é ignorado.
 
 ## Próximos passos

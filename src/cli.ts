@@ -8,7 +8,7 @@ import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 
 const program = new Command();
-program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.3.0");
+program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.3.1");
 
 program
   .command("check <pacote...>")
