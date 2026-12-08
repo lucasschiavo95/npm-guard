@@ -2,13 +2,13 @@
 import { existsSync } from "node:fs";
 import { Command } from "commander";
 import { scanPackage } from "./scan.js";
-import { scanLockfile } from "./scan-lock.js";
+import { baselineLockfile, scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 
 const program = new Command();
-program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.3.1");
+program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.4.0");
 
 program
   .command("check <pacote...>")
@@ -77,6 +77,33 @@ program
         const rank = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
         if (result.entries.some((e) => e.report && !e.allowed && rank[e.report.level] >= t)) process.exitCode = 1;
       }
+    } catch (e) {
+      console.error(`Erro: ${(e as Error).message}`);
+      process.exitCode = 2;
+    }
+  });
+
+program
+  .command("baseline [lockfile]")
+  .description("Aceita o estado atual do lockfile (menos pacotes com sinal forte): depois só o que mudar alerta")
+  .option("-c, --concurrency <n>", "downloads em paralelo", "6")
+  .option("--no-cache", "ignora o cache local")
+  .option("--prod", "ignora devDependencies")
+  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean }) => {
+    const file = lockfile ?? "package-lock.json";
+    if (!existsSync(file)) {
+      console.error(`Arquivo não encontrado: ${file}`);
+      process.exit(2);
+    }
+    try {
+      const r = await baselineLockfile(file, { concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod });
+      console.log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
+      console.log(r.accepted.length ? `${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).` : "Nada novo para aceitar.");
+      if (r.excluded.length) {
+        console.log(`\n${c.yellow(`${r.excluded.length} pacote(s) NÃO aceito(s): têm sinal forte e pedem revisão:`)}`);
+        for (const e of r.excluded) console.log(`  ${e.dep.name}@${e.dep.version}  ${c.dim(e.report!.signals.slice(0, 2).map((s) => s.reason).join("; "))}`);
+      }
+      console.log(c.dim("\nAtenção: o baseline aceita o que já está no lockfile. Um pacote já comprometido hoje, sem sinal forte, seria aceito.\n"));
     } catch (e) {
       console.error(`Erro: ${(e as Error).message}`);
       process.exitCode = 2;

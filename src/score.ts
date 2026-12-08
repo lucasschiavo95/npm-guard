@@ -4,6 +4,9 @@ import { findLookalike } from "./typosquat.js";
 
 const DAY = 86_400_000;
 
+/** Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. */
+export const NEVER_BASELINE = ["integrity-mismatch", "lock-mismatch", "typosquat", "install-script-dangerous"];
+
 export interface ScoreInput {
   packument: Packument;
   version: string;
@@ -13,17 +16,31 @@ export interface ScoreInput {
   filesScanned: number;
   integrityOk: boolean | null;
   prevFindings?: Finding[]; // para o diff entre versões
-  lockIntegrity?: string;   // integridade registrada no package-lock.json
+  prevMeta?: { scripts?: Record<string, string> };
+  lockIntegrity?: string; // integridade registrada no package-lock.json
   metadataOnly?: boolean;
 }
 
 const has = (f: Finding[], rule: string) => f.some((x) => x.rule === rule);
+/** Duas regras no MESMO arquivo: muito mais específico do que "em algum lugar do pacote". */
+const together = (f: Finding[], a: string, b: string[]) => {
+  const files = new Set(f.filter((x) => x.rule === a).map((x) => x.file));
+  return f.some((x) => b.includes(x.rule) && files.has(x.file));
+};
 const count = (f: Finding[], rule: string) => f.filter((x) => x.rule === rule).length;
+const INSTALL_KEYS = ["preinstall", "install", "postinstall"];
 
 export function buildReport(i: ScoreInput): Report {
   const s: Signal[] = [];
   const add = (id: string, points: number, reason: string) => s.push({ id, points, reason });
   const now = Date.now();
+  const cur = i.findings;
+  const prev = i.prevFindings;
+
+  // Com uma versão anterior para comparar, só conta o comportamento NOVO: um `vite` que continua
+  // fazendo o que o `vite` sempre fez não é alarme; um pacote que passa a fazer algo diferente é.
+  const fresh = (test: (f: Finding[]) => boolean) => test(cur) && !(prev && test(prev));
+  const rule = (r: string) => (f: Finding[]) => has(f, r);
 
   // --- Metadados ---
   const created = Date.parse(i.packument.time.created);
@@ -37,10 +54,11 @@ export function buildReport(i: ScoreInput): Report {
 
   if (!i.meta.repository) add("no-repo", 10, "Sem repositório declarado");
 
-  const installScripts = ["preinstall", "install", "postinstall"].filter((k) => i.meta.scripts?.[k]);
+  const installScripts = INSTALL_KEYS.filter((k) => i.meta.scripts?.[k]);
   if (installScripts.length) {
-    add("install-script", 25, `Script de instalação: ${installScripts.join(", ")}`);
     const body = installScripts.map((k) => i.meta.scripts![k]).join(" ");
+    const prevBody = i.prevMeta ? INSTALL_KEYS.map((k) => i.prevMeta!.scripts?.[k] ?? "").filter(Boolean).join(" ") : null;
+    if (prevBody !== body) add("install-script", 25, `Script de instalação: ${installScripts.join(", ")}`);
     if (/(curl|wget|powershell|nc\s|bash\s+-c|node\s+-e|\|\s*(sh|bash))/i.test(body))
       add("install-script-dangerous", 20, `Script de instalação baixa/executa comandos: "${body.slice(0, 80)}"`);
   }
@@ -51,20 +69,22 @@ export function buildReport(i: ScoreInput): Report {
     add("lock-mismatch", 50, "Integridade no package-lock.json difere da publicada no registry (lockfile adulterado?)");
 
   // --- Análise estática ---
-  if (has(i.findings, "child_process")) add("child_process", 20, "Usa child_process (executa comandos no sistema)");
-  if (has(i.findings, "network")) add("network", 10, "Usa módulos de rede (http/net/dns…)");
-  if (has(i.findings, "eval")) add("eval", 15, `Executa código dinâmico (eval/new Function) em ${count(i.findings, "eval")} ponto(s)`);
-  if (has(i.findings, "sensitive-path")) add("sensitive-path", 25, "Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)");
-  if (has(i.findings, "obfuscation") || has(i.findings, "encoded-blob")) add("obfuscation", 25, "Código ofuscado ou com blobs codificados");
-  if (has(i.findings, "env-bulk") && has(i.findings, "network")) add("env-exfil", 25, "Lê process.env inteiro ou variáveis de segredo e usa rede (possível exfiltração)");
-  if (has(i.findings, "base64-decode") && (has(i.findings, "eval") || has(i.findings, "child_process")))
-    add("decode-exec", 20, "Decodifica base64 e executa código");
+  if (fresh(rule("child_process"))) add("child_process", 20, "Usa child_process (executa comandos no sistema)");
+  if (fresh(rule("network"))) add("network", 10, "Usa módulos de rede (http/net/dns…)");
+  if (fresh(rule("eval"))) add("eval", 15, `Executa código dinâmico (eval/new Function) em ${count(cur, "eval")} ponto(s)`);
+  if (fresh(rule("sensitive-path"))) add("sensitive-path", 25, "Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)");
+  if (fresh(rule("obfuscation"))) add("obfuscation", 25, "Código ofuscado (identificadores no estilo _0x…)");
+  else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob")))
+    add("encoded-blob", 10, "Contém blobs codificados longos (comum em tabelas de dados embutidas)");
+  if (fresh((f) => together(f, "env-bulk", ["network"])))
+    add("env-exfil", 25, "Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)");
+  if (fresh((f) => together(f, "base64-decode", ["eval", "child_process"])))
+    add("decode-exec", 20, "Decodifica base64 e executa código no mesmo arquivo");
 
   // --- Diff entre versões ---
-  if (i.prevFindings) {
-    for (const rule of ["child_process", "network", "sensitive-path"] as const) {
-      if (has(i.findings, rule) && !has(i.prevFindings, rule))
-        add(`new-${rule}`, 30, `Versão ${i.version} passou a usar "${rule}", o que a anterior não fazia`);
+  if (prev) {
+    for (const r of ["child_process", "network", "sensitive-path"] as const) {
+      if (has(cur, r) && !has(prev, r)) add(`new-${r}`, 30, `Versão ${i.version} passou a usar "${r}", o que a anterior não fazia`);
     }
   }
 

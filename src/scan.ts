@@ -41,12 +41,16 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   const [current, weeklyDownloads] = await Promise.all([scanVersion(packument, version), fetchWeeklyDownloads(name)]);
 
   let prevFindings: Finding[] | undefined;
+  let prevMeta: { scripts?: Record<string, string> } | undefined;
   const prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
-  if (prev && packument.versions[prev]) prevFindings = (await scanVersion(packument, prev)).findings;
+  if (prev && packument.versions[prev]) {
+    prevFindings = (await scanVersion(packument, prev)).findings;
+    prevMeta = { scripts: packument.versions[prev].scripts };
+  }
 
   return buildReport({
     packument, version, meta: current.meta, weeklyDownloads,
     findings: current.findings, filesScanned: current.files.length,
-    integrityOk: current.integrityOk, prevFindings, lockIntegrity: opts.lockIntegrity,
+    integrityOk: current.integrityOk, prevFindings, prevMeta, lockIntegrity: opts.lockIntegrity,
   });
 }

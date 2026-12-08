@@ -37,10 +37,11 @@ export function distance(a: string, b: string): number {
  */
 export function findLookalike(name: string): string | null {
   if (POPULAR.includes(name)) return null;
+  const scoped = name.startsWith("@"); // o escopo identifica a organização: 2 edições num nome com escopo é só coincidência
   const bare = name.replace(/^@[^/]+\//, "");
   for (const p of POPULAR) {
     const d = distance(bare, p);
-    if ((p.length >= 5 && d === 1) || (p.length >= 7 && d === 2)) return p;
+    if ((p.length >= 5 && d === 1) || (!scoped && p.length >= 7 && d === 2)) return p;
   }
   return null;
 }

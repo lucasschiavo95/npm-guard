@@ -46,7 +46,10 @@ export function printScan(r: ScanResult, minLevel: number): void {
   console.log(c.dim(parts.join(" · ")));
 
   const first = !r.baseMode && r.entries.length > 0 && r.entries.every((e) => e.status === "primeiro-scan");
-  if (first) console.log(c.dim("Primeiro scan deste lockfile: nas próximas vezes, pacotes atualizados serão comparados com a versão anterior."));
+  if (first) {
+    console.log(c.dim("Primeiro scan deste lockfile. Ferramentas de build (vite, prisma, esbuild…) usam processos e rede por natureza."));
+    console.log(c.dim("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta."));
+  }
 
   if (!shown.length) console.log(`\n${c.green("Nenhum pacote pede atenção.")}`);
   else console.log(`\n${c.bold(`${shown.length} pacote(s) pedem atenção:`)}\n`);

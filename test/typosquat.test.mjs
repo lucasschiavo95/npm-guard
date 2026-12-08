@@ -10,3 +10,7 @@ for (const [fake, real] of [["expresss", "express"], ["lodahs", "lodash"], ["rea
 test("nome popular exato não é typosquat", () => assert.equal(findLookalike("lodash"), null));
 test("pacote com escopo compara só o nome", () => assert.equal(findLookalike("@meu-time/lodahs"), "lodash"));
 test("nome sem relação com nenhum popular", () => assert.equal(findLookalike("meu-projeto-interno"), null));
+
+test("pacote com escopo não dispara a regra de 2 edições (@ioredis/commands vs commander)", () => {
+  assert.equal(findLookalike("@ioredis/commands"), null);
+});

@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Report } from "./types.js";
 
 /** Aumente quando regras ou pesos mudarem: invalida resultados antigos. */
-export const RULES_VERSION = 5;
+export const RULES_VERSION = 7;
 const TTL_MS = 7 * 86_400_000;
 
 export interface CacheEntry { at: number; report: Report; diffedFrom?: string }

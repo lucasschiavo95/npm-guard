@@ -46,3 +46,24 @@ test("arquivo não parseável cai para heurística de texto", () => {
   const found = rules("function ( {{{ _0xabcdef ");
   assert.ok(found.has("obfuscation"));
 });
+
+// Precisão da regra de caminhos sensíveis: prosa e URLs não são arquivos. (Falsos positivos medidos em projetos reais.)
+for (const [name, code] of [
+  ["prosa que cita .env", `module.exports="Loads environment variables from .env file";`],
+  ["import.meta.env em string", `module.exports="import.meta.env.";`],
+  ["URL da documentação da AWS", `module.exports="https://docs.aws.amazon.com/sdkref/latest/guide/";`],
+  ["domínio com .aws no meio", `module.exports="https://{Region}.signin.aws.amazon.com";`],
+  ["nome de arquivo .env (dotenv, vite e next usam)", `module.exports=".env";`],
+]) {
+  test(`não é caminho sensível: ${name}`, () => assert.ok(!rules(code).has("sensitive-path")));
+}
+for (const [name, code] of [
+  ["~/.aws/credentials", `module.exports="~/.aws/credentials";`],
+  ["segmento .aws solto (path.join)", `const p=require("path").join(require("os").homedir(),".aws","credentials");`],
+  ["/.ssh/id_rsa", `module.exports=require("os").homedir()+"/.ssh/id_rsa";`],
+  ["chave id_ed25519", `module.exports="id_ed25519";`],
+  [".npmrc", `module.exports=require("os").homedir()+"/.npmrc";`],
+  ["~/.kube/config", `module.exports="~/.kube/config";`],
+]) {
+  test(`caminho sensível real: ${name}`, () => assert.ok(rules(code).has("sensitive-path")));
+}

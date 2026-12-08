@@ -5,7 +5,16 @@ import type { SourceFile } from "./tarball.js";
 
 const NETWORK_MODULES = new Set(["net", "http", "https", "http2", "dns", "dgram", "tls", "node:net", "node:http", "node:https", "node:dns", "node:dgram", "node:tls"]);
 const EXEC_MODULES = new Set(["child_process", "node:child_process"]);
-const SENSITIVE = /(\.ssh|\.npmrc|\.aws|\.kube|id_rsa|\.git-credentials|\.env\b|wallet\.dat|Login Data|\.bash_history)/;
+// Só conta como "arquivo sensível" quando a string é um CAMINHO (ou um nome de arquivo inteiro), não prosa ou URL
+// que apenas contém o texto (ex.: "docs.aws.amazon.com", "Loads variables from .env file").
+// ".env" ficou de fora de propósito: dotenv, vite, next e afins o referenciam legitimamente.
+const SENSITIVE_PATHS: RegExp[] = [
+  /(^|[\/\\~])\.(ssh|aws|kube|gnupg)([\/\\]|$)/,
+  /(^|[\/\\~])\.(npmrc|git-credentials|bash_history)$/,
+  /(^|[\/\\])id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/,
+  /(^|[\/\\])(wallet\.dat|Login Data)$/,
+];
+const isSensitivePath = (s: string) => s.length < 300 && SENSITIVE_PATHS.some((r) => r.test(s));
 const LONG_ENCODED = /^[A-Za-z0-9+/=]{200,}$|^[0-9a-fA-F]{200,}$/;
 const OBFUSCATED_IDENT = /^_0x[0-9a-f]{3,}$/i;
 const SAFE_ENV = new Set(["NODE_ENV", "DEBUG", "CI", "TERM", "NO_COLOR", "FORCE_COLOR", "PATH", "HOME", "PWD", "LANG", "TZ", "NODE_DEBUG"]);
@@ -99,7 +108,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
       case "Literal":
         if (typeof node.value === "string") {
           const s = node.value;
-          if (SENSITIVE.test(s)) add("sensitive-path", node, s.slice(0, 80));
+          if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
           if (LONG_ENCODED.test(s)) add("encoded-blob", node, `${s.length} chars`);
           else if (s.length > 300 && entropy(s) > 5.2) add("encoded-blob", node, `entropia alta (${s.length} chars)`);
         }

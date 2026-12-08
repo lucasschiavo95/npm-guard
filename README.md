@@ -70,6 +70,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - 📦 **Projeto inteiro de uma vez**: lê o `package-lock.json` (formatos v1, v2 e v3), analisa tudo em paralelo e mostra só o que merece atenção.
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
 - ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
+- 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
 - 🔐 **Verificação de integridade do lockfile**: compara o hash do `package-lock.json` com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**.
 - 🔤 **Typosquatting**: nomes parecidos com pacotes populares (`lodahs`, `expresss`).
 - 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
@@ -118,6 +119,18 @@ npm-guard scan
 | `-c, --concurrency <n>` | Downloads em paralelo (padrão: 6) |
 | `--no-cache` | Ignora o cache local |
 
+### Primeiro uso: o `baseline`
+
+Sem uma versão anterior para comparar, ferramentas de build (`vite`, `prisma`, `esbuild`, `webpack`) aparecem como risco, porque usam processos e rede por natureza. Por isso o fluxo recomendado é:
+
+```bash
+npm-guard scan        # 1º scan: leia a lista
+npm-guard baseline    # aceita o estado atual (menos pacotes com sinal forte)
+git add .npm-guard.json && git commit -m "npm-guard: baseline"
+```
+
+Depois disso, `npm-guard scan` e a GitHub Action só alertam sobre o que for **novo ou mudar**. O `baseline` **não** aceita pacotes com sinal forte (nome parecido com popular, script de instalação que baixa e executa, hash divergente, comportamento novo): esses continuam pedindo revisão.
+
 ### Aprovar o que você já revisou
 
 ```bash
@@ -155,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.3.1
+      - uses: lucasschiavo95/npm-guard@v0.4.0
         with:
           fail-on: alto # ou "medio"; "none" só comenta
 ```
@@ -186,17 +199,20 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
-| Código ofuscado ou blobs codificados | 25 |
-| Lê `process.env` inteiro ou variáveis de segredo **e** usa rede | 25 |
+| Identificadores ofuscados (estilo `_0x…`) | 25 |
+| Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
 | `child_process` | 20 |
 | Script de instalação que baixa ou executa comandos (`curl`, `wget`, `sh`…) | 20 |
-| Decodifica base64 **e** executa | 20 |
+| Decodifica base64 **e** executa, no mesmo arquivo | 20 |
 | `eval` / `new Function` | 15 |
 | Pacote com menos de 30 dias | 15 |
 | Módulos de rede | 10 |
+| Blobs codificados longos (tabelas de dados embutidas) | 10 |
 | Menos de 500 downloads semanais / sem repositório declarado | 10 cada |
 
-Nenhum sinal sozinho prova nada: o objetivo é combinar vários e **apontar onde vale a pena olhar**.
+**Com uma versão anterior para comparar** (`--base`, `--diff` ou o diff automático do `scan`), só o comportamento **novo** pontua. Medido com `--diff`: uma atualização de rotina do `vite`, do `prisma` ou do `webpack` dá **0**, enquanto um pacote que passa a ler `~/.ssh` dá **ALTO**.
+
+Nenhum sinal sozinho prova nada: o objetivo é combinar vários e **apontar onde vale a pena olhar**. Referências a `.env` não são sinalizadas de propósito, porque `dotenv`, `vite` e `next` as usam legitimamente.
 
 ## Segurança do próprio npm-guard
 
@@ -220,11 +236,12 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 npm test
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 56 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 79 testes, cobrindo:
 
 - **Analisador**: fixtures com os padrões de ataque descritos em relatórios públicos (leitura de `~/.npmrc` e `~/.ssh`, `process.env` enviado por requisição, base64 + `eval`, ofuscação, `curl | sh`) e fixtures benignas, para garantir que não geram alarme.
 - **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
 - **`scan` ponta a ponta**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache e falha de um pacote sem derrubar o resto.
+- **Precisão e `baseline`**: prosa e URLs não viram "arquivo sensível", uma atualização que mantém o comportamento não alerta, uma que passa a ler `~/.ssh` alerta ALTO, e o `baseline` aceita ferramentas de build mas não pacotes com sinal forte.
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
 
 > As fixtures são **sintéticas e inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório. Isso significa que os testes provam que a ferramenta reconhece os **padrões**, não que ela detectaria um ataque real específico.
@@ -233,7 +250,8 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 
 O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontuação baixa **não prova** que o pacote é seguro.
 
-- **Falsos positivos na primeira execução.** Bibliotecas legítimas que executam processos (`typescript`, `tsx`, `esbuild`) ou leem o `process.env` inteiro e usam rede (`axios`, `debug`) aparecem como risco. O fluxo é revisar uma vez e aprovar com `npm-guard allow`; depois só o que **mudar** volta a alertar.
+- **Falsos positivos no primeiro scan.** Sem versão anterior para comparar, ferramentas de build aparecem como risco. Em dois projetos reais (um Next.js com 875 pacotes e uma API Node com 561), o primeiro scan mostrou **24 e 19 alertas**, de bibliotecas conhecidas e legítimas. Rode `npm-guard baseline` depois de revisar: a partir daí só o que **mudar** volta a alertar.
+- **O `baseline` aceita o que já está no lockfile.** Um pacote já comprometido hoje, sem sinal forte, seria aceito. Por isso ele deixa de fora os pacotes com sinal forte.
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
 - **Só analisa JavaScript** (`.js`, `.cjs`, `.mjs`). Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
 - **Só lê `package-lock.json`.** `pnpm-lock.yaml` e `yarn.lock` ainda não são suportados.
@@ -271,7 +289,7 @@ test/               testes (node --test) e utilitários (registry falso)
 
 Issues e pull requests são bem-vindos. O que mais ajuda:
 
-- **Falsos positivos**: abra uma issue com o pacote e a versão.
+- **Falsos positivos**: abra uma issue com o pacote e a versão (principalmente depois do `baseline`, que é quando um alerta deveria significar algo).
 - **Padrões de ataque** que o analisador não reconhece, descritos em relatórios públicos.
 - **Suporte a outros gerenciadores de pacotes.**
 

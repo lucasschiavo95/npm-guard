@@ -1,9 +1,10 @@
 import { dirname, resolve } from "node:path";
 import { cacheTtlMs, loadCache, saveCache } from "./cache.js";
-import { isAllowed, loadConfig } from "./config.js";
+import { addAllow, isAllowed, loadConfig } from "./config.js";
 import { parseLockfile, type LockDep, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
 import { scanPackage } from "./scan.js";
+import { NEVER_BASELINE } from "./score.js";
 import type { Report } from "./types.js";
 
 export type Status = "primeiro-scan" | "novo" | "atualizado" | "igual";
@@ -115,4 +116,30 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
 
   entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
   return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock, baseMode };
+}
+
+export interface BaselineResult {
+  lockfile: string;
+  accepted: { name: string; version: string }[];
+  /** Ficaram de fora por terem sinal forte (typosquat, script perigoso, integridade, comportamento novo). */
+  excluded: Entry[];
+}
+
+/**
+ * Aceita o estado atual do lockfile como ponto de partida: grava na allowlist as versões com alerta
+ * MÉDIO/ALTO que NÃO têm sinal forte. Daí em diante só o que mudar volta a alertar.
+ * Atenção: um pacote já comprometido hoje, sem sinal forte, seria aceito. É o preço de ter um ponto de partida.
+ */
+export async function baselineLockfile(lockPath: string, opts: LockScanOptions): Promise<BaselineResult> {
+  const result = await scanLockfile(lockPath, opts);
+  const accepted: { name: string; version: string }[] = [];
+  const excluded: Entry[] = [];
+  for (const e of result.entries) {
+    if (!e.report || e.allowed || e.report.level === "BAIXO") continue;
+    const strong = e.report.signals.some((s) => NEVER_BASELINE.includes(s.id) || s.id.startsWith("new-"));
+    if (strong) excluded.push(e);
+    else accepted.push({ name: e.dep.name, version: e.dep.version });
+  }
+  if (accepted.length) addAllow(dirname(resolve(lockPath)), accepted);
+  return { lockfile: result.lockfile, accepted, excluded };
 }
