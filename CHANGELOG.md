@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.4.2
-- Publicado no npm: `npm install -g npm-guard` ou `npx npm-guard scan`.
+- Publicado no npm: `npm install -g @lucasschiavo95/npm-guard` ou `npx @lucasschiavo95/npm-guard scan`.
 - `--version` passa a ler a versão do `package.json`.
 - README com a instalação via npm.
 

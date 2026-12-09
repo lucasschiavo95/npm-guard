@@ -7,7 +7,7 @@
 Local, open, no account needed. On every pull request, it comments only on what your dependencies changed.
 
 [![CI](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/npm-guard.svg)](https://www.npmjs.com/package/npm-guard)
+[![npm](https://img.shields.io/npm/v/@lucasschiavo95/npm-guard.svg)](https://www.npmjs.com/package/@lucasschiavo95/npm-guard)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Runtime dependencies: 3](https://img.shields.io/badge/runtime%20dependencies-3-blue)
@@ -68,11 +68,11 @@ _Illustrative example based on one of the project's automated tests. In English:
 Requires Node.js 18 or newer.
 
 ```bash
-npm install -g npm-guard
+npm install -g @lucasschiavo95/npm-guard
 npm-guard --version
 ```
 
-Or without installing anything: `npx npm-guard scan`.
+Or without installing anything: `npx @lucasschiavo95/npm-guard scan`.
 
 If the command is not found after a global install (common on Windows with Git Bash), add npm's global folder to your `PATH`. To find it: `npm config get prefix`.
 

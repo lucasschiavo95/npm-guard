@@ -7,7 +7,7 @@
 Análise local, aberta e sem conta. Em cada pull request, comenta só o que as dependências mudaram.
 
 [![CI](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/npm-guard.svg)](https://www.npmjs.com/package/npm-guard)
+[![npm](https://img.shields.io/npm/v/@lucasschiavo95/npm-guard.svg)](https://www.npmjs.com/package/@lucasschiavo95/npm-guard)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 ![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Dependências de runtime: 3](https://img.shields.io/badge/depend%C3%AAncias%20de%20runtime-3-blue)
@@ -88,11 +88,11 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 Requer Node.js 18 ou superior.
 
 ```bash
-npm install -g npm-guard
+npm install -g @lucasschiavo95/npm-guard
 npm-guard --version
 ```
 
-Ou sem instalar nada: `npx npm-guard scan`.
+Ou sem instalar nada: `npx @lucasschiavo95/npm-guard scan`.
 
 Se o comando não for encontrado depois da instalação global (comum no Windows com Git Bash), adicione a pasta global do npm ao `PATH`. Para saber onde ela fica: `npm config get prefix`.
 
