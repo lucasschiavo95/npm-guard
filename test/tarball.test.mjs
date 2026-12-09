@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractJsFiles, verifyIntegrity } from "../dist/tarball.js";
+import { extractJsFiles, extractFiles, filesInScripts, verifyIntegrity } from "../dist/tarball.js";
 import { makeTgz, integrityOf } from "./_helpers.mjs";
 
 test("extrai só .js/.cjs/.mjs e remove o prefixo package/", () => {
@@ -14,10 +14,22 @@ test("preserva o conteúdo dos arquivos", () => {
   assert.equal(f.content, "module.exports = 42;\n");
 });
 
-test("ignora arquivos maiores que 2 MB", () => {
-  const big = "x".repeat(2 * 1024 * 1024 + 10);
-  const files = extractJsFiles(makeTgz({ "big.js": big, "ok.js": "1" }));
+test("arquivo acima do limite não é lido, mas é informado em `skipped`", () => {
+  const big = "x".repeat(5 * 1024 * 1024 + 10);
+  const { files, skipped } = extractFiles(makeTgz({ "big.js": big, "ok.js": "1" }));
   assert.deepEqual(files.map((f) => f.path), ["ok.js"]);
+  assert.deepEqual(skipped.map((s) => s.path), ["big.js"]);
+});
+
+test("arquivos citados no script de instalação são lidos mesmo sem extensão .js", () => {
+  const tgz = makeTgz({ "setup.dat": "require('child_process')", "other.dat": "x", "index.js": "1" });
+  const { files } = extractFiles(tgz, filesInScripts(["node setup.dat"]));
+  assert.deepEqual(files.map((f) => f.path).sort(), ["index.js", "setup.dat"]);
+});
+
+test("filesInScripts extrai nomes de arquivo dos comandos", () => {
+  assert.deepEqual([...filesInScripts(["node ./scripts/setup.dat && sh run.sh"])].sort(), ["run.sh", "scripts/setup.dat"]);
+  assert.deepEqual([...filesInScripts(["echo ok"])], []);
 });
 
 test("tarball vazio não quebra", () => {

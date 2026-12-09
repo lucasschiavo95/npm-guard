@@ -3,7 +3,8 @@ import * as walk from "acorn-walk";
 import type { Finding } from "./types.js";
 import type { SourceFile } from "./tarball.js";
 
-const NETWORK_MODULES = new Set(["net", "http", "https", "http2", "dns", "dgram", "tls", "node:net", "node:http", "node:https", "node:dns", "node:dgram", "node:tls"]);
+const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
+const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises"]);
 const EXEC_MODULES = new Set(["child_process", "node:child_process"]);
 // Só conta como "arquivo sensível" quando a string é um CAMINHO (ou um nome de arquivo inteiro), não prosa ou URL
 // que apenas contém o texto (ex.: "docs.aws.amazon.com", "Loads variables from .env file").
@@ -41,6 +42,42 @@ function parse(code: string): acorn.Node | null {
   }
 }
 
+/** Valor de uma string conhecida em tempo de análise: "x", `x` sem ${} e concatenações de ambos ("child_"+"process"). */
+function staticString(node: any): string | null {
+  if (!node) return null;
+  if (node.type === "Literal" && typeof node.value === "string") return node.value;
+  if (node.type === "TemplateLiteral" && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
+  if (node.type === "BinaryExpression" && node.operator === "+") {
+    const l = staticString(node.left);
+    const r = l === null ? null : staticString(node.right);
+    return l !== null && r !== null ? l + r : null;
+  }
+  return null;
+}
+
+/** Nome da propriedade em `a.b` ou `a["b"]`; null se for dinâmica. */
+function propName(node: any): string | null {
+  if (node.type !== "MemberExpression") return null;
+  if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
+  return staticString(node.property);
+}
+
+const GLOBALS = new Set(["globalThis", "global", "window", "self"]);
+/** `eval`, `globalThis.eval`, `(0, eval)`; e o mesmo para `Function`. */
+function isGlobalRef(callee: any, name: string): boolean {
+  if (callee.type === "SequenceExpression") return isGlobalRef(callee.expressions[callee.expressions.length - 1], name);
+  if (callee.type === "Identifier") return callee.name === name;
+  return callee.type === "MemberExpression" && callee.object.type === "Identifier" && GLOBALS.has(callee.object.name) && propName(callee) === name;
+}
+
+/** `require`, `module.require`, `process.mainModule.require`, `(0, require)`. */
+function isRequireRef(callee: any): boolean {
+  if (callee.type === "SequenceExpression") return isRequireRef(callee.expressions[callee.expressions.length - 1]);
+  if (callee.type === "Identifier") return callee.name === "require";
+  return callee.type === "MemberExpression" && propName(callee) === "require" &&
+    (callee.object.type === "Identifier" || callee.object.type === "MemberExpression");
+}
+
 export function analyzeFile(file: SourceFile): Finding[] {
   const findings: Finding[] = [];
   const add = (rule: string, node: any, detail?: string) =>
@@ -54,48 +91,58 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return findings;
   }
 
-  const moduleName = (node: any): string | null =>
-    node && node.type === "Literal" && typeof node.value === "string" ? node.value : null;
+  const checkModule = (m: string | null, node: any) => {
+    if (!m) return;
+    if (EXEC_MODULES.has(m)) add("child_process", node, m);
+    if (NETWORK_MODULES.has(m)) add("network", node, m);
+  };
 
   walk.fullAncestor(ast, (node: any, _state: unknown, ancestors: any[]) => {
     switch (node.type) {
       case "CallExpression": {
         const callee = node.callee;
-        if (callee.type === "Identifier" && callee.name === "require") {
-          const m = moduleName(node.arguments[0]);
-          if (m && EXEC_MODULES.has(m)) add("child_process", node, m);
-          if (m && NETWORK_MODULES.has(m)) add("network", node, m);
-        }
-        if (callee.type === "Identifier" && callee.name === "eval") add("eval", node);
-        if (callee.type === "Identifier" && callee.name === "atob") add("base64-decode", node);
+        if (isRequireRef(callee)) checkModule(staticString(node.arguments[0]), node);
+        if (isGlobalRef(callee, "eval")) add("eval", node);
+        if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
+        if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
+        if (isGlobalRef(callee, "atob")) add("base64-decode", node);
         if (
           callee.type === "MemberExpression" &&
           callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
-          callee.property.name === "from" &&
-          moduleName(node.arguments[1]) === "base64"
+          propName(callee) === "from" &&
+          staticString(node.arguments[1]) === "base64"
         ) add("base64-decode", node);
         break;
       }
-      case "ImportDeclaration": {
-        const m = node.source.value as string;
-        if (EXEC_MODULES.has(m)) add("child_process", node, m);
-        if (NETWORK_MODULES.has(m)) add("network", node, m);
+      case "ImportExpression": // import("child_process")
+        checkModule(staticString(node.source), node);
         break;
-      }
+      case "ImportDeclaration":
+      case "ExportAllDeclaration":
+      case "ExportNamedDeclaration": // export { exec } from "child_process"
+        if (node.source) checkModule(staticString(node.source), node);
+        if (node.type === "ImportDeclaration" && (node.source.value === "process" || node.source.value === "node:process") &&
+            node.specifiers.some((sp: any) => sp.imported?.name === "env")) add("env-bulk", node, "import { env } from process");
+        break;
       case "NewExpression":
-        if (node.callee.type === "Identifier" && node.callee.name === "Function") add("eval", node, "new Function()");
+        if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
+        if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
+        break;
+      case "VariableDeclarator": // const { env } = process
+        if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
+            node.id.properties.some((pr: any) => pr.type === "Property" && (pr.key.name === "env" || pr.key.value === "env")))
+          add("env-bulk", node, "const { env } = process");
         break;
       case "MemberExpression": {
         const isProcessEnv =
-          node.object.type === "Identifier" && node.object.name === "process" &&
-          node.property.name === "env" && !node.computed;
+          node.object.type === "Identifier" && node.object.name === "process" && propName(node) === "env";
         if (!isProcessEnv) break;
         const parent = ancestors[ancestors.length - 2];
         const readsKey = parent?.type === "MemberExpression" && parent.object === node;
         if (!readsKey) {
           add("env-bulk", node, "process.env (objeto inteiro)");
         } else {
-          const key = parent.computed ? (parent.property.value as string | undefined) : parent.property.name;
+          const key = propName(parent) ?? undefined;
           if (key === undefined) add("env-bulk", node, "process.env[dinâmico]");
           else if (SECRET_ENV.test(key)) add("env-bulk", node, `process.env.${key}`);
           else if (!SAFE_ENV.has(key)) add("env-access", node, `process.env.${key}`);

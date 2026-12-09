@@ -19,6 +19,8 @@ export interface Report {
   signals: Signal[];
   findings: Finding[];
   filesScanned: number;
+  /** Versão anterior usada na comparação (só o comportamento novo pontua). */
+  comparedWith?: string;
   /** true quando o tarball não foi baixado (pacotes de binário por plataforma). */
   metadataOnly?: boolean;
 }

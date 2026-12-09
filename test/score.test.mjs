@@ -34,9 +34,32 @@ test("script de instalação que baixa e executa: sinais de install e de comando
   assert.equal(r.level, "MÉDIO");
 });
 
-test("typosquatting de pacote popular", () => {
-  const r = buildReport(base({ packument: { ...base().packument, name: "expresss" } }));
+const recent = () => new Date(Date.now() - 20 * 86_400_000).toISOString();
+
+test("typosquatting de pacote popular (nome novo, poucos downloads)", () => {
+  const r = buildReport(base({ weeklyDownloads: 40, packument: { ...base().packument, name: "expresss", time: { created: recent() } } }));
   assert.ok(ids(r).includes("typosquat"));
+});
+
+test("pacote antigo ou muito baixado com nome parecido não é typosquat", () => {
+  const old = buildReport(base({ packument: { ...base().packument, name: "expresss" } })); // 2020, 1M downloads
+  assert.ok(!ids(old).includes("typosquat"));
+  const popular = buildReport(base({ weeklyDownloads: 80_000, packument: { ...base().packument, name: "expresss", time: { created: recent() } } }));
+  assert.ok(!ids(popular).includes("typosquat"));
+});
+
+test("arquivo grande demais para analisar e arquivo opaco de instalação pontuam", () => {
+  const skipped = buildReport(base({ findings: [{ rule: "skipped-file", file: "big.js" }] }));
+  assert.ok(ids(skipped).includes("skipped-file"));
+  const opaque = buildReport(base({ findings: [{ rule: "opaque-install-file", file: "setup.dat" }] }));
+  assert.ok(ids(opaque).includes("opaque-install-file"));
+  assert.equal(opaque.level, "MÉDIO");
+});
+
+test("arquivo grande que já existia na versão anterior não pontua no diff", () => {
+  const f = [{ rule: "skipped-file", file: "big.js" }];
+  const r = buildReport(base({ findings: f, prevFindings: f }));
+  assert.ok(!ids(r).includes("skipped-file"));
 });
 
 test("hash do tarball diferente do registry: ALTO", () => {

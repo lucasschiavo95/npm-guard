@@ -67,6 +67,7 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         MIN_LEVEL: ${{ inputs.min-level }}
         BASE_LOCK: ${{ steps.base.outputs.path }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         report="$RUNNER_TEMP/npm-guard-report.md"
         args=(scan "$LOCKFILE" --min "$MIN_LEVEL" --markdown)
@@ -76,6 +77,10 @@ runs:
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" > "$report"
         code=$?
         set -e
+        # O .npm-guard.json vem da branch do PR: um PR malicioso poderia aprovar a própria dependência.
+        if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null && ! git diff --quiet "$BASE_SHA" HEAD -- .npm-guard.json 2>/dev/null; then
+          printf '\n> ⚠️ **Este PR altera o `.npm-guard.json`** (lista de dependências aprovadas). Revise essa mudança com atenção: dependências aprovadas ali não aparecem neste relatório.\n' >> "$report"
+        fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         cat "$report" >> "$GITHUB_STEP_SUMMARY"

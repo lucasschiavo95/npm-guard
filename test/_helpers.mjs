@@ -32,17 +32,20 @@ export const integrityOf = (buf) => "sha512-" + createHash("sha512").update(buf)
 
 /**
  * packages: { nome: { "1.0.0": { files: {...}, scripts?: {...} }, ... } }
+ * Chaves opcionais por pacote: `_created` (ISO) e `_downloads` (por semana); padrão: 2020 e 500 mil.
  * Substitui globalThis.fetch por um registry em memória. Devolve { integrity(nome, versao), restore() }.
  */
 export function installFakeRegistry(packages) {
   const tarballs = new Map();
   const packuments = new Map();
   const integrity = new Map();
+  const downloads = new Map();
 
   for (const [name, versions] of Object.entries(packages)) {
-    const pk = { name, "dist-tags": {}, versions: {}, time: { created: "2020-01-01T00:00:00.000Z" }, maintainers: [{ name: "m1" }, { name: "m2" }] };
+    const pk = { name, "dist-tags": {}, versions: {}, time: { created: versions._created ?? "2020-01-01T00:00:00.000Z" }, maintainers: [{ name: "m1" }, { name: "m2" }] };
     let day = 1;
-    for (const [version, spec] of Object.entries(versions)) {
+    downloads.set(name, versions._downloads ?? 500000);
+    for (const [version, spec] of Object.entries(versions).filter(([k]) => !k.startsWith("_"))) {
       const tgz = makeTgz(spec.files);
       const url = `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`;
       const sri = integrityOf(tgz);
@@ -63,7 +66,10 @@ export function installFakeRegistry(packages) {
   const original = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = String(input);
-    if (url.startsWith("https://api.npmjs.org/downloads/")) return Response.json({ downloads: 500000 });
+    if (url.startsWith("https://api.npmjs.org/downloads/")) {
+      const n = decodeURIComponent(url.replace(/^.*\/last-week\//, ""));
+      return Response.json({ downloads: downloads.get(n) ?? 500000 });
+    }
     if (tarballs.has(url)) return new Response(tarballs.get(url));
     const m = url.match(/^https:\/\/registry\.npmjs\.org\/(.+)$/);
     if (m) {

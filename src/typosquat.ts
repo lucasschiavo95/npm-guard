@@ -8,6 +8,9 @@ export const POPULAR = [
   "jsonwebtoken", "passport", "sequelize", "cheerio", "puppeteer",
 ];
 
+/** Pacotes legítimos conhecidos cujo nome é parecido com um popular (não são typosquats). */
+export const KNOWN_LEGIT = new Set(["color", "colord", "preact", "tslint", "colorette", "chalk-template", "yargs-parser", "ora", "execa"]);
+
 /**
  * Distância de edição com transposição (Damerau/OSA): trocar duas letras vizinhas ("lodahs")
  * vale 1 edição, como na digitação errada, e não 2 como no Levenshtein puro.
@@ -36,7 +39,7 @@ export function distance(a: string, b: string): number {
  * falsos positivos constantes (vuex, zed, nest). 2 edições só para nomes de 7+ letras.
  */
 export function findLookalike(name: string): string | null {
-  if (POPULAR.includes(name)) return null;
+  if (POPULAR.includes(name) || KNOWN_LEGIT.has(name)) return null;
   const scoped = name.startsWith("@"); // o escopo identifica a organização: 2 edições num nome com escopo é só coincidência
   const bare = name.replace(/^@[^/]+\//, "");
   for (const p of POPULAR) {

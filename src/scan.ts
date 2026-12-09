@@ -1,5 +1,5 @@
 import { fetchPackument, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
-import { downloadTarball, extractJsFiles, verifyIntegrity } from "./tarball.js";
+import { downloadTarball, extractFiles, filesInScripts, verifyIntegrity } from "./tarball.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
 import type { Report, Finding } from "./types.js";
@@ -8,8 +8,14 @@ async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
   if (!meta) throw new Error(`Versão ${version} não encontrada em ${p.name}`);
   const buf = await downloadTarball(meta.dist.tarball);
-  const files = extractJsFiles(buf);
-  return { meta, files, findings: analyzeAll(files), integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
+  const installBodies = ["preinstall", "install", "postinstall"].map((k) => meta.scripts?.[k]).filter((x): x is string => !!x);
+  const installFiles = filesInScripts(installBodies);
+  const { files, skipped } = extractFiles(buf, installFiles);
+  const findings = analyzeAll(files).map((f) =>
+    // arquivo executado na instalação que não é JavaScript legível (binário, dado cifrado…)
+    f.rule === "unparseable" && f.file && installFiles.has(f.file) && !/\.(c|m)?js$/i.test(f.file) ? { ...f, rule: "opaque-install-file" } : f);
+  for (const k of skipped) findings.push({ rule: "skipped-file", file: k.path, detail: `${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise` });
+  return { meta, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }
 
 export interface ScanOptions {
@@ -42,15 +48,19 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
 
   let prevFindings: Finding[] | undefined;
   let prevMeta: { scripts?: Record<string, string> } | undefined;
+  let comparedWith: string | undefined;
   const prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
   if (prev && packument.versions[prev]) {
     prevFindings = (await scanVersion(packument, prev)).findings;
     prevMeta = { scripts: packument.versions[prev].scripts };
+    comparedWith = prev;
   }
 
-  return buildReport({
+  const report = buildReport({
     packument, version, meta: current.meta, weeklyDownloads,
     findings: current.findings, filesScanned: current.files.length,
     integrityOk: current.integrityOk, prevFindings, prevMeta, lockIntegrity: opts.lockIntegrity,
   });
+  if (comparedWith) report.comparedWith = comparedWith;
+  return report;
 }

@@ -14,3 +14,7 @@ test("nome sem relação com nenhum popular", () => assert.equal(findLookalike("
 test("pacote com escopo não dispara a regra de 2 edições (@ioredis/commands vs commander)", () => {
   assert.equal(findLookalike("@ioredis/commands"), null);
 });
+
+test("pacotes legítimos conhecidos não são typosquat", () => {
+  for (const n of ["color", "colord", "preact", "tslint"]) assert.equal(findLookalike(n), null, n);
+});

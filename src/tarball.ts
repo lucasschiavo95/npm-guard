@@ -8,7 +8,7 @@ export interface SourceFile {
 }
 
 const SCAN_EXT = /\.(c|m)?js$/i;
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
 export async function downloadTarball(url: string): Promise<Buffer> {
@@ -32,9 +32,35 @@ const str = (b: Buffer, start: number, end: number) =>
  * Feito à mão de propósito: uma ferramenta de segurança deve ter poucas
  * dependências, e nada é extraído para o disco (evita path traversal).
  */
+export interface Extracted {
+  files: SourceFile[];
+  /** Arquivos .js que não foram analisados por passarem do limite de tamanho. */
+  skipped: { path: string; size: number }[];
+}
+
 export function extractJsFiles(tgz: Buffer): SourceFile[] {
+  return extractFiles(tgz).files;
+}
+
+/** Nomes de arquivo citados em scripts de instalação (ex.: "node setup.dat" → "setup.dat"). */
+export function filesInScripts(scripts: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const body of scripts) {
+    for (const m of body.matchAll(/(?:^|[\s"'=;&|(])((?:\.\/)?[\w@.\/-]+\.[A-Za-z0-9]{1,8})(?=$|[\s"';&|)])/g)) {
+      out.add(m[1].replace(/^\.\//, ""));
+    }
+  }
+  return out;
+}
+
+/**
+ * Além dos .js/.cjs/.mjs, lê também qualquer arquivo listado em `extra` (os que os scripts de
+ * instalação executam): um "postinstall": "node setup.dat" roda mesmo sem extensão .js.
+ */
+export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extracted {
   const tar = gunzipSync(tgz, { maxOutputLength: MAX_UNPACKED_BYTES }); // limite contra zip bombs
   const files: SourceFile[] = [];
+  const skipped: { path: string; size: number }[] = [];
   let offset = 0;
   let longName: string | null = null;
   let paxPath: string | null = null;
@@ -63,9 +89,12 @@ export function extractJsFiles(tgz: Buffer): SourceFile[] {
     const path = (paxPath ?? longName ?? name).replace(/^package\//, "");
     longName = paxPath = null;
 
-    if ((type === "0" || type === "\0") && SCAN_EXT.test(path) && size <= MAX_FILE_BYTES) {
-      files.push({ path, content: data.toString("utf8") });
+    if (type === "0" || type === "\0") {
+      if (SCAN_EXT.test(path) || extra.has(path)) {
+        if (size <= MAX_FILE_BYTES) files.push({ path, content: data.toString("utf8") });
+        else skipped.push({ path, size });
+      }
     }
   }
-  return files;
+  return { files, skipped };
 }

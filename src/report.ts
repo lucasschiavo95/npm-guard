@@ -12,7 +12,7 @@ export const c = {
 export function printReport(r: Report, verbose: boolean): void {
   const color = r.level === "ALTO" ? c.red : r.level === "MÉDIO" ? c.yellow : c.green;
   console.log(`\n${c.bold(`${r.name}@${r.version}`)}  →  risco ${color(`${r.level} (${r.score}/100)`)}`);
-  console.log(c.dim(`${r.filesScanned} arquivos JS analisados\n`));
+  console.log(c.dim(`${r.filesScanned} arquivos JS analisados${r.comparedWith ? ` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua` : ""}\n`));
 
   if (!r.signals.length) console.log(c.green("  Nenhum sinal suspeito encontrado."));
   for (const s of r.signals) console.log(`  ${color("•")} ${s.reason} ${c.dim(`(+${s.points})`)}`);

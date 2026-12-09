@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.4
+- **Detecção mais difícil de burlar** (achados de uma revisão externa): `fetch`, `WebSocket` e `XMLHttpRequest` contam como rede; `import("child_process")`, `export … from`, `require` com template ou concatenação, `module.require`, `process.mainModule.require`; `process["env"]` e `const { env } = process`; `Function()`, `(0, eval)()` e `globalThis.eval()`; módulos `node:http2`, `undici` e `ws`.
+- **Arquivos que antes eram pulados sem aviso**: o limite de análise subiu para 5 MB e, acima disso, aparece o sinal `skipped-file`. Arquivos executados por scripts de instalação (ex.: `node setup.dat`) agora são lidos mesmo sem extensão `.js`; se não forem JavaScript legível, aparece `opaque-install-file`.
+- **Typosquat**: pacote com mais de 2 anos ou 50 mil downloads/semana não é mais marcado, e há uma lista de nomes legítimos conhecidos (`color`, `colord`, `preact`, `tslint`…).
+- Com `--diff`, a saída informa a versão usada na comparação.
+- A Action avisa no comentário quando o PR altera o `.npm-guard.json`.
+- Exemplo `examples/npm-guard.yml` corrigido.
+
 ## 0.4.2
 - Publicado no npm: `npm install -g @lucasschiavo95/npm-guard` ou `npx @lucasschiavo95/npm-guard scan`.
 - `--version` passa a ler a versão do `package.json`.
