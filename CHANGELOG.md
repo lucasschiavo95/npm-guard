@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+- Publicação no npm por Trusted Publishing (OIDC), sem token: o pacote passa a sair com o selo de provenance que liga cada versão ao build no GitHub.
+- Sem mudança de comportamento.
+
 ## 0.4.6
 - Arquivo JS grande demais para analisar (acima de 5 MB) volta a pontuar no diff quando o conteúdo mudou desde a versão anterior (comparação por sha256). Antes, um pacote que já publicava um arquivo grande podia esconder código novo nele sem alerta.
 - Script de shell executado na instalação (`sh install.sh`, ou arquivo com shebang de shell) deixa de receber o sinal `opaque-install-file`: é analisado como shell e só pontua (`install-file-dangerous`) se baixar, decodificar ou executar comandos. Um `install.sh` benigno caía em risco ALTO.
