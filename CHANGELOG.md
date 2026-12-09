@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2
+- Publicado no npm: `npm install -g npm-guard` ou `npx npm-guard scan`.
+- `--version` passa a ler a versão do `package.json`.
+- README com a instalação via npm.
+
 ## 0.4.1
 - README em inglês (`README.en.md`) e GIF de demonstração.
 - Pacote pronto para publicação no npm (`files`, `repository`, `keywords`, `prepublishOnly`) e workflow de publicação com provenance.

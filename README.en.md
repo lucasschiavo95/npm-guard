@@ -7,6 +7,7 @@
 Local, open, no account needed. On every pull request, it comments only on what your dependencies changed.
 
 [![CI](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/npm-guard.svg)](https://www.npmjs.com/package/npm-guard)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Runtime dependencies: 3](https://img.shields.io/badge/runtime%20dependencies-3-blue)
@@ -67,21 +68,25 @@ _Illustrative example based on one of the project's automated tests. In English:
 Requires Node.js 18 or newer.
 
 ```bash
+npm install -g npm-guard
+npm-guard --version
+```
+
+Or without installing anything: `npx npm-guard scan`.
+
+If the command is not found after a global install (common on Windows with Git Bash), add npm's global folder to your `PATH`. To find it: `npm config get prefix`.
+
+### From source
+
+To contribute or try out changes:
+
+```bash
 git clone https://github.com/lucasschiavo95/npm-guard.git
 cd npm-guard
 npm install
 npm run build
 npm link          # creates the `npm-guard` command
 ```
-
-Check it:
-
-```bash
-npm-guard --version
-npm-guard check express
-```
-
-If the command is not found after `npm link` (common on Windows with Git Bash), add npm's global folder to your `PATH`. To find it: `npm config get prefix`.
 
 Without `npm link`, run it directly: `node dist/cli.js check express`.
 
@@ -223,7 +228,7 @@ A security tool has to be more trustworthy than what it analyzes:
 npm test
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 79 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 80 tests, covering:
 
 - **Analyzer**: fixtures with attack patterns described in public incident reports (reading `~/.npmrc` and `~/.ssh`, `process.env` sent in a request, base64 + `eval`, obfuscation, `curl | sh`) and benign fixtures, to make sure they raise no alarm.
 - **Scoring, typosquatting, tarball and lockfile** (v1, v2 and v3).
@@ -252,7 +257,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - [ ] `pnpm-lock.yaml` and `yarn.lock` support
 - [ ] Output in English
 - [ ] Typosquatting list with the ~5 thousand most downloaded packages
-- [ ] Publish to npm
+- [x] Publish to npm
 - [ ] More detection rules (crypto wallet access, clipboard, persistence)
 
 ## Structure

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { Command } from "commander";
 import { scanPackage } from "./scan.js";
 import { baselineLockfile, scanLockfile } from "./scan-lock.js";
@@ -7,8 +8,10 @@ import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+
 const program = new Command();
-program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version("0.4.1");
+program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version(version);
 
 program
   .command("check <pacote...>")
