@@ -35,7 +35,7 @@ const str = (b: Buffer, start: number, end: number) =>
 export interface Extracted {
   files: SourceFile[];
   /** Arquivos .js que não foram analisados por passarem do limite de tamanho. */
-  skipped: { path: string; size: number }[];
+  skipped: { path: string; size: number; hash: string }[];
 }
 
 export function extractJsFiles(tgz: Buffer): SourceFile[] {
@@ -64,7 +64,7 @@ export function filesInScripts(scripts: string[]): Set<string> {
 export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extracted {
   const tar = gunzipSync(tgz, { maxOutputLength: MAX_UNPACKED_BYTES }); // limite contra zip bombs
   const files: SourceFile[] = [];
-  const skipped: { path: string; size: number }[] = [];
+  const skipped: Extracted["skipped"] = [];
   let offset = 0;
   let longName: string | null = null;
   let paxPath: string | null = null;
@@ -96,7 +96,7 @@ export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extra
     if (type === "0" || type === "\0") {
       if (SCAN_EXT.test(path) || extra.has(path)) {
         if (size <= MAX_FILE_BYTES) files.push({ path, content: data.toString("utf8") });
-        else skipped.push({ path, size });
+        else skipped.push({ path, size, hash: createHash("sha256").update(data).digest("hex") });
       }
     }
   }

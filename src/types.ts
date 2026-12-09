@@ -3,6 +3,8 @@ export interface Finding {
   file?: string;
   line?: number;
   detail?: string;
+  /** sha256 do conteúdo (arquivos não analisados): mostra se o arquivo mudou entre versões. */
+  hash?: string;
 }
 
 export interface Signal {

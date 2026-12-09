@@ -19,6 +19,7 @@ test("arquivo acima do limite não é lido, mas é informado em `skipped`", () =
   const { files, skipped } = extractFiles(makeTgz({ "big.js": big, "ok.js": "1" }));
   assert.deepEqual(files.map((f) => f.path), ["ok.js"]);
   assert.deepEqual(skipped.map((s) => s.path), ["big.js"]);
+  assert.match(skipped[0].hash, /^[0-9a-f]{64}$/);
 });
 
 test("arquivos citados no script de instalação são lidos mesmo sem extensão .js", () => {

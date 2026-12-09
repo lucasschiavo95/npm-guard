@@ -82,8 +82,16 @@ export function buildReport(i: ScoreInput): Report {
     add("opaque-install-file", 25, "O script de instalação executa um arquivo que não é JavaScript legível");
   if (fresh(rule("install-file-dangerous")))
     add("install-file-dangerous", 30, "O script de instalação executa um arquivo que baixa, decodifica ou executa comandos");
-  if (fresh(rule("skipped-file")))
-    add("skipped-file", 20, `${count(cur, "skipped-file")} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)`);
+  // Arquivo grande demais para analisar: no diff, pontua se for novo OU se o conteúdo mudou (hash diferente);
+  // senão um ataque escondido num arquivo grande que o pacote já publicava passaria sem alerta.
+  const skippedCur = cur.filter((x) => x.rule === "skipped-file");
+  const unchanged = (x: Finding) => !!prev?.some((p) => p.rule === "skipped-file" && p.file === x.file && p.hash === x.hash);
+  const skippedNew = skippedCur.filter((x) => !unchanged(x));
+  if (skippedNew.length) {
+    const changed = prev ? skippedNew.filter((x) => prev.some((p) => p.rule === "skipped-file" && p.file === x.file)).length : 0;
+    add("skipped-file", 20, `${skippedNew.length} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)` +
+      (changed ? `; ${changed} mudou desde a versão anterior` : ""));
+  }
   if (fresh((f) => together(f, "env-bulk", ["network"])))
     add("env-exfil", 25, "Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)");
   // base64 + eval, ou base64 passado direto a exec/spawn: o padrão clássico de dropper.
