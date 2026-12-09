@@ -1,5 +1,10 @@
-# Publica no npm quando você cria um Release no GitHub (com tag vX.Y.Z igual à versão do package.json).
-# Primeira publicação do pacote: faça manualmente (`npm publish --access public`) e só depois ative este workflow.
+# Publica no npm quando você cria um Release NOVO no GitHub (com tag vX.Y.Z igual à versão do package.json).
+# Editar um Release que já existe não dispara este workflow.
+#
+# Autenticação por Trusted Publishing (OIDC): não usa token nem segredo. Configuração única no npmjs.com:
+# pacote @lucasschiavo95/npm-guard → Settings → Trusted Publisher → GitHub Actions, com
+# usuário "lucasschiavo95", repositório "npm-guard" e workflow "publish.yml".
+# O npm gera o selo de provenance automaticamente.
 name: Publish to npm
 
 on:
@@ -8,7 +13,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # selo de provenance (liga o pacote ao build no GitHub)
+  id-token: write # Trusted Publishing e selo de provenance (liga o pacote ao build no GitHub)
 
 jobs:
   publish:
@@ -23,9 +28,8 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - name: npm com suporte a Trusted Publishing (11.5.1 ou mais novo)
+        run: npm install -g npm@^11.5.1
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: npm publish --provenance --access public
-        env:
-          # Com Trusted Publishing (OIDC) configurado no npmjs.com, remova esta linha e o segredo.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm publish --access public
