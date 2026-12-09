@@ -180,7 +180,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.4.1
+      - uses: lucasschiavo95/npm-guard@v0.4.3
         with:
           fail-on: alto # ou "medio"; "none" só comenta
 ```
