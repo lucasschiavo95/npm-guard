@@ -105,13 +105,18 @@ export function analyzeFile(file: SourceFile): Finding[] {
         if (isGlobalRef(callee, "eval")) add("eval", node);
         if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
         if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
-        if (isGlobalRef(callee, "atob")) add("base64-decode", node);
-        if (
-          callee.type === "MemberExpression" &&
-          callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
-          propName(callee) === "from" &&
-          staticString(node.arguments[1]) === "base64"
-        ) add("base64-decode", node);
+        const isDecode =
+          isGlobalRef(callee, "atob") ||
+          (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
+            propName(callee) === "from" && staticString(node.arguments[1]) === "base64");
+        if (isDecode) {
+          add("base64-decode", node);
+          // a decodificação está DENTRO dos argumentos de uma chamada exec/spawn: exec(Buffer.from(x,"base64")…)
+          const runs = ancestors.some((a: any) => a.type === "CallExpression" && a !== node &&
+            /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$/.test(
+              a.callee.type === "Identifier" ? a.callee.name : (propName(a.callee) ?? "")));
+          if (runs) add("decode-exec-direct", node);
+        }
         break;
       }
       case "ImportExpression": // import("child_process")

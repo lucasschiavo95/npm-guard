@@ -40,3 +40,12 @@ test("process.env.NODE_ENV continua sem alarme", () => {
   const found = rules(`const dev=process.env["NODE_ENV"]!=="production";module.exports=dev;`);
   assert.ok(!found.has("env-bulk"));
 });
+
+test("base64 passado direto a exec: decode-exec-direct", () => {
+  assert.ok(rules(`require("child_process").execSync(Buffer.from("aWQ=","base64").toString());`).has("decode-exec-direct"));
+});
+
+test("base64 e spawn em usos separados: sem decode-exec-direct", () => {
+  const found = rules(`const cp=require("child_process");const msg=Buffer.from(data,"base64");cp.spawn("tool",["--x"]);`);
+  assert.ok(!found.has("decode-exec-direct"));
+});

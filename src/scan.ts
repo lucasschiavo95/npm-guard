@@ -4,6 +4,9 @@ import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
 import type { Report, Finding } from "./types.js";
 
+/** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
+const SHELL_DANGEROUS = /(\bcurl\b|\bwget\b|\/dev\/tcp|base64\s+(-d|--decode)|\bnc\s+-|powershell|\|\s*(sh|bash)\b|\beval\b)/i;
+
 async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
   if (!meta) throw new Error(`Versão ${version} não encontrada em ${p.name}`);
@@ -11,9 +14,15 @@ async function scanVersion(p: Packument, version: string) {
   const installBodies = ["preinstall", "install", "postinstall"].map((k) => meta.scripts?.[k]).filter((x): x is string => !!x);
   const installFiles = filesInScripts(installBodies);
   const { files, skipped } = extractFiles(buf, installFiles);
-  const findings = analyzeAll(files).map((f) =>
-    // arquivo executado na instalação que não é JavaScript legível (binário, dado cifrado…)
-    f.rule === "unparseable" && f.file && installFiles.has(f.file) && !/\.(c|m)?js$/i.test(f.file) ? { ...f, rule: "opaque-install-file" } : f);
+  const byPath = new Map(files.map((f) => [f.path, f.content]));
+  const findings: Finding[] = [];
+  for (const f of analyzeAll(files)) {
+    // arquivo executado na instalação que não é JavaScript legível (script de shell, binário, dado cifrado…)
+    if (f.rule === "unparseable" && f.file && installFiles.has(f.file) && !/\.(c|m)?js$/i.test(f.file)) {
+      findings.push({ ...f, rule: "opaque-install-file" });
+      if (SHELL_DANGEROUS.test(byPath.get(f.file) ?? "")) findings.push({ ...f, rule: "install-file-dangerous", detail: "baixa/decodifica/executa comandos" });
+    } else findings.push(f);
+  }
   for (const k of skipped) findings.push({ rule: "skipped-file", file: k.path, detail: `${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise` });
   return { meta, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }

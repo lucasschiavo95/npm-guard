@@ -42,12 +42,16 @@ export function extractJsFiles(tgz: Buffer): SourceFile[] {
   return extractFiles(tgz).files;
 }
 
-/** Nomes de arquivo citados em scripts de instalação (ex.: "node setup.dat" → "setup.dat"). */
+/**
+ * Palavras dos scripts de instalação que podem ser nomes de arquivo (ex.: "node setup.dat" → "setup.dat";
+ * "node payload" → "payload"). Só viram arquivo lido se existirem de verdade no tarball.
+ */
 export function filesInScripts(scripts: string[]): Set<string> {
   const out = new Set<string>();
   for (const body of scripts) {
-    for (const m of body.matchAll(/(?:^|[\s"'=;&|(])((?:\.\/)?[\w@.\/-]+\.[A-Za-z0-9]{1,8})(?=$|[\s"';&|)])/g)) {
-      out.add(m[1].replace(/^\.\//, ""));
+    for (const raw of body.split(/[\s"'=;&|()<>]+/)) {
+      const t = raw.replace(/^\.\//, "");
+      if (t && !t.startsWith("-") && !t.startsWith("$") && /^[\w@.\/-]+$/.test(t)) out.add(t);
     }
   }
   return out;

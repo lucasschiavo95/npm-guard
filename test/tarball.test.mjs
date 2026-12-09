@@ -27,9 +27,15 @@ test("arquivos citados no script de instalação são lidos mesmo sem extensão 
   assert.deepEqual(files.map((f) => f.path).sort(), ["index.js", "setup.dat"]);
 });
 
-test("filesInScripts extrai nomes de arquivo dos comandos", () => {
-  assert.deepEqual([...filesInScripts(["node ./scripts/setup.dat && sh run.sh"])].sort(), ["run.sh", "scripts/setup.dat"]);
-  assert.deepEqual([...filesInScripts(["echo ok"])], []);
+test("filesInScripts extrai palavras candidatas a arquivo, inclusive sem extensão", () => {
+  const got = filesInScripts(["node ./scripts/setup.dat && sh run.sh && node payload --flag"]);
+  for (const f of ["scripts/setup.dat", "run.sh", "payload"]) assert.ok(got.has(f), f);
+  assert.ok(!got.has("--flag"));
+});
+
+test("arquivo sem extensão citado no script é lido; palavra que não existe no tarball é ignorada", () => {
+  const { files } = extractFiles(makeTgz({ payload: "x", "index.js": "1" }), filesInScripts(["node payload && echo ok"]));
+  assert.deepEqual(files.map((f) => f.path).sort(), ["index.js", "payload"]);
 });
 
 test("tarball vazio não quebra", () => {

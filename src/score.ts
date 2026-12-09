@@ -80,12 +80,18 @@ export function buildReport(i: ScoreInput): Report {
     add("encoded-blob", 10, "Contém blobs codificados longos (comum em tabelas de dados embutidas)");
   if (fresh(rule("opaque-install-file")))
     add("opaque-install-file", 25, "O script de instalação executa um arquivo que não é JavaScript legível");
+  if (fresh(rule("install-file-dangerous")))
+    add("install-file-dangerous", 30, "O script de instalação executa um arquivo que baixa, decodifica ou executa comandos");
   if (fresh(rule("skipped-file")))
     add("skipped-file", 20, `${count(cur, "skipped-file")} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)`);
   if (fresh((f) => together(f, "env-bulk", ["network"])))
     add("env-exfil", 25, "Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)");
-  if (fresh((f) => together(f, "base64-decode", ["eval", "child_process"])))
+  // base64 + eval, ou base64 passado direto a exec/spawn: o padrão clássico de dropper.
+  // base64 e child_process só convivendo no mesmo arquivo é comum em ferramentas legítimas (typescript, esbuild…): vale menos.
+  if (fresh((f) => together(f, "base64-decode", ["eval", "decode-exec-direct"])))
     add("decode-exec", 20, "Decodifica base64 e executa código no mesmo arquivo");
+  else if (fresh((f) => together(f, "base64-decode", ["child_process"])))
+    add("decode-spawn", 10, "Decodifica base64 e usa child_process no mesmo arquivo");
 
   // --- Diff entre versões ---
   if (prev) {

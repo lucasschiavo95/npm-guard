@@ -149,3 +149,17 @@ test("blob codificado sozinho vale pouco (10); identificadores _0x valem 25", ()
   assert.equal(blob.level, "BAIXO");
   assert.equal(buildReport(base({ findings: [f("obfuscation", "a.js")] })).score, 25);
 });
+
+test("base64 + child_process no mesmo arquivo (ferramenta legítima) vale menos que base64 + eval", () => {
+  const spawn = buildReport(base({ findings: [{ rule: "base64-decode", file: "a.js" }, { rule: "child_process", file: "a.js" }] }));
+  assert.ok(ids(spawn).includes("decode-spawn") && !ids(spawn).includes("decode-exec"));
+  const evalR = buildReport(base({ findings: [{ rule: "base64-decode", file: "a.js" }, { rule: "eval", file: "a.js" }] }));
+  assert.ok(ids(evalR).includes("decode-exec"));
+  const direct = buildReport(base({ findings: [{ rule: "base64-decode", file: "a.js" }, { rule: "decode-exec-direct", file: "a.js" }] }));
+  assert.ok(ids(direct).includes("decode-exec"));
+});
+
+test("script de instalação que executa arquivo perigoso: ALTO", () => {
+  const r = buildReport(base({ findings: [{ rule: "opaque-install-file", file: "install.sh" }, { rule: "install-file-dangerous", file: "install.sh" }] }));
+  assert.equal(r.level, "ALTO");
+});

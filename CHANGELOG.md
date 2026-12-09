@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5
+- Script de instalação que executa um arquivo **sem extensão** (`node payload`) agora tem o arquivo analisado; e um script de shell executado na instalação (`sh install.sh`) que baixa, decodifica ou executa comandos gera o sinal `install-file-dangerous`.
+- `base64` + `child_process` no mesmo arquivo vale menos (`decode-spawn`, 10) que `base64` + `eval` ou `base64` passado direto a `exec`/`spawn` (`decode-exec`, 20). O `typescript` deixa de aparecer como risco ALTO.
+- O aviso da Action sobre `.npm-guard.json` confere o arquivo ao lado do lockfile, também em monorepos.
+- 109 testes.
+
 ## 0.4.4
 - **Detecção mais difícil de burlar** (achados de uma revisão externa): `fetch`, `WebSocket` e `XMLHttpRequest` contam como rede; `import("child_process")`, `export … from`, `require` com template ou concatenação, `module.require`, `process.mainModule.require`; `process["env"]` e `const { env } = process`; `Function()`, `(0, eval)()` e `globalThis.eval()`; módulos `node:http2`, `undici` e `ws`.
 - **Arquivos que antes eram pulados sem aviso**: o limite de análise subiu para 5 MB e, acima disso, aparece o sinal `skipped-file`. Arquivos executados por scripts de instalação (ex.: `node setup.dat`) agora são lidos mesmo sem extensão `.js`; se não forem JavaScript legível, aparece `opaque-install-file`.
