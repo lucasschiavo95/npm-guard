@@ -7,6 +7,12 @@ import type { Report, Finding } from "./types.js";
 /** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
 const SHELL_DANGEROUS = /(\bcurl\b|\bwget\b|\/dev\/tcp|base64\s+(-d|--decode)|\bnc\s+-|powershell|\|\s*(sh|bash)\b|\beval\b)/i;
 
+/** `.sh`/`.bash`, ou shebang de shell (`#!/bin/sh`, `#!/usr/bin/env bash`…), em texto sem bytes de controle. */
+function isShellScript(path: string, content: string): boolean {
+  if (/[\x00-\x08\x0e-\x1f]/.test(content)) return false; // binário ou dado cifrado
+  return /\.(sh|bash)$/i.test(path) || /^#!\s*\S*\b(env\s+)?(sh|bash|dash|zsh)\b/.test(content);
+}
+
 async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
   if (!meta) throw new Error(`Versão ${version} não encontrada em ${p.name}`);
@@ -19,8 +25,10 @@ async function scanVersion(p: Packument, version: string) {
   for (const f of analyzeAll(files)) {
     // arquivo executado na instalação que não é JavaScript legível (script de shell, binário, dado cifrado…)
     if (f.rule === "unparseable" && f.file && installFiles.has(f.file) && !/\.(c|m)?js$/i.test(f.file)) {
-      findings.push({ ...f, rule: "opaque-install-file" });
-      if (SHELL_DANGEROUS.test(byPath.get(f.file) ?? "")) findings.push({ ...f, rule: "install-file-dangerous", detail: "baixa/decodifica/executa comandos" });
+      const content = byPath.get(f.file) ?? "";
+      // Script de shell é legível: é analisado como shell e só pontua se tiver comando perigoso.
+      if (!isShellScript(f.file, content)) findings.push({ ...f, rule: "opaque-install-file" });
+      if (SHELL_DANGEROUS.test(content)) findings.push({ ...f, rule: "install-file-dangerous", detail: "baixa/decodifica/executa comandos" });
     } else findings.push(f);
   }
   for (const k of skipped) findings.push({ rule: "skipped-file", file: k.path, detail: `${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise` });

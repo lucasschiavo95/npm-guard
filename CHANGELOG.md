@@ -1,5 +1,8 @@
 # Changelog
 
+## Não publicado
+- Script de shell executado na instalação (`sh install.sh`, ou arquivo com shebang de shell) deixa de receber o sinal `opaque-install-file`: é analisado como shell e só pontua (`install-file-dangerous`) se baixar, decodificar ou executar comandos. Um `install.sh` benigno caía em risco ALTO.
+
 ## 0.4.5
 - Script de instalação que executa um arquivo **sem extensão** (`node payload`) agora tem o arquivo analisado; e um script de shell executado na instalação (`sh install.sh`) que baixa, decodifica ou executa comandos gera o sinal `install-file-dangerous`.
 - `base64` + `child_process` no mesmo arquivo vale menos (`decode-spawn`, 10) que `base64` + `eval` ou `base64` passado direto a `exec`/`spawn` (`decode-exec`, 20). O `typescript` deixa de aparecer como risco ALTO.
