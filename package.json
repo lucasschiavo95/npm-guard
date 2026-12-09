@@ -1,6 +1,6 @@
 {
   "name": "@lucasschiavo95/npm-guard",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Detecta sinais de malware em pacotes npm e comenta nos PRs só o que as dependências mudaram",
   "keywords": [
     "npm",
