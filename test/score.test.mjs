@@ -62,6 +62,20 @@ test("arquivo grande que já existia na versão anterior não pontua no diff", (
   assert.ok(!ids(r).includes("skipped-file"));
 });
 
+test("arquivo grande que mudou desde a versão anterior pontua no diff", () => {
+  const r = buildReport(base({
+    findings: [{ rule: "skipped-file", file: "big.js", hash: "bbb" }],
+    prevFindings: [{ rule: "skipped-file", file: "big.js", hash: "aaa" }],
+  }));
+  assert.ok(ids(r).includes("skipped-file"));
+  assert.match(r.signals.find((s) => s.id === "skipped-file").reason, /mudou/);
+  const same = buildReport(base({
+    findings: [{ rule: "skipped-file", file: "big.js", hash: "aaa" }],
+    prevFindings: [{ rule: "skipped-file", file: "big.js", hash: "aaa" }],
+  }));
+  assert.ok(!ids(same).includes("skipped-file"));
+});
+
 test("hash do tarball diferente do registry: ALTO", () => {
   const r = buildReport(base({ integrityOk: false }));
   assert.equal(r.level, "ALTO");
