@@ -33,7 +33,7 @@ export function fetchPackument(name: string): Promise<Packument> {
   let p = packumentCache.get(name);
   if (!p) {
     p = (async () => {
-      const res = await fetchRetry(`${REGISTRY}/${name.replace("/", "%2f")}`);
+      const res = await fetchRetry(`${REGISTRY}/${name.replace(/\//g, "%2f")}`);
       if (res.status === 404) throw new Error(`Pacote "${name}" não existe no npm.`);
       if (!res.ok) throw new Error(`Registry respondeu ${res.status} para ${name}`);
       return (await res.json()) as Packument;
