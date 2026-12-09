@@ -1,0 +1,289 @@
+<div align="center">
+
+# 🛡️ npm-guard
+
+**Find out whether an npm dependency looks malicious _before_ it runs on your machine.**
+
+Local, open, no account needed. On every pull request, it comments only on what your dependencies changed.
+
+[![CI](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasschiavo95/npm-guard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
+![Runtime dependencies: 3](https://img.shields.io/badge/runtime%20dependencies-3-blue)
+
+[Português](README.md) · **English**
+
+</div>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="npm-guard: scan, baseline and a clean scan" width="800">
+</p>
+<p align="center"><sub>Real npm-guard output on a small project (the file path was replaced with <code>~/meu-projeto</code>). The tool's output is currently in Portuguese only.</sub></p>
+
+---
+
+## Why this exists
+
+When you run `npm install`, you execute code written by hundreds of people you have never met. A `postinstall` script runs with your permissions, on your laptop or on a CI server where tokens and keys usually live.
+
+Attacks on the npm supply chain are real: `event-stream` (2018), `ua-parser-js` (2021) and the 2025 campaigns that compromised very popular packages showed that malicious code almost always arrives **as an update to a dependency you already trust**.
+
+`npm audit` does not help here: it only reports vulnerabilities that are **already catalogued**. A package that was compromised an hour ago is not on any list yet.
+
+npm-guard looks at what a package **does**: it downloads the published code, reads it with a real parser (AST, not `grep`) and shows suspicious signals before you install.
+
+## What it looks like
+
+### On a pull request
+
+When a PR changes `package-lock.json`, the Action analyzes **only the new or updated dependencies** and comments the result:
+
+> ### 🛡️ npm-guard
+>
+> Analisei **2** dependência(s) nova(s) ou alterada(s) por este PR (de 214 no lockfile).
+>
+> **1 dependência(s) pedem atenção:**
+>
+> | Risco | Pacote | Mudança | Motivos |
+> |---|---|---|---|
+> | 🔴 ALTO 100 | `widget@1.0.1` | atualizada de 1.0.0 | Versão 1.0.1 passou a usar "network", o que a anterior não fazia<br>Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia<br>Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)<br>Referencia arquivos sensíveis (.ssh, .npmrc, .aws…) |
+
+_Illustrative example based on one of the project's automated tests. In English: "1 dependency needs attention: `widget@1.0.1`, updated from 1.0.0, now uses network access and sensitive paths, and reads all of `process.env` while using the network."_
+
+## What it does
+
+- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), base64 + execution, obfuscation.
+- 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one.
+- 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), analyzes everything in parallel and shows only what deserves attention.
+- ⚡ **Local cache**: the second run takes a fraction of a second.
+- ✅ **Exact-version allowlist**: review once, approve. Bump the version and the alert comes back.
+- 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
+- 🔐 **Lockfile integrity check**: compares the `package-lock.json` hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**.
+- 🔤 **Typosquatting**: names close to popular packages (`lodahs`, `expresss`).
+- 🤖 **GitHub Action** that comments on the PR and can fail the job.
+
+## Install
+
+Requires Node.js 18 or newer.
+
+```bash
+git clone https://github.com/lucasschiavo95/npm-guard.git
+cd npm-guard
+npm install
+npm run build
+npm link          # creates the `npm-guard` command
+```
+
+Check it:
+
+```bash
+npm-guard --version
+npm-guard check express
+```
+
+If the command is not found after `npm link` (common on Windows with Git Bash), add npm's global folder to your `PATH`. To find it: `npm config get prefix`.
+
+Without `npm link`, run it directly: `node dist/cli.js check express`.
+
+## Usage
+
+### Whole project
+
+Inside a project that has a `package-lock.json`:
+
+```bash
+npm-guard scan
+```
+
+| Option | What it does |
+|---|---|
+| `--all` | Show every package, including low risk |
+| `--min <level>` | Minimum level shown: `baixo` (low), `medio` (medium, default) or `alto` (high) |
+| `--prod` | Ignore `devDependencies` |
+| `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile |
+| `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medio` or `alto` |
+| `--json` / `--markdown` | Output for other tools / PR comment |
+| `-c, --concurrency <n>` | Parallel downloads (default: 6) |
+| `--no-cache` | Ignore the local cache |
+
+### First use: `baseline`
+
+With no previous version to compare against, build tools (`vite`, `prisma`, `esbuild`, `webpack`) show up as risky, because they use processes and the network by nature. So the recommended flow is:
+
+```bash
+npm-guard scan        # 1st scan: read the list
+npm-guard baseline    # accept the current state (except packages with strong signals)
+git add .npm-guard.json && git commit -m "npm-guard: baseline"
+```
+
+After that, `npm-guard scan` and the GitHub Action only alert on what is **new or changed**. `baseline` does **not** accept packages with strong signals (a name close to a popular one, an install script that downloads and executes, a mismatching hash, new behavior): those still need a human review.
+
+### Approve what you already reviewed
+
+```bash
+npm-guard allow tsx@4.23.15 esbuild@0.28.2
+```
+
+Writes the exact versions to `.npm-guard.json`, next to the lockfile. **Commit this file**, so approvals apply on any machine and in CI.
+
+### A single package
+
+```bash
+npm-guard check express
+npm-guard check axios@1.7.0 -v      # -v shows file:line for each finding
+npm-guard check some-package --diff # compare with the previous version
+```
+
+## GitHub Action
+
+Create `.github/workflows/npm-guard.yml` in your project:
+
+```yaml
+name: npm-guard
+
+on:
+  pull_request:
+    paths:
+      - package-lock.json
+
+permissions:
+  contents: read
+  pull-requests: write # to comment on the PR
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lucasschiavo95/npm-guard@v0.4.1
+        with:
+          fail-on: alto # or "medio"; "none" only comments
+```
+
+| Input | Default | What it does |
+|---|---|---|
+| `lockfile` | `package-lock.json` | Lockfile path, relative to the repository root |
+| `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medio` or `alto` |
+| `min-level` | `medio` | Minimum level shown in the report |
+| `comment` | `true` | Comments on the PR (the job summary is always generated) |
+| `node-version` | `22` | Node version used to run npm-guard |
+
+The same comment is **updated** on every push instead of opening a new one.
+
+## How it works
+
+```text
+package-lock.json ──► only what changed ──► download tarball ──► read the code (AST) ──► score ──► report
+ (or one package)       (--base / cache)      (in memory)         + metadata + diff
+```
+
+Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to 49 and **HIGH** is 50 or more.
+
+| Signal | Points |
+|---|---|
+| Tarball or lockfile hash differs from the registry | 50 |
+| New version started using network, `child_process` or sensitive paths | 30 each |
+| Name close to a popular package | 30 |
+| Install script (`preinstall`/`install`/`postinstall`) | 25 |
+| Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
+| Obfuscated identifiers (`_0x…` style) | 25 |
+| Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
+| `child_process` | 20 |
+| Install script that downloads or runs commands (`curl`, `wget`, `sh`…) | 20 |
+| Decodes base64 **and** executes, in the same file | 20 |
+| `eval` / `new Function` | 15 |
+| Package younger than 30 days | 15 |
+| Network modules | 10 |
+| Long encoded blobs (embedded data tables) | 10 |
+| Fewer than 500 weekly downloads / no declared repository | 10 each |
+
+**When there is a previous version to compare against** (`--base`, `--diff` or the automatic diff of `scan`), only **new** behavior scores. Measured with `--diff`: a routine update of `vite`, `prisma` or `webpack` scores **0**, while a package that starts reading `~/.ssh` scores **HIGH**.
+
+No single signal proves anything: the goal is to combine several and **point out where it is worth looking**. References to `.env` are deliberately not flagged, because `dotenv`, `vite` and `next` use them legitimately.
+
+## npm-guard's own security
+
+A security tool has to be more trustworthy than what it analyzes:
+
+- **It never executes the code it analyzes.** It only reads it. The tarball is unpacked in memory, nothing is extracted to disk (no _path traversal_ risk) and there is a size limit against _zip bombs_.
+- **Only 3 runtime dependencies**: `commander`, `acorn` and `acorn-walk`. The `.tar` reader is its own, to avoid one more library.
+- **Injection-proof PR comments.** A PR's lockfile can be written by anyone; links, images, mentions (`@user`), references (`#123`) and HTML coming from it are neutralized before they reach the comment.
+- **Actions pinned by commit SHA**, not by tag.
+- **`pull_request` trigger**, never `pull_request_target`, which would run with write permission over third-party code.
+- The Action **never installs** the PR's dependencies: it only reads the lockfile and downloads the tarballs for analysis.
+
+## npm-guard and the alternatives
+
+- **`npm audit`** covers already-known vulnerabilities. npm-guard covers **suspicious behavior**, which is what shows up before anything is catalogued. Use both.
+- **Services like Socket and Snyk** offer similar analysis as a product, with dedicated databases and teams, and are far more mature than this project. npm-guard is a **local, open and easy-to-audit** alternative that does not send your lockfile to anyone other than the public npm registry (package names and versions are requested from `registry.npmjs.org`).
+
+## Tests
+
+```bash
+npm test
+```
+
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 79 tests, covering:
+
+- **Analyzer**: fixtures with attack patterns described in public incident reports (reading `~/.npmrc` and `~/.ssh`, `process.env` sent in a request, base64 + `eval`, obfuscation, `curl | sh`) and benign fixtures, to make sure they raise no alarm.
+- **Scoring, typosquatting, tarball and lockfile** (v1, v2 and v3).
+- **End-to-end `scan`**: version diff, `--base`, allowlist, tampered lockfile, cache and one failing package not taking down the rest.
+- **Precision and `baseline`**: prose and URLs are not "sensitive files", an update that keeps the same behavior does not alert, one that starts reading `~/.ssh` alerts HIGH, and `baseline` accepts build tools but not packages with strong signals.
+- **PR comment safety**: nothing from the lockfile becomes a link, image, mention or HTML.
+
+> The fixtures are **synthetic and inert**: they are never executed, only read by the parser, and use `.invalid` hosts. There is no real malware in the repository. This means the tests prove the tool recognizes the **patterns**, not that it would catch any specific real attack.
+
+## Limitations (read before trusting it)
+
+npm-guard is a **heuristic**: a high score calls for manual review; a low score **does not prove** the package is safe.
+
+- **False positives on the first scan.** With no previous version to compare, build tools show up as risky. On two real projects (a Next.js app with 875 packages and a Node API with 561), the first scan showed **24 and 19 alerts**, all from well-known, legitimate libraries. Run `npm-guard baseline` after reviewing: from then on only what **changes** alerts again.
+- **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals.
+- **It does not tell intent apart.** It sees behavior. A compromised version of a legitimate library shows the same signals as the original; the **diff** is what helps.
+- **JavaScript only** (`.js`, `.cjs`, `.mjs`). Binaries and WASM are not inspected, and per-platform binary packages (`@esbuild/*`) only get their metadata analyzed.
+- **Reads only `package-lock.json`.** `pnpm-lock.yaml` and `yarn.lock` are not supported yet.
+- **Small typosquatting list**: about 50 names, and it ignores popular names shorter than 5 letters to avoid false positives.
+- **Dependencies outside the npm registry** (git, URL, other registries) are listed as **not analyzed**.
+- **The output is in Portuguese only** for now.
+- **Not validated against real attacks.** Known malicious packages have already been removed from npm, and the tests use synthetic fixtures.
+
+## Roadmap
+
+- [ ] `pnpm-lock.yaml` and `yarn.lock` support
+- [ ] Output in English
+- [ ] Typosquatting list with the ~5 thousand most downloaded packages
+- [ ] Publish to npm
+- [ ] More detection rules (crypto wallet access, clipboard, persistence)
+
+## Structure
+
+```text
+action.yml          GitHub Action (composite)
+examples/           example workflow to copy
+src/
+  cli.ts            commands and flags (commander)
+  scan.ts           one package: metadata → tarball → analysis → score
+  scan-lock.ts      whole lockfile: parallelism, cache, diff, allowlist, baseline
+  lockfile.ts       package-lock.json reader (v1, v2 and v3)
+  registry.ts       registry.npmjs.org and api.npmjs.org
+  tarball.ts        download, hash check and a minimal tar/gzip reader
+  analyzer.ts       AST detection rules
+  typosquat.ts      popular names + edit distance with transpositions
+  score.ts          weights and risk level
+  cache.ts, config.ts, http.ts, pool.ts, report.ts, types.ts
+test/               tests (node --test) and utilities (fake registry)
+```
+
+## Contributing
+
+Issues and pull requests are welcome. What helps most:
+
+- **False positives**: open an issue with the package and version (especially after `baseline`, which is when an alert should mean something).
+- **Attack patterns** the analyzer does not recognize, described in public reports.
+- **Support for other package managers.**
+
+Before opening a PR, run `npm test`. To report a vulnerability in npm-guard itself, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

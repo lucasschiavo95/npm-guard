@@ -1,21 +1,52 @@
 {
   "name": "npm-guard",
-  "version": "0.4.0",
-  "description": "Analisa pacotes npm em busca de sinais de malware antes de você instalar",
+  "version": "0.4.1",
+  "description": "Detecta sinais de malware em pacotes npm e comenta nos PRs só o que as dependências mudaram",
+  "keywords": [
+    "npm",
+    "security",
+    "supply-chain",
+    "supply-chain-security",
+    "malware",
+    "malware-detection",
+    "package-lock",
+    "github-action",
+    "cli"
+  ],
+  "homepage": "https://github.com/lucasschiavo95/npm-guard#readme",
+  "bugs": {
+    "url": "https://github.com/lucasschiavo95/npm-guard/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucasschiavo95/npm-guard.git"
+  },
+  "author": "lucasschiavo95",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "npm-guard": "dist/cli.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "tsx src/cli.ts",
     "check": "tsc --noEmit",
-    "test": "npm run build && node --test"
+    "test": "npm run build && node --test",
+    "prepublishOnly": "npm test"
   },
   "engines": {
     "node": ">=18"
   },
-  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "acorn": "^8.19.0",
     "acorn-walk": "^8.3.5",

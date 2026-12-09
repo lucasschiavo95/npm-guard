@@ -1,0 +1,27 @@
+name: Bug
+description: O npm-guard falhou, travou ou se comportou de forma estranha
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: o-que-aconteceu
+    attributes:
+      label: O que aconteceu
+      description: O que você esperava e o que viu no lugar.
+    validations:
+      required: true
+  - type: textarea
+    id: comando
+    attributes:
+      label: Comando e saída
+      description: O comando que você rodou e a saída completa (sem tokens ou dados privados).
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: ambiente
+    attributes:
+      label: Sistema, versão do Node e do npm-guard
+      placeholder: Windows 11, Node 22, npm-guard 0.4.1
+    validations:
+      required: true

@@ -11,7 +11,14 @@ Análise local, aberta e sem conta. Em cada pull request, comenta só o que as d
 ![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Dependências de runtime: 3](https://img.shields.io/badge/depend%C3%AAncias%20de%20runtime-3-blue)
 
+**Português** · [English](README.en.md)
+
 </div>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="npm-guard: scan, baseline e scan limpo" width="800">
+</p>
+<p align="center"><sub>Saída real do npm-guard em um projeto pequeno (o caminho do arquivo foi trocado por <code>~/meu-projeto</code>).</sub></p>
 
 ---
 
@@ -168,7 +175,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.4.0
+      - uses: lucasschiavo95/npm-guard@v0.4.1
         with:
           fail-on: alto # ou "medio"; "none" só comenta
 ```
@@ -264,6 +271,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - [ ] Suporte a `pnpm-lock.yaml` e `yarn.lock`
 - [ ] Lista de typosquatting com os ~5 mil pacotes mais baixados
 - [ ] Publicação no npm
+- [ ] Saída da ferramenta também em inglês
 - [ ] Mais regras de detecção (acesso a carteiras de criptomoedas, _clipboard_, persistência)
 
 ## Estrutura

@@ -1,0 +1,31 @@
+# Publica no npm quando você cria um Release no GitHub (com tag vX.Y.Z igual à versão do package.json).
+# Primeira publicação do pacote: faça manualmente (`npm publish --access public`) e só depois ative este workflow.
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # selo de provenance (liga o pacote ao build no GitHub)
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Conferir que a tag do Release é a versão do package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm publish --provenance --access public
+        env:
+          # Com Trusted Publishing (OIDC) configurado no npmjs.com, remova esta linha e o segredo.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

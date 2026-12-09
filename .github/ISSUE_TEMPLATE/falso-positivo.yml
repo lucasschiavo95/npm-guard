@@ -1,0 +1,47 @@
+name: Falso positivo
+description: Um pacote legítimo foi marcado como risco
+title: "Falso positivo: "
+labels: ["falso-positivo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado! Falsos positivos são o que mais ajuda a melhorar as regras.
+        **Não** chame o pacote de malicioso por causa do resultado: a ferramenta é uma heurística.
+  - type: input
+    id: pacote
+    attributes:
+      label: Pacote e versão
+      placeholder: vite@5.4.21
+    validations:
+      required: true
+  - type: input
+    id: nivel
+    attributes:
+      label: Nível e pontuação que apareceram
+      placeholder: ALTO 65
+    validations:
+      required: true
+  - type: textarea
+    id: saida
+    attributes:
+      label: Saída do comando
+      description: "Cole a saída de `npm-guard check pacote@versao -v`."
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: contexto
+    attributes:
+      label: Quando aconteceu?
+      options:
+        - No primeiro scan (sem versão anterior para comparar)
+        - Numa atualização, com diff (--base, --diff ou scan repetido)
+        - Depois de rodar o baseline
+    validations:
+      required: true
+  - type: input
+    id: versao-npm-guard
+    attributes:
+      label: Versão do npm-guard
+      placeholder: 0.4.1
