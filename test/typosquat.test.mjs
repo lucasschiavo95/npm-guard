@@ -18,3 +18,22 @@ test("pacote com escopo não dispara a regra de 2 edições (@ioredis/commands v
 test("pacotes legítimos conhecidos não são typosquat", () => {
   for (const n of ["color", "colord", "preact", "tslint"]) assert.equal(findLookalike(n), null, n);
 });
+
+// Typosquats que existiram de verdade (todos já removidos do npm) e o pacote que imitavam.
+for (const [fake, real] of [
+  ["crossenv", "cross-env"], // 2017: roubava variáveis de ambiente no postinstall
+  ["loadsh", "lodash"], ["electorn", "electron"], ["discordi.js", "discord.js"],
+  ["@type/node", "@types/node"], ["@typescript_eslint/parser", "@typescript-eslint/parser"],
+]) {
+  test(`typosquat real: ${fake} → ${real}`, () => assert.equal(findLookalike(fake), real));
+}
+
+test("nome parecido dentro do MESMO escopo não é typosquat (quem publica é a própria organização)", () => {
+  assert.equal(findLookalike("@types/nodes"), null);
+});
+
+test("lista grande continua rápida: 2 mil nomes em menos de 2 s", () => {
+  const t0 = Date.now();
+  for (let i = 0; i < 2000; i++) findLookalike(`pacote-interno-${i}`);
+  assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
+});
