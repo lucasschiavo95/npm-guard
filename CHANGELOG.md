@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+- **Segurança:** um arquivo que o parser não consegue ler deixava de ser analisado. Bastava pôr o código malicioso depois de uma expressão com centenas de parênteses aninhados para o parser estourar a pilha e o arquivo passar sem nenhum alerta. Agora, quando a árvore sintática não sai (aninhamento fundo demais, ou sintaxe que o acorn não lê, como Flow e JSX), o arquivo é analisado como texto, com os mesmos comportamentos (`child_process`, rede, `eval`, `process.env`, caminhos sensíveis, base64). O aninhamento fundo demais ganha o sinal `too-deep` (10 pontos: código gerado também chega lá) e, se for o arquivo que o script de instalação executa, `opaque-install-file`.
+- O motivo "poucos downloads semanais" e alguns detalhes do `--verbose` saíam em português mesmo com a saída em inglês.
+
 ## 0.5.0
 - `npm test` no Node 18 virava recursão infinita (o `node --test` do Node 18 trata qualquer `test.mjs` como teste, inclusive o script que roda a suíte): o script agora se chama `scripts/run-tests.mjs` e passa a lista exata de arquivos. O CI passou a testar também Node 18 e 20, Windows e macOS.
 - **Segurança:** no modo `--base` (PR), uma dependência que passa a vir de fora do registry npm (`resolved` trocado por outra URL, git…) deixa de ser só "não analisada": alerta como risco alto no terminal, no comentário e no SARIF, e reprova o `--fail-on`. Pode ser aprovada com `npm-guard allow`.

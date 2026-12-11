@@ -2,6 +2,7 @@ import * as acorn from "acorn";
 import * as walk from "acorn-walk";
 import type { Finding } from "./types.js";
 import type { SourceFile } from "./tarball.js";
+import { t } from "./i18n.js";
 
 const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
 const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises"]);
@@ -29,17 +30,54 @@ function entropy(s: string): number {
   return h;
 }
 
-function parse(code: string): acorn.Node | null {
+/** Resultado do parse: a árvore, ou por que não deu ("syntax": sintaxe que o acorn não lê, como Flow/JSX;
+ *  "depth": aninhamento fundo demais para a pilha, o que também serve para esconder código do analisador). */
+type Parsed = { ast: acorn.Node } | { error: "syntax" | "depth" };
+
+const tooDeep = (e: unknown) => e instanceof RangeError || /stack/i.test((e as Error)?.message ?? "");
+
+function parse(code: string): Parsed {
   const base = { ecmaVersion: "latest" as const, locations: true, allowReturnOutsideFunction: true, allowHashBang: true };
-  try {
-    return acorn.parse(code, { ...base, sourceType: "module" });
-  } catch {
+  let depth = false;
+  for (const sourceType of ["module", "script"] as const) {
     try {
-      return acorn.parse(code, { ...base, sourceType: "script" });
-    } catch {
-      return null;
+      return { ast: acorn.parse(code, { ...base, sourceType }) };
+    } catch (e) {
+      depth ||= tooDeep(e);
     }
   }
+  return { error: depth ? "depth" : "syntax" };
+}
+
+/**
+ * Quando a árvore não sai (sintaxe desconhecida ou aninhamento fundo demais), procura no TEXTO os mesmos
+ * comportamentos que a análise por AST procura. Menos preciso, mas um arquivo ilegível não pode virar ponto cego:
+ * sem isso, bastava pôr o código malicioso depois de mil parênteses aninhados para ele passar sem alerta.
+ */
+const TEXT_RULES: [rule: string, re: RegExp][] = [
+  ["child_process", /\bchild_process\b/],
+  ["network", /(\brequire\s*\(|\bimport\s*\(|\bfrom)\s*['"`](node:)?(net|http|https|http2|dns|dgram|tls|undici|ws)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
+  ["eval", /\beval\s*\(|\bnew\s+Function\s*\(|\bnew\s+module\.constructor\b/],
+  ["code-load", /\.(_compile|runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+vm\.Script\b/],
+  ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
+];
+
+function textFindings(file: SourceFile): Finding[] {
+  const out: Finding[] = [];
+  const add = (rule: string, detail: string) => out.push({ rule, file: file.path, detail });
+  const s = file.content;
+  const asText = t("texto (arquivo não parseável)", "text (unparseable file)");
+  if (/_0x[0-9a-f]{4,}/i.test(s)) add("obfuscation", t("identificadores _0x… (arquivo não parseável)", "_0x… identifiers (unparseable file)"));
+  for (const [rule, re] of TEXT_RULES) if (re.test(s)) add(rule, asText);
+  // process.env inteiro ou com nome de segredo; process.env.NODE_ENV e afins não contam.
+  for (const m of s.matchAll(/\bprocess\.env\b(?:\s*\.\s*([A-Za-z_$][\w$]*))?/g)) {
+    const key = m[1];
+    if (!key || SECRET_ENV.test(key)) { add("env-bulk", `process.env${key ? "." + key : ""} (${asText})`); break; }
+  }
+  for (const m of s.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){1,299})\1/g)) {
+    if (isSensitivePath(m[2])) { add("sensitive-path", m[2].slice(0, 80)); break; }
+  }
+  return out;
 }
 
 /** Valor de uma string conhecida em tempo de análise: "x", `x` sem ${} e concatenações de ambos ("child_"+"process"). */
@@ -83,13 +121,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
   const add = (rule: string, node: any, detail?: string) =>
     findings.push({ rule, file: file.path, line: node?.loc?.start.line, detail });
 
-  const ast = parse(file.content);
-  if (!ast) {
-    // Não deu para parsear: cai para heurísticas de texto.
-    if (/_0x[0-9a-f]{4,}/i.test(file.content)) findings.push({ rule: "obfuscation", file: file.path, detail: "identificadores _0x… (arquivo não parseável)" });
-    else findings.push({ rule: "unparseable", file: file.path });
-    return findings;
+  const parsed = parse(file.content);
+  if ("error" in parsed) {
+    // "unparseable" sozinho não pontua (Flow e JSX em .js são legítimos); o que o texto mostra, sim.
+    findings.push({ rule: parsed.error === "depth" ? "too-deep" : "unparseable", file: file.path });
+    return findings.concat(textFindings(file));
   }
+  const ast = parsed.ast;
 
   const checkModule = (m: string | null, node: any) => {
     if (!m) return;
@@ -97,87 +135,93 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (NETWORK_MODULES.has(m)) add("network", node, m);
   };
 
-  walk.fullAncestor(ast, (node: any, _state: unknown, ancestors: any[]) => {
-    switch (node.type) {
-      case "CallExpression": {
-        const callee = node.callee;
-        if (isRequireRef(callee)) checkModule(staticString(node.arguments[0]), node);
-        if (isGlobalRef(callee, "eval")) add("eval", node);
-        if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
-        if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
-        // Compilar código em tempo de execução por outras portas: m._compile(src), vm.runInThisContext…
-        // Carregadores legítimos (jiti, pirates, babel/register) fazem isso; vale menos que eval.
-        const method = callee.type === "MemberExpression" ? propName(callee) : null;
-        if (method === "_compile") add("code-load", node, "module._compile()");
-        if (method && /^(runInThisContext|runInNewContext|runInContext|compileFunction)$/.test(method)) add("code-load", node, `vm.${method}()`);
-        // Decifrar um payload embutido conta como decodificação (decifrar + executar = dropper).
-        if (method === "createDecipher" || method === "createDecipheriv") add("base64-decode", node, method);
-        const isDecode =
-          isGlobalRef(callee, "atob") ||
-          (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
-            propName(callee) === "from" && staticString(node.arguments[1]) === "base64");
-        if (isDecode) {
-          add("base64-decode", node);
-          // a decodificação está DENTRO dos argumentos de uma chamada exec/spawn: exec(Buffer.from(x,"base64")…)
-          const runs = ancestors.some((a: any) => a.type === "CallExpression" && a !== node &&
-            /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$/.test(
-              a.callee.type === "Identifier" ? a.callee.name : (propName(a.callee) ?? "")));
-          if (runs) add("decode-exec-direct", node);
+  try {
+    walk.fullAncestor(ast, (node: any, _state: unknown, ancestors: any[]) => {
+      switch (node.type) {
+        case "CallExpression": {
+          const callee = node.callee;
+          if (isRequireRef(callee)) checkModule(staticString(node.arguments[0]), node);
+          if (isGlobalRef(callee, "eval")) add("eval", node);
+          if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
+          if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
+          // Compilar código em tempo de execução por outras portas: m._compile(src), vm.runInThisContext…
+          // Carregadores legítimos (jiti, pirates, babel/register) fazem isso; vale menos que eval.
+          const method = callee.type === "MemberExpression" ? propName(callee) : null;
+          if (method === "_compile") add("code-load", node, "module._compile()");
+          if (method && /^(runInThisContext|runInNewContext|runInContext|compileFunction)$/.test(method)) add("code-load", node, `vm.${method}()`);
+          // Decifrar um payload embutido conta como decodificação (decifrar + executar = dropper).
+          if (method === "createDecipher" || method === "createDecipheriv") add("base64-decode", node, method);
+          const isDecode =
+            isGlobalRef(callee, "atob") ||
+            (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
+              propName(callee) === "from" && staticString(node.arguments[1]) === "base64");
+          if (isDecode) {
+            add("base64-decode", node);
+            // a decodificação está DENTRO dos argumentos de uma chamada exec/spawn: exec(Buffer.from(x,"base64")…)
+            const runs = ancestors.some((a: any) => a.type === "CallExpression" && a !== node &&
+              /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$/.test(
+                a.callee.type === "Identifier" ? a.callee.name : (propName(a.callee) ?? "")));
+            if (runs) add("decode-exec-direct", node);
+          }
+          break;
         }
-        break;
+        case "ImportExpression": // import("child_process")
+          checkModule(staticString(node.source), node);
+          break;
+        case "ImportDeclaration":
+        case "ExportAllDeclaration":
+        case "ExportNamedDeclaration": // export { exec } from "child_process"
+          if (node.source) checkModule(staticString(node.source), node);
+          if (node.type === "ImportDeclaration" && (node.source.value === "process" || node.source.value === "node:process") &&
+              node.specifiers.some((sp: any) => sp.imported?.name === "env")) add("env-bulk", node, "import { env } from process");
+          break;
+        case "NewExpression":
+          if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
+          if (node.callee.type === "MemberExpression" && propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
+          // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
+          if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
+              propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
+          if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
+          break;
+        case "VariableDeclarator": // const { env } = process
+          if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
+              node.id.properties.some((pr: any) => pr.type === "Property" && (pr.key.name === "env" || pr.key.value === "env")))
+            add("env-bulk", node, "const { env } = process");
+          break;
+        case "MemberExpression": {
+          const isProcessEnv =
+            node.object.type === "Identifier" && node.object.name === "process" && propName(node) === "env";
+          if (!isProcessEnv) break;
+          const parent = ancestors[ancestors.length - 2];
+          const readsKey = parent?.type === "MemberExpression" && parent.object === node;
+          if (!readsKey) {
+            add("env-bulk", node, t("process.env (objeto inteiro)", "process.env (whole object)"));
+          } else {
+            const key = propName(parent) ?? undefined;
+            if (key === undefined) add("env-bulk", node, t("process.env[dinâmico]", "process.env[dynamic]"));
+            else if (SECRET_ENV.test(key)) add("env-bulk", node, `process.env.${key}`);
+            else if (!SAFE_ENV.has(key)) add("env-access", node, `process.env.${key}`);
+          }
+          break;
+        }
+        case "Identifier":
+          if (OBFUSCATED_IDENT.test(node.name)) add("obfuscation", node, node.name);
+          break;
+        case "Literal":
+          if (typeof node.value === "string") {
+            const s = node.value;
+            if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
+            if (LONG_ENCODED.test(s)) add("encoded-blob", node, `${s.length} chars`);
+            else if (s.length > 300 && entropy(s) > 5.2) add("encoded-blob", node, t(`entropia alta (${s.length} chars)`, `high entropy (${s.length} chars)`));
+          }
+          break;
       }
-      case "ImportExpression": // import("child_process")
-        checkModule(staticString(node.source), node);
-        break;
-      case "ImportDeclaration":
-      case "ExportAllDeclaration":
-      case "ExportNamedDeclaration": // export { exec } from "child_process"
-        if (node.source) checkModule(staticString(node.source), node);
-        if (node.type === "ImportDeclaration" && (node.source.value === "process" || node.source.value === "node:process") &&
-            node.specifiers.some((sp: any) => sp.imported?.name === "env")) add("env-bulk", node, "import { env } from process");
-        break;
-      case "NewExpression":
-        if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
-        if (node.callee.type === "MemberExpression" && propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
-        // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
-        if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
-            propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
-        if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
-        break;
-      case "VariableDeclarator": // const { env } = process
-        if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
-            node.id.properties.some((pr: any) => pr.type === "Property" && (pr.key.name === "env" || pr.key.value === "env")))
-          add("env-bulk", node, "const { env } = process");
-        break;
-      case "MemberExpression": {
-        const isProcessEnv =
-          node.object.type === "Identifier" && node.object.name === "process" && propName(node) === "env";
-        if (!isProcessEnv) break;
-        const parent = ancestors[ancestors.length - 2];
-        const readsKey = parent?.type === "MemberExpression" && parent.object === node;
-        if (!readsKey) {
-          add("env-bulk", node, "process.env (objeto inteiro)");
-        } else {
-          const key = propName(parent) ?? undefined;
-          if (key === undefined) add("env-bulk", node, "process.env[dinâmico]");
-          else if (SECRET_ENV.test(key)) add("env-bulk", node, `process.env.${key}`);
-          else if (!SAFE_ENV.has(key)) add("env-access", node, `process.env.${key}`);
-        }
-        break;
-      }
-      case "Identifier":
-        if (OBFUSCATED_IDENT.test(node.name)) add("obfuscation", node, node.name);
-        break;
-      case "Literal":
-        if (typeof node.value === "string") {
-          const s = node.value;
-          if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
-          if (LONG_ENCODED.test(s)) add("encoded-blob", node, `${s.length} chars`);
-          else if (s.length > 300 && entropy(s) > 5.2) add("encoded-blob", node, `entropia alta (${s.length} chars)`);
-        }
-        break;
-    }
-  });
+    });
+  } catch (e) {
+    // A árvore saiu, mas é funda demais para percorrer (ex.: a.b().c()… milhares de vezes): vale o texto.
+    if (!tooDeep(e)) throw e;
+    return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
+  }
 
   return findings;
 }

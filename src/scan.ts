@@ -29,13 +29,17 @@ async function scanVersion(p: Packument, version: string) {
       const content = byPath.get(f.file) ?? "";
       // Script de shell é legível: é analisado como shell e só pontua se tiver comando perigoso.
       if (!isShellScript(f.file, content)) findings.push({ ...f, rule: "opaque-install-file" });
-      if (SHELL_DANGEROUS.test(content)) findings.push({ ...f, rule: "install-file-dangerous", detail: "baixa/decodifica/executa comandos" });
-    } else findings.push(f);
+      if (SHELL_DANGEROUS.test(content)) findings.push({ ...f, rule: "install-file-dangerous", detail: t("baixa/decodifica/executa comandos", "downloads/decodes/runs commands") });
+    } else {
+      findings.push(f);
+      // O arquivo que a instalação executa não pôde ser percorrido pelo parser: não dá para dizer o que ele faz.
+      if (f.rule === "too-deep" && f.file && installFiles.has(f.file)) findings.push({ ...f, rule: "opaque-install-file", detail: t("aninhado demais para analisar", "nested too deeply to analyze") });
+    }
   }
   for (const k of skipped) {
     findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: t(`${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise`, `${(k.size / 1048576).toFixed(1)} MB, above the analysis limit`) });
     // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
-    if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: "grande demais para analisar" });
+    if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: t("grande demais para analisar", "too large to analyze") });
   }
   return { meta, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }

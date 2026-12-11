@@ -43,6 +43,19 @@ test("motivos, níveis e comentário de PR em inglês", (t) => {
   assert.match(md, /\*\*1 dependency needs attention:\*\*/);
 });
 
+test("todos os motivos saem em inglês, inclusive poucos downloads e arquivo aninhado demais", (t) => {
+  const before = lang();
+  setLang("en");
+  t.after(() => setLang(before));
+  const r = buildReport({
+    packument: { name: "x", "dist-tags": {}, versions: {}, time: { created: "2020-01-01T00:00:00.000Z" } },
+    version: "1.0.0", meta: { version: "1.0.0", dist: { tarball: "x" } },
+    weeklyDownloads: 3, findings: [{ rule: "too-deep", file: "a.js" }, { rule: "skipped-file", file: "b.js" }], filesScanned: 1, integrityOk: true,
+  });
+  assert.ok(r.signals.some((s) => s.reason === "Few weekly downloads (3)"));
+  for (const s of r.signals) assert.doesNotMatch(s.reason, /[ãçáéêíóõú]|\b(Poucos|arquivo|Sem)\b/, `motivo em português: ${s.reason}`);
+});
+
 test("--fail-on aceita medium/high", () => {
   const r = cli(["--lang", "en", "check", "--help"]);
   assert.match(r.stdout, /medium\|high/);
