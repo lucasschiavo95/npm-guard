@@ -42,18 +42,7 @@ jobs:
         run: npm install -g npm@^11.5.1
       - run: npm ci --ignore-scripts
       - run: npm test
-      # --provenance deixa explícito o selo que liga o pacote a este build; --loglevel verbose mostra a
-      # troca do token OIDC, então, se o npm recusar, o motivo aparece no log.
+      # --provenance deixa explícito o selo que liga o pacote a este build: se o selo não puder ser gerado,
+      # o próprio publish falha, sem precisar de conferência depois. --loglevel verbose mostra a troca do
+      # token OIDC, então, se o npm recusar, o motivo aparece no log.
       - run: npm publish --access public --provenance --loglevel verbose
-      # Falha o workflow se a versão tiver ido ao ar SEM provenance (ex.: publicada à mão antes deste build).
-      - name: Conferir o selo de provenance no npm
-        env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
-        run: |
-          sleep 20
-          att=$(npm view "@lucasschiavo95/npm-guard@${TAG#v}" dist.attestations --json || echo "")
-          if [ -z "$att" ] || [ "$att" = "null" ]; then
-            echo "::error::A versão ${TAG#v} está no npm sem selo de provenance. Publique pelo workflow, nunca com npm publish local."
-            exit 1
-          fi
-          echo "Provenance confirmada: $att"
