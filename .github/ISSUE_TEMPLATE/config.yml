@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vulnerabilidade no npm-guard / Security issue in npm-guard
+    url: https://github.com/lucasschiavo95/npm-guard/security/advisories/new
+    about: Relate de forma privada, não em issue pública. / Report privately, not in a public issue.

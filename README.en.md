@@ -343,7 +343,7 @@ Issues and pull requests are welcome. What helps most:
 - **Attack patterns** the analyzer does not recognize, described in public reports.
 - **Popular names list**: to refresh it, run `npm run build && node scripts/update-popular.mjs`.
 
-Before opening a PR, run `npm test`. To report a vulnerability in npm-guard itself, see [SECURITY.md](SECURITY.md).
+Before opening a PR, run `npm test`. Details and project rules in [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability in npm-guard itself, see [SECURITY.md](SECURITY.md).
 
 ## License
 
