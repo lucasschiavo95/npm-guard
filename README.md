@@ -81,7 +81,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
 - 🔐 **Verificação de integridade do lockfile**: compara o hash do lockfile com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**.
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
-- 🔤 **Typosquatting**: nomes parecidos com pacotes populares (`lodahs`, `expresss`).
+- 🔤 **Typosquatting**: compara cada nome novo com os **5 mil pacotes mais baixados** do npm (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
 - 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
 
@@ -258,7 +258,7 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 npm test
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 129 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 149 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 
@@ -289,14 +289,14 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
 - **Só analisa JavaScript** (`.js`, `.cjs`, `.mjs`). Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
-- **Lista de typosquatting pequena**: cerca de 50 nomes, e ignora nomes populares com menos de 5 letras para não gerar falsos positivos.
+- **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
 - **Dependências fora do registry npm** (git, URL, outros registries) são listadas como **não analisadas**.
 - **Validado contra reproduções, não contra os pacotes originais.** Os 7 ataques reais dos testes são reconstruídos a partir dos relatórios públicos, porque o npm já removeu os pacotes maliciosos. Num projeto real com 1.092 pacotes populares, os sinais novos de publicação e de compilação em tempo de execução não mudaram o nível de nenhum pacote legítimo.
 
 ## Roadmap
 
 - [x] Suporte a `pnpm-lock.yaml` e `yarn.lock`
-- [ ] Lista de typosquatting com os ~5 mil pacotes mais baixados
+- [x] Lista de typosquatting com os ~5 mil pacotes mais baixados
 - [x] Publicação no npm
 - [x] Saída da ferramenta também em inglês
 - [ ] Mais regras de detecção (acesso a carteiras de criptomoedas, _clipboard_, persistência)
@@ -314,7 +314,8 @@ src/
   registry.ts       registry.npmjs.org e api.npmjs.org
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST
-  typosquat.ts      nomes populares + distância de edição com troca de letras
+  typosquat.ts      distância de edição com troca de letras contra os nomes populares
+  popular.ts        os 5 mil pacotes mais baixados (gerado por scripts/update-popular.mjs)
   score.ts          pesos e nível de risco
   cache.ts, config.ts, http.ts, pool.ts, report.ts, types.ts
 test/               testes (node --test) e utilitários (registry falso)
@@ -326,7 +327,7 @@ Issues e pull requests são bem-vindos. O que mais ajuda:
 
 - **Falsos positivos**: abra uma issue com o pacote e a versão (principalmente depois do `baseline`, que é quando um alerta deveria significar algo).
 - **Padrões de ataque** que o analisador não reconhece, descritos em relatórios públicos.
-- **Suporte a outros gerenciadores de pacotes.**
+- **Lista de nomes populares**: para atualizar, rode `npm run build && node scripts/update-popular.mjs`.
 
 Antes de abrir um PR, rode `npm test`.
 

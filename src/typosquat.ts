@@ -1,50 +1,68 @@
-// Lista inicial pequena. Para produção, troque por os ~5 mil pacotes mais baixados.
-export const POPULAR = [
-  "react", "react-dom", "lodash", "express", "axios", "chalk", "commander", "debug", "moment",
-  "request", "async", "underscore", "webpack", "typescript", "vue", "next", "jquery", "uuid",
-  "dotenv", "mongoose", "eslint", "prettier", "jest", "mocha", "babel-core", "body-parser",
-  "cors", "colors", "yargs", "minimist", "semver", "glob", "rimraf", "mkdirp", "fs-extra",
-  "node-fetch", "socket.io", "redux", "rxjs", "tslib", "zod", "prisma", "nodemon", "bcrypt",
-  "jsonwebtoken", "passport", "sequelize", "cheerio", "puppeteer",
-];
+import { POPULAR as TOP } from "./popular.js";
+
+/** Alvos clássicos de typosquatting que ficaram fora do top 5000 por downloads. */
+const EXTRA = ["babel-core", "sequelize", "discord.js", "electron", "ethers", "web3", "solana-web3.js", "@solana/web3.js"];
+
+/** Os 5 mil pacotes mais baixados do npm (src/popular.ts) mais alguns alvos conhecidos. */
+export const POPULAR: readonly string[] = [...new Set([...TOP, ...EXTRA])];
+const POPULAR_SET = new Set(POPULAR);
 
 /** Pacotes legítimos conhecidos cujo nome é parecido com um popular (não são typosquats). */
-export const KNOWN_LEGIT = new Set(["color", "colord", "preact", "tslint", "colorette", "chalk-template", "yargs-parser", "ora", "execa"]);
+export const KNOWN_LEGIT = new Set(["color", "colord", "preact", "tslint", "colorette", "chalk-template", "yargs-parser", "ora", "execa", "arktype"]);
 
 /**
  * Distância de edição com transposição (Damerau/OSA): trocar duas letras vizinhas ("lodahs")
  * vale 1 edição, como na digitação errada, e não 2 como no Levenshtein puro.
+ * Com `max`, para assim que a distância passa desse valor (devolve max + 1): com milhares de
+ * nomes populares, quase todas as comparações terminam nas primeiras letras.
  */
-export function distance(a: string, b: string): number {
-  const dp: number[][] = Array.from({ length: a.length + 1 }, (_, i) => {
-    const row = new Array<number>(b.length + 1).fill(0);
-    row[0] = i;
-    return row;
-  });
-  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+// Linhas da tabela reaproveitadas entre chamadas: a comparação com milhares de nomes não aloca memória.
+let rows = [new Int32Array(64), new Int32Array(64), new Int32Array(64)];
+
+export function distance(a: string, b: string, max = Infinity): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  if (rows[0].length <= b.length) rows = [0, 1, 2].map(() => new Int32Array(b.length * 2 + 1));
+  let [prev2, prev, cur] = rows;
+  for (let j = 0; j <= b.length; j++) prev[j] = j;
   for (let i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    let rowMin = i;
+    const ai = a.charCodeAt(i - 1);
     for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
-      }
+      const bj = b.charCodeAt(j - 1);
+      let v = prev[j - 1] + (ai === bj ? 0 : 1);
+      if (prev[j] + 1 < v) v = prev[j] + 1;
+      if (cur[j - 1] + 1 < v) v = cur[j - 1] + 1;
+      if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === bj && prev2[j - 2] + 1 < v) v = prev2[j - 2] + 1;
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
     }
+    if (rowMin > max) return max + 1;
+    [prev2, prev, cur] = [prev, cur, prev2];
   }
-  return dp[a.length][b.length];
+  return prev[b.length];
 }
 
-/**
- * Nomes curtos (vue, zod, next…) ficam de fora da regra de 1 edição: seriam
- * falsos positivos constantes (vuex, zed, nest). 2 edições só para nomes de 7+ letras.
- */
+/** Nomes sem escopo mais baixados: um pacote com escopo só é comparado pelo nome curto com estes. */
+const TOP_FOR_SCOPED = 1000;
+
 export function findLookalike(name: string): string | null {
-  if (POPULAR.includes(name) || KNOWN_LEGIT.has(name)) return null;
-  const scoped = name.startsWith("@"); // o escopo identifica a organização: 2 edições num nome com escopo é só coincidência
+  if (POPULAR_SET.has(name) || KNOWN_LEGIT.has(name)) return null;
+  const scope = name.startsWith("@") ? name.slice(0, name.indexOf("/")) : null;
   const bare = name.replace(/^@[^/]+\//, "");
-  for (const p of POPULAR) {
-    const d = distance(bare, p);
-    if ((p.length >= 5 && d === 1) || (!scoped && p.length >= 7 && d === 2)) return p;
+  if (scope) {
+    // Imitação de um pacote popular com escopo, vinda de OUTRO escopo ("@type/node" × "@types/node");
+    // dentro do mesmo escopo, quem publica é a própria organização.
+    for (const p of POPULAR) {
+      if (p.startsWith("@") && !p.startsWith(scope + "/") && distance(name, p, 1) === 1) return p;
+    }
+  }
+  for (let i = 0; i < POPULAR.length; i++) {
+    const p = POPULAR[i];
+    if (p.startsWith("@")) continue;
+    if (scope && i >= TOP_FOR_SCOPED) break; // "@acme/parser" × "parse5" seria só coincidência
+    const d = distance(bare, p, 2);
+    if ((p.length >= 5 && d === 1) || (!scope && p.length >= 7 && d === 2)) return p;
   }
   return null;
 }

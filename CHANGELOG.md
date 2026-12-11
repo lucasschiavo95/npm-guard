@@ -1,6 +1,7 @@
 # Changelog
 
 ## Não publicado
+- Typosquatting: a lista de nomes populares passou de ~50 para os 5 mil pacotes mais baixados do npm (dados do `npm-high-impact`, MIT), gerada por `scripts/update-popular.mjs`. Pacotes com escopo só são comparados com escopos diferentes (`@type/node` × `@types/node`). A distância de edição para de calcular depois de 2 edições e não aloca memória: 2 mil nomes em menos de 1 s.
 - Saída em inglês ou português: segue o idioma do sistema, ou `--lang pt|en` / `NPM_GUARD_LANG`. A Action ganhou a entrada `lang` (padrão: o do runner, inglês no GitHub). `--min` e `--fail-on` aceitam também `low`, `medium` e `high`. Os valores do JSON (`BAIXO`/`MÉDIO`/`ALTO`) não mudam.
 - Suporte a `pnpm-lock.yaml` (v5, v6 e v9) e `yarn.lock` (yarn 1 e yarn 2+), sem dependência nova. O formato é reconhecido pelo conteúdo; sem argumento, o `scan` e a Action usam o primeiro lockfile que existir na pasta.
 - A Action passa a localizar o lockfile sozinha (a entrada `lockfile` ficou opcional).
