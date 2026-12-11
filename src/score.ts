@@ -30,6 +30,15 @@ const together = (f: Finding[], a: string, b: string[]) => {
 const count = (f: Finding[], rule: string) => f.filter((x) => x.rule === rule).length;
 const INSTALL_KEYS = ["preinstall", "install", "postinstall"];
 
+const SHELL_FETCH_EXEC = /(curl|wget|powershell|nc\s|bash\s+-c|\|\s*(sh|bash))/i;
+/** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
+ *  `node -e "try{require('./postinstall')}catch(e){}"` (core-js) é só um jeito de rodar um arquivo. */
+const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;
+const INLINE_RISK = /(child_process|\b(exec|execSync|spawn|spawnSync|eval|Function|fetch|atob)\s*\(|require\(\s*['"](https?|net|dns|tls|dgram|child_process)['"]|https?:\/\/|base64)/i;
+export function dangerousInstallScript(body: string): boolean {
+  return SHELL_FETCH_EXEC.test(body) || (NODE_INLINE.test(body) && INLINE_RISK.test(body));
+}
+
 export function buildReport(i: ScoreInput): Report {
   const s: Signal[] = [];
   const add = (id: string, points: number, reason: string) => s.push({ id, points, reason });
@@ -61,7 +70,7 @@ export function buildReport(i: ScoreInput): Report {
     const body = installScripts.map((k) => i.meta.scripts![k]).join(" ");
     const prevBody = i.prevMeta ? INSTALL_KEYS.map((k) => i.prevMeta!.scripts?.[k] ?? "").filter(Boolean).join(" ") : null;
     if (prevBody !== body) add("install-script", 25, `Script de instalação: ${installScripts.join(", ")}`);
-    if (/(curl|wget|powershell|nc\s|bash\s+-c|node\s+-e|\|\s*(sh|bash))/i.test(body))
+    if (dangerousInstallScript(body))
       add("install-script-dangerous", 20, `Script de instalação baixa/executa comandos: "${body.slice(0, 80)}"`);
   }
 

