@@ -287,7 +287,7 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 npm test
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 156 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 154 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 

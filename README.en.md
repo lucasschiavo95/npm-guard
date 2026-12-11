@@ -268,7 +268,7 @@ A security tool has to be more trustworthy than what it analyzes:
 npm test
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 156 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 154 tests, covering:
 
 - **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 

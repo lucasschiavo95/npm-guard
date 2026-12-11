@@ -1,4 +1,4 @@
-// Saída em inglês (o resto da suíte roda em português: ver scripts/test.mjs).
+// Saída em inglês (o resto da suíte roda em português: ver scripts/run-tests.mjs).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
