@@ -1,6 +1,7 @@
 # Changelog
 
 ## Não publicado
+- Saída em inglês ou português: segue o idioma do sistema, ou `--lang pt|en` / `NPM_GUARD_LANG`. A Action ganhou a entrada `lang` (padrão: o do runner, inglês no GitHub). `--min` e `--fail-on` aceitam também `low`, `medium` e `high`. Os valores do JSON (`BAIXO`/`MÉDIO`/`ALTO`) não mudam.
 - Suporte a `pnpm-lock.yaml` (v5, v6 e v9) e `yarn.lock` (yarn 1 e yarn 2+), sem dependência nova. O formato é reconhecido pelo conteúdo; sem argumento, o `scan` e a Action usam o primeiro lockfile que existir na pasta.
 - A Action passa a localizar o lockfile sozinha (a entrada `lockfile` ficou opcional).
 - Testes com reproduções de 7 ataques reais (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios/plain-crypto-js), pelo mesmo fluxo de um PR: todos dão ALTO.

@@ -3,6 +3,7 @@ import { downloadTarball, extractFiles, filesInScripts, verifyIntegrity } from "
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
 import type { Report, Finding } from "./types.js";
+import { t } from "./i18n.js";
 
 /** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
 const SHELL_DANGEROUS = /(\bcurl\b|\bwget\b|\/dev\/tcp|base64\s+(-d|--decode)|\bnc\s+-|powershell|\|\s*(sh|bash)\b|\beval\b)/i;
@@ -15,7 +16,7 @@ function isShellScript(path: string, content: string): boolean {
 
 async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
-  if (!meta) throw new Error(`Versão ${version} não encontrada em ${p.name}`);
+  if (!meta) throw new Error(t(`Versão ${version} não encontrada em ${p.name}`, `Version ${version} not found in ${p.name}`));
   const buf = await downloadTarball(meta.dist.tarball);
   const installBodies = ["preinstall", "install", "postinstall"].map((k) => meta.scripts?.[k]).filter((x): x is string => !!x);
   const installFiles = filesInScripts(installBodies);
@@ -32,7 +33,7 @@ async function scanVersion(p: Packument, version: string) {
     } else findings.push(f);
   }
   for (const k of skipped) {
-    findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: `${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise` });
+    findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: t(`${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise`, `${(k.size / 1048576).toFixed(1)} MB, above the analysis limit`) });
     // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
     if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: "grande demais para analisar" });
   }
@@ -55,7 +56,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   const packument = await fetchPackument(name);
   const version = requested ?? packument["dist-tags"].latest;
   const meta = packument.versions[version];
-  if (!meta) throw new Error(`Versão ${version} não encontrada em ${name}`);
+  if (!meta) throw new Error(t(`Versão ${version} não encontrada em ${name}`, `Version ${version} not found in ${name}`));
 
   if (opts.metadataOnly) {
     const weeklyDownloads = await fetchWeeklyDownloads(name);

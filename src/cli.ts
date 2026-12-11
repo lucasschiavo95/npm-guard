@@ -7,6 +7,14 @@ import { baselineLockfile, scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
+import { setLang, t } from "./i18n.js";
+
+// --lang é lido antes de montar os comandos: os textos da ajuda (--help) já saem no idioma escolhido.
+const langArg = process.argv.findIndex((a) => a === "--lang" || a.startsWith("--lang="));
+if (langArg !== -1) {
+  const v = process.argv[langArg].includes("=") ? process.argv[langArg].split("=")[1] : process.argv[langArg + 1];
+  if (!setLang(v ?? "")) { console.error(`--lang: use pt ou en / use pt or en (${v ?? ""})`); process.exit(2); }
+}
 
 const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
 /** O primeiro lockfile que existir na pasta atual (ou package-lock.json, para a mensagem de erro). */
@@ -14,15 +22,16 @@ const findLockfile = () => LOCKFILES.find((f) => existsSync(f)) ?? LOCKFILES[0];
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
 const program = new Command();
-program.name("npm-guard").description("Analisa pacotes npm em busca de sinais de malware").version(version);
+program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
+  .option("--lang <pt|en>", t("idioma da saída (padrão: o do sistema)", "output language (default: the system's)"));
 
 program
-  .command("check <pacote...>")
-  .description("Analisa um ou mais pacotes (ex: lodash, express@4.18.2, @scope/pkg)")
-  .option("--json", "saída em JSON")
-  .option("-v, --verbose", "mostra cada ocorrência com arquivo e linha")
-  .option("--diff", "compara também com a versão anterior (mais lento, mais preciso)")
-  .option("--fail-on <nivel>", "sai com código 1 se o risco for >= nivel (medio|alto)")
+  .command(t("check <pacote...>", "check <package...>"))
+  .description(t("Analisa um ou mais pacotes (ex: lodash, express@4.18.2, @scope/pkg)", "Analyzes one or more packages (e.g. lodash, express@4.18.2, @scope/pkg)"))
+  .option("--json", t("saída em JSON", "JSON output"))
+  .option("-v, --verbose", t("mostra cada ocorrência com arquivo e linha", "shows each occurrence with file and line"))
+  .option("--diff", t("compara também com a versão anterior (mais lento, mais preciso)", "also compares with the previous version (slower, more precise)"))
+  .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se o risco for >= nivel (medio|alto)", "exits with code 1 if the risk is >= level (medium|high)"))
   .action(async (pkgs: string[], o: { json?: boolean; verbose?: boolean; diff?: boolean; failOn?: string }) => {
     let worst = 0;
     const reports = [];
@@ -33,7 +42,7 @@ program
         if (!o.json) printReport(r, !!o.verbose);
         worst = Math.max(worst, r.level === "ALTO" ? 2 : r.level === "MÉDIO" ? 1 : 0);
       } catch (e) {
-        console.error(`Erro em ${spec}: ${(e as Error).message}`);
+        console.error(`${t("Erro em", "Error in")} ${spec}: ${(e as Error).message}`);
         process.exitCode = 2;
       }
     }
@@ -43,24 +52,28 @@ program
 
 program
   .command("scan [lockfile]")
-  .description("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml ou yarn.lock (padrão: o que existir na pasta)")
-  .option("-c, --concurrency <n>", "downloads em paralelo", "6")
-  .option("--no-cache", "ignora o cache local")
-  .option("--prod", "ignora devDependencies")
-  .option("--all", "mostra todos os pacotes, inclusive de risco baixo")
-  .option("--min <nivel>", "nível mínimo exibido: baixo | medio | alto", "medio")
-  .option("--base <lockfile>", "analisa só o que é novo ou mudou em relação a este lockfile (ex.: o da branch base do PR)")
-  .option("--json", "saída em JSON")
-  .option("--markdown", "saída em Markdown (comentário de PR)")
-  .option("--fail-on <nivel>", "sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)")
+  .description(t("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml ou yarn.lock (padrão: o que existir na pasta)",
+    "Analyzes every dependency in a lockfile: package-lock.json, pnpm-lock.yaml or yarn.lock (default: whichever exists in the folder)"))
+  .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
+  .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
+  .option("--prod", t("ignora devDependencies", "ignores devDependencies"))
+  .option("--all", t("mostra todos os pacotes, inclusive de risco baixo", "shows every package, including low risk"))
+  .option(t("--min <nivel>", "--min <level>"), t("nível mínimo exibido: baixo | medio | alto", "minimum level shown: low | medium | high"), "medio")
+  .option("--base <lockfile>", t("analisa só o que é novo ou mudou em relação a este lockfile (ex.: o da branch base do PR)",
+    "analyzes only what is new or changed compared with this lockfile (e.g. the PR base branch's)"))
+  .option("--json", t("saída em JSON", "JSON output"))
+  .option("--markdown", t("saída em Markdown (comentário de PR)", "Markdown output (PR comment)"))
+  .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)",
+    "exits with code 1 if any unapproved package has risk >= level (medium|high)"))
   .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; failOn?: string }) => {
     const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
-      console.error(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`);
+      console.error(t(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`,
+        `File not found: ${file}\nRun inside a project folder that has ${LOCKFILES.join(", ")} (or generate one with: npm install --package-lock-only).`));
       process.exit(2);
     }
     if (o.base && !existsSync(o.base)) {
-      console.error(`Lockfile base não encontrado: ${o.base}`);
+      console.error(t(`Lockfile base não encontrado: ${o.base}`, `Base lockfile not found: ${o.base}`));
       process.exit(2);
     }
     const showProgress = !o.json && !o.markdown && !process.env.CI;
@@ -70,64 +83,71 @@ program
         useCache: o.cache,
         prodOnly: !!o.prod,
         baseLock: o.base,
-        onProgress: showProgress ? (d, t) => process.stderr.write(`\r${c.dim(`analisando ${d}/${t}`)}   `) : undefined,
+        onProgress: showProgress ? (d, n) => process.stderr.write(`\r${c.dim(`${t("analisando", "analyzing")} ${d}/${n}`)}   `) : undefined,
       });
       if (showProgress) process.stderr.write("\r" + " ".repeat(30) + "\r");
-      if (result.prodIgnored) console.error(c.dim("Aviso: o yarn.lock não diz o que é devDependency; --prod foi ignorado e tudo foi analisado."));
+      if (result.prodIgnored) console.error(c.dim(t("Aviso: o yarn.lock não diz o que é devDependency; --prod foi ignorado e tudo foi analisado.",
+        "Note: yarn.lock does not record devDependencies; --prod was ignored and everything was analyzed.")));
 
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else if (o.markdown) process.stdout.write(renderMarkdown(result, o.all ? 0 : parseLevel(o.min)));
       else printScan(result, o.all ? 0 : parseLevel(o.min));
 
       if (o.failOn) {
-        const t = Math.max(1, parseLevel(o.failOn));
+        const limit = Math.max(1, parseLevel(o.failOn));
         const rank = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
-        if (result.entries.some((e) => e.report && !e.allowed && rank[e.report.level] >= t)) process.exitCode = 1;
+        if (result.entries.some((e) => e.report && !e.allowed && rank[e.report.level] >= limit)) process.exitCode = 1;
       }
     } catch (e) {
-      console.error(`Erro: ${(e as Error).message}`);
+      console.error(`${t("Erro", "Error")}: ${(e as Error).message}`);
       process.exitCode = 2;
     }
   });
 
 program
   .command("baseline [lockfile]")
-  .description("Aceita o estado atual do lockfile (menos pacotes com sinal forte): depois só o que mudar alerta")
-  .option("-c, --concurrency <n>", "downloads em paralelo", "6")
-  .option("--no-cache", "ignora o cache local")
-  .option("--prod", "ignora devDependencies")
+  .description(t("Aceita o estado atual do lockfile (menos pacotes com sinal forte): depois só o que mudar alerta",
+    "Accepts the lockfile's current state (except packages with strong signals): from then on only what changes alerts"))
+  .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
+  .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
+  .option("--prod", t("ignora devDependencies", "ignores devDependencies"))
   .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean }) => {
     const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
-      console.error(`Arquivo não encontrado: ${file}`);
+      console.error(t(`Arquivo não encontrado: ${file}`, `File not found: ${file}`));
       process.exit(2);
     }
     try {
       const r = await baselineLockfile(file, { concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod });
       console.log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
-      console.log(r.accepted.length ? `${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).` : "Nada novo para aceitar.");
+      console.log(r.accepted.length
+        ? t(`${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).`,
+            `${c.green(`${r.accepted.length} version(s) accepted`)} in .npm-guard.json (commit this file).`)
+        : t("Nada novo para aceitar.", "Nothing new to accept."));
       if (r.excluded.length) {
-        console.log(`\n${c.yellow(`${r.excluded.length} pacote(s) NÃO aceito(s): têm sinal forte e pedem revisão:`)}`);
+        console.log(`\n${c.yellow(t(`${r.excluded.length} pacote(s) NÃO aceito(s): têm sinal forte e pedem revisão:`, `${r.excluded.length} package(s) NOT accepted: they have strong signals and need review:`))}`);
         for (const e of r.excluded) console.log(`  ${e.dep.name}@${e.dep.version}  ${c.dim(e.report!.signals.slice(0, 2).map((s) => s.reason).join("; "))}`);
       }
-      console.log(c.dim("\nAtenção: o baseline aceita o que já está no lockfile. Um pacote já comprometido hoje, sem sinal forte, seria aceito.\n"));
+      console.log(c.dim("\n" + t("Atenção: o baseline aceita o que já está no lockfile. Um pacote já comprometido hoje, sem sinal forte, seria aceito.",
+        "Note: baseline accepts what is already in the lockfile. A package already compromised today, with no strong signal, would be accepted.") + "\n"));
     } catch (e) {
-      console.error(`Erro: ${(e as Error).message}`);
+      console.error(`${t("Erro", "Error")}: ${(e as Error).message}`);
       process.exitCode = 2;
     }
   });
 
 program
-  .command("allow <pacote@versao...>")
-  .description("Marca versões exatas como revisadas em .npm-guard.json (o alerta volta se a versão mudar)")
+  .command(t("allow <pacote@versao...>", "allow <package@version...>"))
+  .description(t("Marca versões exatas como revisadas em .npm-guard.json (o alerta volta se a versão mudar)",
+    "Marks exact versions as reviewed in .npm-guard.json (the alert comes back if the version changes)"))
   .action((specs: string[]) => {
     const parsed = specs.map((s) => {
       const { name, version } = parseSpec(s);
-      if (!version) { console.error(`Informe a versão exata: ${s}@1.2.3`); process.exit(2); }
+      if (!version) { console.error(t(`Informe a versão exata: ${s}@1.2.3`, `Give the exact version: ${s}@1.2.3`)); process.exit(2); }
       return { name, version };
     });
     const f = addAllow(process.cwd(), parsed);
-    console.log(`Aprovado em ${f}: ${parsed.map((p) => `${p.name}@${p.version}`).join(", ")}`);
+    console.log(`${t("Aprovado em", "Approved in")} ${f}: ${parsed.map((p) => `${p.name}@${p.version}`).join(", ")}`);
   });
 
 program.parseAsync();

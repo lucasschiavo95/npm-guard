@@ -19,7 +19,7 @@ Local, open, no account needed. On every pull request, it comments only on what 
 <p align="center">
   <img src="docs/demo.gif" alt="npm-guard: scan, baseline and a clean scan" width="800">
 </p>
-<p align="center"><sub>Real npm-guard output on a small project (the file path was replaced with <code>~/meu-projeto</code>). The tool's output is currently in Portuguese only.</sub></p>
+<p align="center"><sub>Real npm-guard output on a small project (the file path was replaced with <code>~/meu-projeto</code>). The demo is in Portuguese; the tool follows your system language (or `--lang en`).</sub></p>
 
 ---
 
@@ -41,15 +41,17 @@ When a PR changes the lockfile (`package-lock.json`, `pnpm-lock.yaml` or `yarn.l
 
 > ### 🛡️ npm-guard
 >
-> Analisei **2** dependência(s) nova(s) ou alterada(s) por este PR (de 214 no lockfile).
+> Analyzed **2** dependencies added or changed by this PR (out of 214 in the lockfile).
 >
-> **1 dependência(s) pedem atenção:**
+> **1 dependency needs attention:**
 >
-> | Risco | Pacote | Mudança | Motivos |
+> | Risk | Package | Change | Reasons |
 > |---|---|---|---|
-> | 🔴 ALTO 100 | `widget@1.0.1` | atualizada de 1.0.0 | Versão 1.0.1 passou a usar "network", o que a anterior não fazia<br>Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia<br>Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)<br>Referencia arquivos sensíveis (.ssh, .npmrc, .aws…) |
+> | 🔴 HIGH 100 | `widget@1.0.1` | updated from 1.0.0 | Version 1.0.1 started using "network", which the previous one did not<br>Version 1.0.1 started using "sensitive-path", which the previous one did not<br>Reads all of process.env or secret variables and uses the network in the same file (possible exfiltration)<br>References sensitive files (.ssh, .npmrc, .aws…) |
+>
+> After reviewing, approve with `npm-guard allow package@version` and commit `.npm-guard.json`.
 
-_Illustrative example based on one of the project's automated tests. In English: "1 dependency needs attention: `widget@1.0.1`, updated from 1.0.0, now uses network access and sensitive paths, and reads all of `process.env` while using the network."_
+_Illustrative example based on one of the project's automated tests._
 
 ## What it does
 
@@ -62,6 +64,7 @@ _Illustrative example based on one of the project's automated tests. In English:
 - 🔐 **Lockfile integrity check**: compares the lockfile hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**.
 - 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
 - 🔤 **Typosquatting**: names close to popular packages (`lodahs`, `expresss`).
+- 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
 
 ## Install
@@ -104,13 +107,14 @@ npm-guard scan
 | Option | What it does |
 |---|---|
 | `--all` | Show every package, including low risk |
-| `--min <level>` | Minimum level shown: `baixo` (low), `medio` (medium, default) or `alto` (high) |
+| `--min <level>` | Minimum level shown: `low`, `medium` (default) or `high` |
 | `--prod` | Ignore `devDependencies` |
 | `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile |
-| `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medio` or `alto` |
+| `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medium` or `high` |
 | `--json` / `--markdown` | Output for other tools / PR comment |
 | `-c, --concurrency <n>` | Parallel downloads (default: 6) |
 | `--no-cache` | Ignore the local cache |
+| `--lang <pt\|en>` | Output language (default: your system's; also `NPM_GUARD_LANG`) |
 
 ### First use: `baseline`
 
@@ -165,16 +169,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: lucasschiavo95/npm-guard@v0.4.9
         with:
-          fail-on: alto # or "medio"; "none" only comments
+          fail-on: high # or "medium"; "none" only comments
 ```
 
 | Input | Default | What it does |
 |---|---|---|
 | `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`, relative to the repository root |
-| `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medio` or `alto` |
-| `min-level` | `medio` | Minimum level shown in the report |
+| `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medium` or `high` |
+| `min-level` | `medio` | Minimum level shown in the report (`low`, `medium` or `high`) |
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
 | `node-version` | `22` | Node version used to run npm-guard |
+| `lang` | the runner's (English) | Report and comment language: `en` or `pt` |
 
 The same comment is **updated** on every push instead of opening a new one.
 
@@ -267,13 +272,12 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **`yarn.lock` does not tell devDependencies apart**: the format does not record it, so `--prod` is ignored (with a warning). Yarn 2+ also does not store the sha512 hash, so the lockfile integrity check does not apply there.
 - **Small typosquatting list**: about 50 names, and it ignores popular names shorter than 5 letters to avoid false positives.
 - **Dependencies outside the npm registry** (git, URL, other registries) are listed as **not analyzed**.
-- **The output is in Portuguese only** for now.
 - **Validated against reproductions, not the original packages.** The 7 real attacks in the tests are rebuilt from public reports, because npm has removed the malicious packages. On a real project with 1,092 popular packages, the new publishing and runtime-compilation signals did not change the level of any legitimate package.
 
 ## Roadmap
 
 - [x] `pnpm-lock.yaml` and `yarn.lock` support
-- [ ] Output in English
+- [x] Output in English
 - [ ] Typosquatting list with the ~5 thousand most downloaded packages
 - [x] Publish to npm
 - [ ] More detection rules (crypto wallet access, clipboard, persistence)

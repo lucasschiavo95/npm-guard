@@ -82,6 +82,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - 🔐 **Verificação de integridade do lockfile**: compara o hash do lockfile com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**.
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
 - 🔤 **Typosquatting**: nomes parecidos com pacotes populares (`lodahs`, `expresss`).
+- 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
 - 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
 
 ## Instalação
@@ -131,6 +132,7 @@ npm-guard scan
 | `--json` / `--markdown` | Saída para outras ferramentas / comentário de PR |
 | `-c, --concurrency <n>` | Downloads em paralelo (padrão: 6) |
 | `--no-cache` | Ignora o cache local |
+| `--lang <pt\|en>` | Idioma da saída (padrão: o do sistema; também `NPM_GUARD_LANG`) |
 
 ### Primeiro uso: o `baseline`
 
@@ -186,6 +188,7 @@ jobs:
       - uses: lucasschiavo95/npm-guard@v0.4.9
         with:
           fail-on: alto # ou "medio"; "none" só comenta
+          lang: pt # relatório em português (padrão: inglês no GitHub)
 ```
 
 | Entrada | Padrão | O que faz |
@@ -195,6 +198,7 @@ jobs:
 | `min-level` | `medio` | Nível mínimo mostrado no relatório |
 | `comment` | `true` | Comenta no PR (o resumo do job é sempre gerado) |
 | `node-version` | `22` | Versão do Node usada para rodar o npm-guard |
+| `lang` | o do runner (inglês) | Idioma do relatório e do comentário: `pt` ou `en` |
 
 O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
 
@@ -294,7 +298,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - [x] Suporte a `pnpm-lock.yaml` e `yarn.lock`
 - [ ] Lista de typosquatting com os ~5 mil pacotes mais baixados
 - [x] Publicação no npm
-- [ ] Saída da ferramenta também em inglês
+- [x] Saída da ferramenta também em inglês
 - [ ] Mais regras de detecção (acesso a carteiras de criptomoedas, _clipboard_, persistência)
 
 ## Estrutura
