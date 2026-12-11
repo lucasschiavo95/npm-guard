@@ -55,6 +55,24 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
       };
     });
 
+  // Dependência que passou a vir de fora do registry (só no modo --base): não analisável, risco alto.
+  for (const d of r.newUnanalyzed ?? []) {
+    const id = `${d.name}@${d.version ?? "?"}`;
+    results.push({
+      ruleId: RULES.ALTO.id,
+      level: RULES.ALTO.level,
+      message: {
+        text: t(`${id} passou a vir de fora do registry npm (${d.source || "sem URL de origem"}) e não pode ser analisada.\n` +
+          `Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: npm-guard allow ${id}`,
+          `${id} now comes from outside the npm registry (${d.source || "no source URL"}) and cannot be analyzed.\n` +
+          `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: npm-guard allow ${id}`),
+      },
+      locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: lockLine(lines, d.name, d.version ?? "") } } }],
+      partialFingerprints: { "npmGuardPackage/v1": `${id}|${d.source ?? ""}` },
+      properties: { score: 100, signals: ["outside-registry"] },
+    });
+  }
+
   const rule = (r: (typeof RULES)[keyof typeof RULES], pt: string, en: string) => ({
     id: r.id,
     name: r.id.split("/")[1].replace(/-(\w)/g, (_, ch: string) => ch.toUpperCase()),

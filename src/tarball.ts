@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { fetchRetry } from "./http.js";
 import { gunzipSync } from "node:zlib";
+import { t } from "./i18n.js";
 
 export interface SourceFile {
   path: string;
@@ -13,7 +14,7 @@ const MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
 export async function downloadTarball(url: string): Promise<Buffer> {
   const res = await fetchRetry(url);
-  if (!res.ok) throw new Error(`Falha ao baixar tarball (${res.status})`);
+  if (!res.ok) throw new Error(t(`Falha ao baixar tarball (${res.status})`, `Failed to download tarball (${res.status})`));
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -50,8 +51,8 @@ export function filesInScripts(scripts: string[]): Set<string> {
   const out = new Set<string>();
   for (const body of scripts) {
     for (const raw of body.split(/[\s"'=;&|()<>]+/)) {
-      const t = raw.replace(/^\.\//, "");
-      if (t && !t.startsWith("-") && !t.startsWith("$") && /^[\w@.\/-]+$/.test(t)) out.add(t);
+      const tok = raw.replace(/^\.\//, "");
+      if (tok && !tok.startsWith("-") && !tok.startsWith("$") && /^[\w@.\/-]+$/.test(tok)) out.add(tok);
     }
   }
   return out;
@@ -90,7 +91,9 @@ export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extra
       continue;
     }
 
-    const path = (paxPath ?? longName ?? name).replace(/^package\//, "");
+    // O npm sempre empacota tudo numa pasta raiz, quase sempre "package/", mas nem sempre: os @types/* usam
+    // o nome do pacote ("node/"). Sem tirar essa pasta, o arquivo que o postinstall executa não seria reconhecido.
+    const path = (paxPath ?? longName ?? name).replace(/^[^/]+\//, "");
     longName = paxPath = null;
 
     if (type === "0" || type === "\0") {

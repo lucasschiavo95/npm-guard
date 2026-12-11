@@ -29,6 +29,12 @@ export interface ScanResult {
   /** Formato do lockfile; com yarn, `--prod` não tem como separar as devDependencies. */
   format: LockFormat;
   prodIgnored?: boolean;
+  /**
+   * Só no modo --base: dependências que este lockfile passou a buscar FORA do registry npm (URL, git…)
+   * e que não podem ser analisadas. Trocar o `resolved` de um pacote por uma URL própria é o jeito
+   * clássico de injetar código por um PR que só mexe no lockfile, então elas contam como risco alto.
+   */
+  newUnanalyzed?: SkippedDep[];
 }
 
 export interface LockScanOptions {
@@ -62,7 +68,14 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
     return snap;
   };
   const baseMode = !!opts.baseLock;
-  const snapshot = baseMode ? toSnapshot(parseLockfile(resolve(opts.baseLock!)).deps) : cache.snapshots[abs];
+  const baseParsed = baseMode ? parseLockfile(resolve(opts.baseLock!)) : null;
+  const snapshot = baseParsed ? toSnapshot(baseParsed.deps) : cache.snapshots[abs];
+  const sourceKey = (s: SkippedDep) => `${s.name}@${s.version}|${s.source}`;
+  const baseSources = new Set(baseParsed?.skipped.map(sourceKey));
+  const newUnanalyzed = baseParsed
+    ? parsed.skipped.filter((s) => s.source !== undefined && !baseSources.has(sourceKey(s)) &&
+        !(s.version && isAllowed(cfg, s.name, s.version)))
+    : undefined;
 
   let entries: Entry[] = deps.map((dep) => {
     let status: Status = "primeiro-scan";
@@ -119,7 +132,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
 
   entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
   return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock, baseMode, format: parsed.format,
-    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined };
+    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed };
 }
 
 export interface BaselineResult {

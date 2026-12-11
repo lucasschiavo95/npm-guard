@@ -21,6 +21,13 @@ if (langArg !== -1) {
 const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
 /** O primeiro lockfile que existir na pasta atual (ou package-lock.json, para a mensagem de erro). */
 const findLockfile = () => LOCKFILES.find((f) => existsSync(f)) ?? LOCKFILES[0];
+/** Nível digitado errado: recusa em vez de adivinhar (um "--fail-on hgih" não pode virar "médio"). */
+function badLevel(option: string, value: string, allowLow: boolean): never {
+  const pt = allowLow ? "baixo, medio ou alto" : "medio ou alto";
+  const en = allowLow ? "low, medium or high" : "medium or high";
+  console.error(t(`${option}: nível inválido "${value}" (use ${pt}).`, `${option}: invalid level "${value}" (use ${en}).`));
+  process.exit(2);
+}
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
 const program = new Command();
@@ -35,6 +42,7 @@ program
   .option("--diff", t("compara também com a versão anterior (mais lento, mais preciso)", "also compares with the previous version (slower, more precise)"))
   .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se o risco for >= nivel (medio|alto)", "exits with code 1 if the risk is >= level (medium|high)"))
   .action(async (pkgs: string[], o: { json?: boolean; verbose?: boolean; diff?: boolean; failOn?: string }) => {
+    if (o.failOn && parseLevel(o.failOn) < 1) badLevel("--fail-on", o.failOn, false);
     let worst = 0;
     const reports = [];
     for (const spec of pkgs) {
@@ -49,7 +57,7 @@ program
       }
     }
     if (o.json) console.log(JSON.stringify(reports, null, 2));
-    if (o.failOn && worst >= Math.max(1, parseLevel(o.failOn))) process.exitCode = 1;
+    if (o.failOn && worst >= parseLevel(o.failOn)) process.exitCode = 1;
   });
 
 program
@@ -79,6 +87,10 @@ program
       console.error(t(`Lockfile base não encontrado: ${o.base}`, `Base lockfile not found: ${o.base}`));
       process.exit(2);
     }
+    const minLevel = o.all ? 0 : parseLevel(o.min);
+    const failLevel = o.failOn ? parseLevel(o.failOn) : null;
+    if (minLevel < 0) badLevel("--min", o.min, true);
+    if (failLevel !== null && failLevel < 1) badLevel("--fail-on", o.failOn!, false);
     const showProgress = !o.json && !o.markdown && !process.env.CI;
     try {
       const result = await scanLockfile(file, {
@@ -93,14 +105,20 @@ program
         "Note: yarn.lock does not record devDependencies; --prod was ignored and everything was analyzed.")));
 
       if (o.json) console.log(JSON.stringify(result, null, 2));
-      else if (o.markdown) process.stdout.write(renderMarkdown(result, o.all ? 0 : parseLevel(o.min)));
-      else printScan(result, o.all ? 0 : parseLevel(o.min));
+      else if (o.markdown) process.stdout.write(renderMarkdown(result, minLevel));
+      else printScan(result, minLevel);
       if (o.sarif) writeFileSync(o.sarif, renderSarif(result, version));
 
-      if (o.failOn) {
-        const limit = Math.max(1, parseLevel(o.failOn));
+      if (failLevel) {
         const rank = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
-        if (result.entries.some((e) => e.report && !e.allowed && rank[e.report.level] >= limit)) process.exitCode = 1;
+        const risky = result.entries.some((e) => e.report && !e.allowed && rank[e.report.level] >= failLevel);
+        // Dependência que passou a vir de fora do registry não pôde ser analisada: conta como risco alto.
+        if (risky || result.newUnanalyzed?.length) process.exitCode = 1;
+        // Com um limite definido, o que não pôde ser verificado (erro de rede, versão inexistente) não passa em silêncio.
+        else if (result.entries.some((e) => e.error)) {
+          console.error(t("Alguns pacotes não puderam ser analisados: rode de novo.", "Some packages could not be analyzed: run again."));
+          process.exitCode = 2;
+        }
       }
     } catch (e) {
       console.error(`${t("Erro", "Error")}: ${(e as Error).message}`);
