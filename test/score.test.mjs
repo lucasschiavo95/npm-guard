@@ -196,3 +196,45 @@ test("node -e que baixa, decodifica ou executa algo continua perigoso", () => {
     assert.ok(ids(buildReport(base({ meta }))).includes("install-script-dangerous"), postinstall);
   }
 });
+
+// Histórico de publicação: 1.0.0 e 1.1.0 pelo CI com provenance; a versão analisada vem depois.
+const signedMeta = (v) => ({ version: v, _npmUser: { name: "GitHub Actions" }, dist: { tarball: "x", attestations: { provenance: {} } } });
+const history = (cur, extra = {}) => ({
+  name: "some-lib", "dist-tags": { latest: cur.version }, maintainers: [{ name: "a" }],
+  versions: { "1.0.0": signedMeta("1.0.0"), "1.1.0": signedMeta("1.1.0"), ...extra, [cur.version]: cur },
+  time: { created: "2020-01-01T00:00:00.000Z", "1.0.0": "2024-01-01T00:00:00.000Z", "1.1.0": "2024-06-01T00:00:00.000Z",
+    "0.9.9": "2025-01-01T00:00:00.000Z", [cur.version]: "2025-06-01T00:00:00.000Z" },
+});
+const withHistory = (cur, extra) => base({ packument: history(cur, extra), version: cur.version, meta: { ...base().meta, ...cur } });
+
+test("versão sem provenance depois de versões com provenance: provenance-lost + new-publisher", () => {
+  const r = buildReport(withHistory({ version: "1.1.1", _npmUser: { name: "intruso" }, dist: { tarball: "x" } }));
+  assert.ok(ids(r).includes("provenance-lost"));
+  assert.ok(ids(r).includes("new-publisher"));
+  assert.equal(r.level, "MÉDIO");
+});
+
+test("mantenedor conhecido publicando à mão sem provenance: só provenance-lost", () => {
+  const cur = { version: "1.1.1", _npmUser: { name: "dono" }, dist: { tarball: "x" } };
+  const old = { version: "0.9.9", _npmUser: { name: "dono" }, dist: { tarball: "x" } };
+  const r = buildReport(withHistory(cur, { "0.9.9": old }));
+  assert.ok(ids(r).includes("provenance-lost"));
+  assert.ok(!ids(r).includes("new-publisher"));
+});
+
+test("linha antiga mantida à mão (0.x sem provenance) não acusa perda de provenance", () => {
+  const old = { version: "0.9.8", _npmUser: { name: "dono" }, dist: { tarball: "x" } };
+  const cur = { version: "0.9.9", _npmUser: { name: "dono" }, dist: { tarball: "x" } };
+  const p = history(cur, { "0.9.8": old });
+  p.time["0.9.8"] = "2023-01-01T00:00:00.000Z";
+  const r = buildReport(base({ packument: p, version: "0.9.9", meta: { ...base().meta, ...cur } }));
+  assert.ok(!ids(r).includes("provenance-lost"));
+  assert.ok(!ids(r).includes("new-publisher"));
+});
+
+test("versão nova com provenance não pontua, mesmo com publicador novo", () => {
+  const cur = { version: "1.2.0", _npmUser: { name: "outro-bot" }, dist: { tarball: "x", attestations: { provenance: {} } } };
+  const r = buildReport(withHistory(cur));
+  assert.ok(!ids(r).includes("provenance-lost"));
+  assert.ok(!ids(r).includes("new-publisher"));
+});

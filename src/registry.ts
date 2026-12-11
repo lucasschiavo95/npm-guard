@@ -8,7 +8,9 @@ export interface VersionMeta {
   scripts?: Record<string, string>;
   repository?: { url?: string } | string;
   deprecated?: string;
-  dist: { tarball: string; integrity?: string; attestations?: unknown };
+  /** Conta que publicou esta versão ("GitHub Actions" quando sai por Trusted Publishing). */
+  _npmUser?: { name?: string; trustedPublisher?: unknown };
+  dist: { tarball: string; integrity?: string; attestations?: { provenance?: unknown } };
 }
 
 export interface Packument {

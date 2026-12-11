@@ -31,7 +31,11 @@ async function scanVersion(p: Packument, version: string) {
       if (SHELL_DANGEROUS.test(content)) findings.push({ ...f, rule: "install-file-dangerous", detail: "baixa/decodifica/executa comandos" });
     } else findings.push(f);
   }
-  for (const k of skipped) findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: `${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise` });
+  for (const k of skipped) {
+    findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: `${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise` });
+    // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
+    if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: "grande demais para analisar" });
+  }
   return { meta, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }
 

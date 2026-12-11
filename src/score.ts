@@ -39,6 +39,36 @@ export function dangerousInstallScript(body: string): boolean {
   return SHELL_FETCH_EXEC.test(body) || (NODE_INLINE.test(body) && INLINE_RISK.test(body));
 }
 
+const major = (v: string) => v.split(".")[0];
+const hasProvenance = (m?: VersionMeta) => !!m?.dist?.attestations;
+
+/**
+ * Quem publica e como: um ataque com conta roubada costuma sair do computador do atacante, sem o selo
+ * de provenance que as versões anteriores (publicadas pelo CI) tinham, ou por uma conta que nunca
+ * tinha publicado o pacote. Compara só com versões da mesma linha principal (1.x com 1.x): uma
+ * linha antiga mantida à mão, sem provenance, não é alarme.
+ */
+export function publishSignals(p: Packument, version: string, meta: VersionMeta) {
+  const out: { id: string; points: number; reason: string }[] = [];
+  const t = Date.parse(p.time?.[version] ?? "");
+  if (!Number.isFinite(t)) return out;
+  const earlier = Object.keys(p.versions ?? {})
+    .filter((v) => v !== version && Date.parse(p.time[v] ?? "") < t)
+    .sort((a, b) => Date.parse(p.time[a]) - Date.parse(p.time[b]));
+  const sameLine = earlier.filter((v) => major(v) === major(version));
+  const prev = sameLine.length ? p.versions[sameLine[sameLine.length - 1]] : undefined;
+  const signed = hasProvenance(meta);
+
+  if (!signed && hasProvenance(prev))
+    out.push({ id: "provenance-lost", points: 30, reason: `Versão ${version} saiu sem o selo de provenance que a ${prev!.version} tinha (publicada fora do CI?)` });
+
+  const who = meta._npmUser?.name;
+  const publishers = new Set(earlier.map((v) => p.versions[v]._npmUser?.name).filter(Boolean));
+  if (!signed && who && earlier.length >= 2 && publishers.size && !publishers.has(who))
+    out.push({ id: "new-publisher", points: 15, reason: `Publicada por "${who}", que nunca tinha publicado este pacote` });
+  return out;
+}
+
 export function buildReport(i: ScoreInput): Report {
   const s: Signal[] = [];
   const add = (id: string, points: number, reason: string) => s.push({ id, points, reason });
@@ -74,6 +104,8 @@ export function buildReport(i: ScoreInput): Report {
       add("install-script-dangerous", 20, `Script de instalação baixa/executa comandos: "${body.slice(0, 80)}"`);
   }
 
+  for (const x of publishSignals(i.packument, i.version, i.meta)) add(x.id, x.points, x.reason);
+
   if (i.meta.deprecated) add("deprecated", 5, `Versão marcada como deprecated`);
   if (i.integrityOk === false) add("integrity-mismatch", 50, "Hash do tarball NÃO confere com o registry");
   if (i.lockIntegrity && i.meta.dist.integrity && i.lockIntegrity !== i.meta.dist.integrity)
@@ -83,6 +115,8 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("child_process"))) add("child_process", 20, "Usa child_process (executa comandos no sistema)");
   if (fresh(rule("network"))) add("network", 10, "Usa módulos de rede (http/net/dns…)");
   if (fresh(rule("eval"))) add("eval", 15, `Executa código dinâmico (eval/new Function) em ${count(cur, "eval")} ponto(s)`);
+  if (!has(cur, "eval") && fresh(rule("code-load")))
+    add("code-load", 10, "Compila e executa código em tempo de execução (vm / module._compile)");
   if (fresh(rule("sensitive-path"))) add("sensitive-path", 25, "Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)");
   if (fresh(rule("obfuscation"))) add("obfuscation", 25, "Código ofuscado (identificadores no estilo _0x…)");
   else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob")))
@@ -112,7 +146,7 @@ export function buildReport(i: ScoreInput): Report {
 
   // --- Diff entre versões ---
   if (prev) {
-    for (const r of ["child_process", "network", "sensitive-path"] as const) {
+    for (const r of ["child_process", "network", "sensitive-path", "obfuscation"] as const) {
       if (has(cur, r) && !has(prev, r)) add(`new-${r}`, 30, `Versão ${i.version} passou a usar "${r}", o que a anterior não fazia`);
     }
   }

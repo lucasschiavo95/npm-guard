@@ -105,6 +105,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
         if (isGlobalRef(callee, "eval")) add("eval", node);
         if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
         if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
+        // Compilar código em tempo de execução por outras portas: m._compile(src), vm.runInThisContext…
+        // Carregadores legítimos (jiti, pirates, babel/register) fazem isso; vale menos que eval.
+        const method = callee.type === "MemberExpression" ? propName(callee) : null;
+        if (method === "_compile") add("code-load", node, "module._compile()");
+        if (method && /^(runInThisContext|runInNewContext|runInContext|compileFunction)$/.test(method)) add("code-load", node, `vm.${method}()`);
+        // Decifrar um payload embutido conta como decodificação (decifrar + executar = dropper).
+        if (method === "createDecipher" || method === "createDecipheriv") add("base64-decode", node, method);
         const isDecode =
           isGlobalRef(callee, "atob") ||
           (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
@@ -131,6 +138,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
         break;
       case "NewExpression":
         if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
+        if (node.callee.type === "MemberExpression" && propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
+        // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
+        if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
+            propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
         if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
         break;
       case "VariableDeclarator": // const { env } = process

@@ -1,6 +1,12 @@
 # Changelog
 
 ## Não publicado
+- Testes com reproduções de 7 ataques reais (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios/plain-crypto-js), pelo mesmo fluxo de um PR: todos dão ALTO.
+- `new module.constructor()` conta como `eval` (o truque do event-stream); `vm.runInThisContext`, `new vm.Script` e `module._compile` viram o sinal mais fraco `code-load`, porque carregadores legítimos (jiti, pirates) também usam.
+- `crypto.createDecipher(iv)` conta como decodificação: decifrar e executar no mesmo arquivo é dropper.
+- O script de instalação que executa um arquivo grande demais para analisar recebe `opaque-install-file` (o `bundle.js` do Shai-Hulud).
+- Código que passa a ser ofuscado numa versão nova pontua no diff (`new-obfuscation`), como no ataque ao chalk/debug.
+- Novos sinais de publicação: `provenance-lost` (a versão saiu sem o selo de provenance que a anterior da mesma linha tinha, padrão de conta roubada) e `new-publisher` (publicada por uma conta que nunca tinha publicado o pacote, sem provenance). Não pedem download do tarball: funcionam também nos pacotes analisados só por metadados.
 - `node -e` em script de instalação só conta como comando perigoso se o código inline baixar, decodificar ou executar algo (rede, `child_process`, `eval`, base64…). Corrige o falso positivo do core-js (`node -e "try{require('./postinstall')}catch(e){}"`), que dava ALTO e não podia ir para o baseline.
 
 ## 0.4.9

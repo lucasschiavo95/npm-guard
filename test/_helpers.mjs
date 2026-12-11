@@ -32,6 +32,7 @@ export const integrityOf = (buf) => "sha512-" + createHash("sha512").update(buf)
 
 /**
  * packages: { nome: { "1.0.0": { files: {...}, scripts?: {...} }, ... } }
+ * Por versão, opcionais: `scripts`, `npmUser` (conta que publicou) e `provenance: true`.
  * Chaves opcionais por pacote: `_created` (ISO) e `_downloads` (por semana); padrão: 2020 e 500 mil.
  * Substitui globalThis.fetch por um registry em memória. Devolve { integrity(nome, versao), restore() }.
  */
@@ -55,7 +56,8 @@ export function installFakeRegistry(packages) {
         version,
         scripts: spec.scripts,
         repository: { url: "git+https://example.invalid/repo.git" },
-        dist: { tarball: url, integrity: sri },
+        dist: { tarball: url, integrity: sri, ...(spec.provenance ? { attestations: { provenance: {} } } : {}) },
+        ...(spec.npmUser ? { _npmUser: { name: spec.npmUser } } : {}),
       };
       pk.time[version] = `2021-01-${String(day++).padStart(2, "0")}T00:00:00.000Z`;
       pk["dist-tags"].latest = version;
