@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import type { ScanResult } from "./scan-lock.js";
+import type { Level } from "./types.js";
 import { t } from "./i18n.js";
 
 /**
@@ -11,7 +12,7 @@ import { t } from "./i18n.js";
 const RULES = {
   ALTO: { id: "npm-guard/high-risk-dependency", severity: "8.0", level: "error" },
   "MÉDIO": { id: "npm-guard/medium-risk-dependency", severity: "5.0", level: "warning" },
-} as const;
+} as const satisfies Partial<Record<Level, unknown>>;
 
 /** Linha (1-based) onde a dependência aparece: package-lock, yarn.lock ou pnpm-lock. */
 export function lockLine(lines: string[], name: string, version: string): number {
@@ -39,7 +40,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
     .filter((e) => e.report && !e.allowed && e.report.level !== "BAIXO")
     .map((e) => {
       const rep = e.report!;
-      const rule = RULES[rep.level as "ALTO" | "MÉDIO"];
+      const rule = RULES[rep.level as Exclude<Level, "BAIXO">];
       const change = e.status === "novo" ? t(" (nova)", " (new)") : e.status === "atualizado" ? t(` (atualizada de ${e.prevVersion})`, ` (updated from ${e.prevVersion})`) : "";
       const reasons = rep.signals.map((s) => `- ${s.reason} (+${s.points})`).join("\n");
       return {

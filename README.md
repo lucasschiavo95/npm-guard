@@ -251,6 +251,9 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
 | Identificadores ofuscados (estilo `_0x…`) | 25 |
 | Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
+| O script de instalação executa um arquivo que baixa, decodifica ou executa comandos | 30 |
+| O script de instalação executa um arquivo ilegível (binário, cifrado, grande ou aninhado demais) | 25 |
+| Arquivo JS grande demais para analisar (novo ou alterado desde a versão anterior) | 20 |
 | `child_process` | 20 |
 | Script de instalação que baixa ou executa comandos (`curl`, `wget`, `sh`…) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
@@ -260,7 +263,10 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Módulos de rede | 10 |
 | Compila código em tempo de execução (`vm`, `module._compile`) | 10 |
 | Blobs codificados longos (tabelas de dados embutidas) | 10 |
+| Decodifica base64 **e** usa `child_process`, no mesmo arquivo | 10 |
+| Arquivo aninhado demais para a análise por AST (verificado só como texto) | 10 |
 | Menos de 500 downloads semanais / sem repositório declarado | 10 cada |
+| Versão marcada como _deprecated_ | 5 |
 
 **Com uma versão anterior para comparar** (`--base`, `--diff` ou o diff automático do `scan`), só o comportamento **novo** pontua. Medido com `--diff`: uma atualização de rotina do `vite`, do `prisma` ou do `webpack` dá **0**, enquanto um pacote que passa a ler `~/.ssh` dá **ALTO**.
 
@@ -285,10 +291,11 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 ## Testes
 
 ```bash
-npm test
+npm test          # compila e roda os testes
+npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+); o CI exige 90% das linhas
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 161 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 166 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 

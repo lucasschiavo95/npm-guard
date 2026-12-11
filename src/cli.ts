@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { scanPackage } from "./scan.js";
@@ -9,7 +9,7 @@ import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 import { setLang, t } from "./i18n.js";
 import { renderSarif } from "./sarif.js";
-import { writeFileSync } from "node:fs";
+import { LEVEL_RANK } from "./types.js";
 
 // --lang é lido antes de montar os comandos: os textos da ajuda (--help) já saem no idioma escolhido.
 const langArg = process.argv.findIndex((a) => a === "--lang" || a.startsWith("--lang="));
@@ -29,6 +29,15 @@ function badLevel(option: string, value: string, allowLow: boolean): never {
   process.exit(2);
 }
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+
+/** Opções comuns aos comandos que leem um lockfile inteiro (scan e baseline). */
+interface LockCliOptions { concurrency: string; cache: boolean; prod?: boolean }
+const withLockOptions = (cmd: Command) =>
+  cmd
+    .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
+    .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
+    .option("--prod", t("ignora devDependencies", "ignores devDependencies"));
+const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod });
 
 const program = new Command();
 program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
@@ -50,7 +59,7 @@ program
         const r = await scanPackage(spec, { diff: o.diff });
         reports.push(r);
         if (!o.json) printReport(r, !!o.verbose);
-        worst = Math.max(worst, r.level === "ALTO" ? 2 : r.level === "MÉDIO" ? 1 : 0);
+        worst = Math.max(worst, LEVEL_RANK[r.level]);
       } catch (e) {
         console.error(`${t("Erro em", "Error in")} ${spec}: ${(e as Error).message}`);
         process.exitCode = 2;
@@ -60,13 +69,9 @@ program
     if (o.failOn && worst >= parseLevel(o.failOn)) process.exitCode = 1;
   });
 
-program
-  .command("scan [lockfile]")
+withLockOptions(program.command("scan [lockfile]"))
   .description(t("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml ou yarn.lock (padrão: o que existir na pasta)",
     "Analyzes every dependency in a lockfile: package-lock.json, pnpm-lock.yaml or yarn.lock (default: whichever exists in the folder)"))
-  .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
-  .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
-  .option("--prod", t("ignora devDependencies", "ignores devDependencies"))
   .option("--all", t("mostra todos os pacotes, inclusive de risco baixo", "shows every package, including low risk"))
   .option(t("--min <nivel>", "--min <level>"), t("nível mínimo exibido: baixo | medio | alto", "minimum level shown: low | medium | high"), "medio")
   .option("--base <lockfile>", t("analisa só o que é novo ou mudou em relação a este lockfile (ex.: o da branch base do PR)",
@@ -76,7 +81,7 @@ program
   .option(t("--sarif <arquivo>", "--sarif <file>"), t("também grava os alertas em SARIF (aba Security do GitHub)", "also writes the alerts as SARIF (GitHub Security tab)"))
   .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)",
     "exits with code 1 if any unapproved package has risk >= level (medium|high)"))
-  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; sarif?: string; failOn?: string }) => {
+  .action(async (lockfile: string | undefined, o: LockCliOptions & { all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; sarif?: string; failOn?: string }) => {
     const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
       console.error(t(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`,
@@ -94,9 +99,7 @@ program
     const showProgress = !o.json && !o.markdown && !process.env.CI;
     try {
       const result = await scanLockfile(file, {
-        concurrency: Math.max(1, Number(o.concurrency) || 6),
-        useCache: o.cache,
-        prodOnly: !!o.prod,
+        ...lockScanOptions(o),
         baseLock: o.base,
         onProgress: showProgress ? (d, n) => process.stderr.write(`\r${c.dim(`${t("analisando", "analyzing")} ${d}/${n}`)}   `) : undefined,
       });
@@ -110,8 +113,7 @@ program
       if (o.sarif) writeFileSync(o.sarif, renderSarif(result, version));
 
       if (failLevel) {
-        const rank = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
-        const risky = result.entries.some((e) => e.report && !e.allowed && rank[e.report.level] >= failLevel);
+        const risky = result.entries.some((e) => e.report && !e.allowed && LEVEL_RANK[e.report.level] >= failLevel);
         // Dependência que passou a vir de fora do registry não pôde ser analisada: conta como risco alto.
         if (risky || result.newUnanalyzed?.length) process.exitCode = 1;
         // Com um limite definido, o que não pôde ser verificado (erro de rede, versão inexistente) não passa em silêncio.
@@ -126,21 +128,17 @@ program
     }
   });
 
-program
-  .command("baseline [lockfile]")
+withLockOptions(program.command("baseline [lockfile]"))
   .description(t("Aceita o estado atual do lockfile (menos pacotes com sinal forte): depois só o que mudar alerta",
     "Accepts the lockfile's current state (except packages with strong signals): from then on only what changes alerts"))
-  .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
-  .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
-  .option("--prod", t("ignora devDependencies", "ignores devDependencies"))
-  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean }) => {
+  .action(async (lockfile: string | undefined, o: LockCliOptions) => {
     const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
       console.error(t(`Arquivo não encontrado: ${file}`, `File not found: ${file}`));
       process.exit(2);
     }
     try {
-      const r = await baselineLockfile(file, { concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod });
+      const r = await baselineLockfile(file, lockScanOptions(o));
       console.log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
       console.log(r.accepted.length
         ? t(`${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).`,

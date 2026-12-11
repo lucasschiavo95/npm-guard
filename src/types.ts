@@ -7,6 +7,16 @@ export interface Finding {
   hash?: string;
 }
 
+/** Nível de risco. O valor fica em português também no JSON (`--json`), por compatibilidade. */
+export type Level = "BAIXO" | "MÉDIO" | "ALTO";
+/** Ordem dos níveis: 0 = baixo, 1 = médio, 2 = alto. */
+export const LEVEL_RANK: Readonly<Record<Level, number>> = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 };
+/** Nível a partir da pontuação (0–100). */
+export const levelOf = (score: number): Level => (score >= 50 ? "ALTO" : score >= 25 ? "MÉDIO" : "BAIXO");
+
+/** Scripts que o npm roda sozinho na instalação. */
+export const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall"] as const;
+
 export interface Signal {
   id: string;
   points: number;
@@ -17,7 +27,7 @@ export interface Report {
   name: string;
   version: string;
   score: number;
-  level: "BAIXO" | "MÉDIO" | "ALTO";
+  level: Level;
   signals: Signal[];
   findings: Finding[];
   filesScanned: number;

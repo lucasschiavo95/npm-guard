@@ -232,6 +232,9 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
 | Obfuscated identifiers (`_0x…` style) | 25 |
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
+| The install script runs a file that downloads, decodes or runs commands | 30 |
+| The install script runs an unreadable file (binary, encrypted, too large or nested too deeply) | 25 |
+| JS file too large to analyze (new, or changed since the previous version) | 20 |
 | `child_process` | 20 |
 | Install script that downloads or runs commands (`curl`, `wget`, `sh`…) | 20 |
 | Decodes base64 **and** executes, in the same file | 20 |
@@ -241,7 +244,10 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Network modules | 10 |
 | Compiles code at runtime (`vm`, `module._compile`) | 10 |
 | Long encoded blobs (embedded data tables) | 10 |
+| Decodes base64 **and** uses `child_process`, in the same file | 10 |
+| File nested too deeply for AST analysis (checked as text only) | 10 |
 | Fewer than 500 weekly downloads / no declared repository | 10 each |
+| Version marked as _deprecated_ | 5 |
 
 **When there is a previous version to compare against** (`--base`, `--diff` or the automatic diff of `scan`), only **new** behavior scores. Measured with `--diff`: a routine update of `vite`, `prisma` or `webpack` scores **0**, while a package that starts reading `~/.ssh` scores **HIGH**.
 
@@ -266,10 +272,11 @@ A security tool has to be more trustworthy than what it analyzes:
 ## Tests
 
 ```bash
-npm test
+npm test          # builds and runs the tests
+npm run coverage  # the same, measuring coverage (Node 22.8+); CI requires 90% of lines
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 161 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 166 tests, covering:
 
 - **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 

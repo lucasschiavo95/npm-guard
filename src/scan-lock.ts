@@ -46,14 +46,24 @@ export interface LockScanOptions {
   onProgress?: (done: number, total: number) => void;
 }
 
-/** Comparação simples de versões semver (suficiente para escolher "a maior"). */
-function cmp(a: string, b: string): number {
-  const [pa, preA = ""] = a.split("-", 2);
-  const [pb, preB = ""] = b.split("-", 2);
-  const na = pa.split(".").map(Number), nb = pb.split(".").map(Number);
+/** Compara versões semver (suficiente para escolher "a maior"), inclusive pré-releases: beta.9 < beta.10 < (final). */
+export function compareVersions(a: string, b: string): number {
+  const [coreA, preA = ""] = a.split("+")[0].split(/-(.*)/s);
+  const [coreB, preB = ""] = b.split("+")[0].split(/-(.*)/s);
+  const na = coreA.split(".").map(Number), nb = coreB.split(".").map(Number);
   for (let i = 0; i < 3; i++) if ((na[i] ?? 0) !== (nb[i] ?? 0)) return (na[i] ?? 0) - (nb[i] ?? 0);
   if (preA === preB) return 0;
-  return preA === "" ? 1 : preB === "" ? -1 : preA < preB ? -1 : 1;
+  if (!preA || !preB) return preA ? -1 : 1; // sem pré-release é maior
+  const pa = preA.split("."), pb = preB.split(".");
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if (pa[i] === undefined) return -1;
+    if (pb[i] === undefined) return 1;
+    const numA = /^\d+$/.test(pa[i]), numB = /^\d+$/.test(pb[i]);
+    if (numA && numB && +pa[i] !== +pb[i]) return +pa[i] - +pb[i];
+    if (numA !== numB) return numA ? -1 : 1; // identificador numérico vem antes do texto
+    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  }
+  return 0;
 }
 
 export async function scanLockfile(lockPath: string, opts: LockScanOptions): Promise<ScanResult> {
@@ -86,7 +96,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
       else if (seen.includes(dep.version)) status = "igual";
       else {
         status = "atualizado";
-        prevVersion = [...seen].sort(cmp).at(-1);
+        prevVersion = [...seen].sort(compareVersions).at(-1);
       }
     }
     return { dep, status, prevVersion, fromCache: false, allowed: false };

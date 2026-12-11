@@ -32,7 +32,8 @@ test("nome parecido dentro do MESMO escopo não é typosquat (quem publica é a 
   assert.equal(findLookalike("@types/nodes"), null);
 });
 
-test("lista grande continua rápida: 2 mil nomes em menos de 2 s", () => {
+// Medir cobertura deixa tudo mais lento: o tempo só é conferido nas execuções normais (os jobs de compatibilidade).
+test("lista grande continua rápida: 2 mil nomes em menos de 2 s", { skip: process.env.NPM_GUARD_COVERAGE ? "medindo cobertura" : false }, () => {
   const t0 = Date.now();
   for (let i = 0; i < 2000; i++) findLookalike(`pacote-interno-${i}`);
   assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);

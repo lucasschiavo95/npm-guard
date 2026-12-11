@@ -1,8 +1,8 @@
 import { fetchPackument, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
-import { downloadTarball, extractFiles, filesInScripts, verifyIntegrity } from "./tarball.js";
+import { downloadTarball, extractFiles, filesInScripts, JS_FILE, verifyIntegrity } from "./tarball.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
-import type { Report, Finding } from "./types.js";
+import { INSTALL_SCRIPTS, type Finding, type Report } from "./types.js";
 import { t } from "./i18n.js";
 
 /** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
@@ -18,14 +18,14 @@ async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
   if (!meta) throw new Error(t(`Versão ${version} não encontrada em ${p.name}`, `Version ${version} not found in ${p.name}`));
   const buf = await downloadTarball(meta.dist.tarball);
-  const installBodies = ["preinstall", "install", "postinstall"].map((k) => meta.scripts?.[k]).filter((x): x is string => !!x);
+  const installBodies = INSTALL_SCRIPTS.map((k) => meta.scripts?.[k]).filter((x): x is string => !!x);
   const installFiles = filesInScripts(installBodies);
   const { files, skipped } = extractFiles(buf, installFiles);
   const byPath = new Map(files.map((f) => [f.path, f.content]));
   const findings: Finding[] = [];
   for (const f of analyzeAll(files)) {
     // arquivo executado na instalação que não é JavaScript legível (script de shell, binário, dado cifrado…)
-    if (f.rule === "unparseable" && f.file && installFiles.has(f.file) && !/\.(c|m)?js$/i.test(f.file)) {
+    if (f.rule === "unparseable" && f.file && installFiles.has(f.file) && !JS_FILE.test(f.file)) {
       const content = byPath.get(f.file) ?? "";
       // Script de shell é legível: é analisado como shell e só pontua se tiver comando perigoso.
       if (!isShellScript(f.file, content)) findings.push({ ...f, rule: "opaque-install-file" });

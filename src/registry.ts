@@ -58,11 +58,17 @@ export async function fetchWeeklyDownloads(name: string): Promise<number | null>
   }
 }
 
+/** Versões na ordem em que foram publicadas (a ordem semver não serve: linhas antigas recebem correções depois). */
+export function versionsByDate(p: Packument): string[] {
+  const at = (v: string) => Date.parse(p.time?.[v] ?? "");
+  return Object.keys(p.versions ?? {})
+    .filter((v) => Number.isFinite(at(v)))
+    .sort((a, b) => at(a) - at(b));
+}
+
 /** Versão publicada imediatamente antes de `version`, pela ordem de publicação. */
 export function previousVersion(p: Packument, version: string): string | null {
-  const ordered = Object.keys(p.versions)
-    .filter((v) => p.time[v])
-    .sort((a, b) => Date.parse(p.time[a]) - Date.parse(p.time[b]));
+  const ordered = versionsByDate(p);
   const i = ordered.indexOf(version);
   return i > 0 ? ordered[i - 1] : null;
 }

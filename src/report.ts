@@ -1,4 +1,4 @@
-import type { Report } from "./types.js";
+import { LEVEL_RANK, type Level, type Report } from "./types.js";
 import type { ScanResult } from "./scan-lock.js";
 import { levelLabel as L, t } from "./i18n.js";
 
@@ -14,8 +14,11 @@ export const c = {
   bold: (s: string) => `\x1b[1m${s}\x1b[0m`,
 };
 
+/** Cor de cada nível no terminal. */
+const levelColor = (l: Level) => (l === "ALTO" ? c.red : l === "MÉDIO" ? c.yellow : c.green);
+
 export function printReport(r: Report, verbose: boolean): void {
-  const color = r.level === "ALTO" ? c.red : r.level === "MÉDIO" ? c.yellow : c.green;
+  const color = levelColor(r.level);
   console.log(`\n${c.bold(`${r.name}@${r.version}`)}  →  ${t("risco", "risk")} ${color(`${L(r.level)} (${r.score}/100)`)}`);
   const compared = r.comparedWith
     ? t(` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua`, ` · compared with version ${r.comparedWith}: only new behavior scores`)
@@ -34,7 +37,6 @@ export function printReport(r: Report, verbose: boolean): void {
   console.log(c.dim("\n" + DISCLAIMER() + "\n"));
 }
 
-const RANK = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
 /** 0 = baixo, 1 = médio, 2 = alto; -1 para um valor desconhecido (o CLI recusa em vez de adivinhar). */
 export const parseLevel = (s: string): number =>
   /^(alto|high)$/i.test(s) ? 2 : /^(m[eé]dio|medium)$/i.test(s) ? 1 : /^(baixo|low)$/i.test(s) ? 0 : -1;
@@ -47,7 +49,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
   const cached = ok.filter((e) => e.fromCache).length;
   const allowed = ok.filter((e) => e.allowed).length;
   const metaOnly = ok.filter((e) => e.report!.metadataOnly).length;
-  const shown = ok.filter((e) => !e.allowed && RANK[e.report!.level] >= minLevel);
+  const shown = ok.filter((e) => !e.allowed && LEVEL_RANK[e.report!.level] >= minLevel);
 
   console.log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
   const parts = r.baseMode
@@ -79,7 +81,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
 
   for (const e of shown) {
     const rep = e.report!;
-    const color = rep.level === "ALTO" ? c.red : rep.level === "MÉDIO" ? c.yellow : c.green;
+    const color = levelColor(rep.level);
     const tags: string[] = [];
     if (e.status === "novo") tags.push(t("novo", "new"));
     if (e.status === "atualizado") tags.push(t(`atualizado de ${e.prevVersion}`, `updated from ${e.prevVersion}`));
@@ -105,20 +107,20 @@ export function printScan(r: ScanResult, minLevel: number): void {
   console.log(c.dim(DISCLAIMER() + "\n"));
 }
 
-const ICON = { ALTO: "🔴", "MÉDIO": "🟡", BAIXO: "🟢" } as const;
+const ICON: Readonly<Record<Level, string>> = { ALTO: "🔴", "MÉDIO": "🟡", BAIXO: "🟢" };
 // O lockfile de um PR pode ser escrito por qualquer pessoa: nada que venha dele entra no Markdown sem sanitizar
 // (evita links, imagens, menções @usuario, referências #123 e HTML injetados no comentário).
-const esc = (t: string) =>
-  t.replace(/[\r\n]+/g, " ").replace(/[&\\`*_\[\]<>|!~@:#]/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const esc = (text: string) =>
+  text.replace(/[\r\n]+/g, " ").replace(/[&\\`*_\[\]<>|!~@:#]/g, (ch) => `&#${ch.charCodeAt(0)};`);
 /** Para texto dentro de `código`: só impede que o trecho "escape" do code span. */
-const code = (t: string) => "`" + t.replace(/[`|\r\n<>]/g, "'") + "`";
+const code = (text: string) => "`" + text.replace(/[`|\r\n<>]/g, "'") + "`";
 
 /** Relatório para comentário de PR / GitHub Step Summary. O marcador permite atualizar o mesmo comentário. */
 export function renderMarkdown(r: ScanResult, minLevel: number): string {
   const ok = r.entries.filter((e) => e.report);
   const errors = r.entries.filter((e) => e.error);
   const allowed = ok.filter((e) => e.allowed).length;
-  const shown = ok.filter((e) => !e.allowed && RANK[e.report!.level] >= minLevel);
+  const shown = ok.filter((e) => !e.allowed && LEVEL_RANK[e.report!.level] >= minLevel);
   const out: string[] = ["<!-- npm-guard -->", "## 🛡️ npm-guard", ""];
 
   out.push(
