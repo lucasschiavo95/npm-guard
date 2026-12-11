@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { relative } from "node:path";
+import type { ScanResult } from "./scan-lock.js";
+import { t } from "./i18n.js";
+
+/**
+ * SARIF 2.1.0 para o code scanning do GitHub (aba Security): um alerta por dependência que pede
+ * atenção, apontando para a linha dela no lockfile. Duas regras (risco alto e médio) carregam a
+ * severidade; o fingerprint nome@versão evita alerta duplicado entre execuções.
+ */
+const RULES = {
+  ALTO: { id: "npm-guard/high-risk-dependency", severity: "8.0", level: "error" },
+  "MÉDIO": { id: "npm-guard/medium-risk-dependency", severity: "5.0", level: "warning" },
+} as const;
+
+/** Linha (1-based) onde a dependência aparece: package-lock, yarn.lock ou pnpm-lock. */
+export function lockLine(lines: string[], name: string, version: string): number {
+  const tries: ((l: string, i: number) => boolean)[] = [
+    // package-lock v2/v3: a entrada certa é a que tem essa versão (o mesmo pacote pode aparecer em várias)
+    (l, i) => l.includes(`node_modules/${name}"`) && lines.slice(i + 1, i + 4).some((n) => n.includes(`"version": "${version}"`)),
+    (l: string) => l.includes(`${name}@${version}`) || l.includes(`/${name}/${version}`), // pnpm, yarn com versão exata
+    (l: string) => l.includes(`node_modules/${name}"`), // package-lock v2/v3
+    (l: string) => new RegExp(`^\\s*"?${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}@`).test(l), // yarn.lock
+    (l: string) => l.includes(`"${name}"`), // package-lock v1
+  ];
+  for (const ok of tries) {
+    const i = lines.findIndex((l, n) => ok(l, n));
+    if (i !== -1) return i + 1;
+  }
+  return 1;
+}
+
+export function renderSarif(r: ScanResult, version: string, cwd = process.cwd()): string {
+  let lines: string[] = [];
+  try { lines = readFileSync(r.lockfile, "utf8").split(/\r?\n/); } catch { /* sem linhas: aponta para a linha 1 */ }
+  const uri = relative(cwd, r.lockfile).split("\\").join("/");
+
+  const results = r.entries
+    .filter((e) => e.report && !e.allowed && e.report.level !== "BAIXO")
+    .map((e) => {
+      const rep = e.report!;
+      const rule = RULES[rep.level as "ALTO" | "MÉDIO"];
+      const change = e.status === "novo" ? t(" (nova)", " (new)") : e.status === "atualizado" ? t(` (atualizada de ${e.prevVersion})`, ` (updated from ${e.prevVersion})`) : "";
+      const reasons = rep.signals.map((s) => `- ${s.reason} (+${s.points})`).join("\n");
+      return {
+        ruleId: rule.id,
+        level: rule.level,
+        message: {
+          text: `${rep.name}@${rep.version}${change}: ${t("risco", "risk")} ${rep.score}/100\n${reasons}\n` +
+            t(`Depois de revisar: npm-guard allow ${rep.name}@${rep.version}`, `After reviewing: npm-guard allow ${rep.name}@${rep.version}`),
+        },
+        locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: lockLine(lines, rep.name, rep.version) } } }],
+        partialFingerprints: { "npmGuardPackage/v1": `${rep.name}@${rep.version}` },
+        properties: { score: rep.score, signals: rep.signals.map((s) => s.id) },
+      };
+    });
+
+  const rule = (r: (typeof RULES)[keyof typeof RULES], pt: string, en: string) => ({
+    id: r.id,
+    name: r.id.split("/")[1].replace(/-(\w)/g, (_, ch: string) => ch.toUpperCase()),
+    shortDescription: { text: t(pt, en) },
+    fullDescription: { text: t(`${pt}. Heurística: pede revisão manual, não prova que o pacote é malicioso.`, `${en}. A heuristic: it calls for manual review, it does not prove the package is malicious.`) },
+    helpUri: "https://github.com/lucasschiavo95/npm-guard#readme",
+    defaultConfiguration: { level: r.level },
+    properties: { "security-severity": r.severity, tags: ["security", "supply-chain", "npm"] },
+  });
+
+  return JSON.stringify({
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [{
+      tool: {
+        driver: {
+          name: "npm-guard",
+          version,
+          informationUri: "https://github.com/lucasschiavo95/npm-guard",
+          rules: [
+            rule(RULES.ALTO, "Dependência npm com risco ALTO de ser maliciosa", "npm dependency with HIGH risk of being malicious"),
+            rule(RULES["MÉDIO"], "Dependência npm com risco MÉDIO de ser maliciosa", "npm dependency with MEDIUM risk of being malicious"),
+          ],
+        },
+      },
+      results,
+    }],
+  }, null, 2) + "\n";
+}
