@@ -83,6 +83,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
 - 🔤 **Typosquatting**: compara cada nome novo com os **5 mil pacotes mais baixados** do npm (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
+- 🚨 **SARIF**: os alertas podem ir para a aba Security do GitHub, apontando a linha no lockfile.
 - 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
 
 ## Instalação
@@ -130,6 +131,7 @@ npm-guard scan
 | `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile |
 | `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` |
 | `--json` / `--markdown` | Saída para outras ferramentas / comentário de PR |
+| `--sarif <arquivo>` | Também grava os alertas em SARIF (aba Security do GitHub) |
 | `-c, --concurrency <n>` | Downloads em paralelo (padrão: 6) |
 | `--no-cache` | Ignora o cache local |
 | `--lang <pt\|en>` | Idioma da saída (padrão: o do sistema; também `NPM_GUARD_LANG`) |
@@ -199,8 +201,35 @@ jobs:
 | `comment` | `true` | Comenta no PR (o resumo do job é sempre gerado) |
 | `node-version` | `22` | Versão do Node usada para rodar o npm-guard |
 | `lang` | o do runner (inglês) | Idioma do relatório e do comentário: `pt` ou `en` |
+| `sarif` | — | Grava os alertas em SARIF neste arquivo (ver abaixo) |
 
 O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
+
+### Alertas na aba Security (SARIF)
+
+Com `sarif`, os alertas também vão para a aba **Security → Code scanning** do repositório, apontando para a linha da dependência no lockfile, ao lado dos alertas do CodeQL:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write # para enviar o SARIF
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lucasschiavo95/npm-guard@v0.4.9
+        with:
+          sarif: npm-guard.sarif
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always()
+        with:
+          sarif_file: npm-guard.sarif
+```
+
+No terminal, o mesmo arquivo sai com `npm-guard scan --sarif npm-guard.sarif`.
 
 ## Como funciona
 
@@ -258,7 +287,7 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 npm test
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 149 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 151 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 

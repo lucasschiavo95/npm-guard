@@ -65,6 +65,7 @@ _Illustrative example based on one of the project's automated tests._
 - 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
 - 🔤 **Typosquatting**: compares every new name with the **5,000 most downloaded** npm packages (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
+- 🚨 **SARIF**: alerts can go to GitHub's Security tab, pointing at the line in the lockfile.
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
 
 ## Install
@@ -112,6 +113,7 @@ npm-guard scan
 | `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile |
 | `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medium` or `high` |
 | `--json` / `--markdown` | Output for other tools / PR comment |
+| `--sarif <file>` | Also writes the alerts as SARIF (GitHub Security tab) |
 | `-c, --concurrency <n>` | Parallel downloads (default: 6) |
 | `--no-cache` | Ignore the local cache |
 | `--lang <pt\|en>` | Output language (default: your system's; also `NPM_GUARD_LANG`) |
@@ -180,8 +182,35 @@ jobs:
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
 | `node-version` | `22` | Node version used to run npm-guard |
 | `lang` | the runner's (English) | Report and comment language: `en` or `pt` |
+| `sarif` | — | Writes the alerts as SARIF to this file (see below) |
 
 The same comment is **updated** on every push instead of opening a new one.
+
+### Alerts in the Security tab (SARIF)
+
+With `sarif`, alerts also go to the repository's **Security → Code scanning** tab, pointing at the dependency's line in the lockfile, next to CodeQL's alerts:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write # to upload the SARIF
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lucasschiavo95/npm-guard@v0.4.9
+        with:
+          sarif: npm-guard.sarif
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always()
+        with:
+          sarif_file: npm-guard.sarif
+```
+
+From the terminal, the same file comes out of `npm-guard scan --sarif npm-guard.sarif`.
 
 ## How it works
 
@@ -239,7 +268,7 @@ A security tool has to be more trustworthy than what it analyzes:
 npm test
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 149 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 151 tests, covering:
 
 - **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 

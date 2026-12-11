@@ -21,6 +21,9 @@ inputs:
   node-version:
     description: "Versão do Node usada para rodar o npm-guard."
     default: "22"
+  sarif:
+    description: "Caminho de um arquivo SARIF a gravar com os alertas (para enviar à aba Security com github/codeql-action/upload-sarif). Vazio: não grava."
+    default: ""
   lang:
     description: "Idioma do relatório e do comentário: pt ou en. Vazio: o do runner (inglês no GitHub)."
     default: ""
@@ -90,11 +93,13 @@ runs:
         BASE_LOCK: ${{ steps.base.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         NPM_GUARD_LANG: ${{ inputs.lang }}
+        SARIF: ${{ inputs.sarif }}
       run: |
         report="$RUNNER_TEMP/npm-guard-report.md"
         args=(scan "$LOCKFILE" --min "$MIN_LEVEL" --markdown)
         if [ -n "$BASE_LOCK" ]; then args+=(--base "$BASE_LOCK"); fi
         if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
+        if [ -n "$SARIF" ]; then args+=(--sarif "$SARIF"); fi
         set +e
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" > "$report"
         code=$?

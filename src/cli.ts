@@ -8,6 +8,8 @@ import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 import { setLang, t } from "./i18n.js";
+import { renderSarif } from "./sarif.js";
+import { writeFileSync } from "node:fs";
 
 // --lang é lido antes de montar os comandos: os textos da ajuda (--help) já saem no idioma escolhido.
 const langArg = process.argv.findIndex((a) => a === "--lang" || a.startsWith("--lang="));
@@ -63,9 +65,10 @@ program
     "analyzes only what is new or changed compared with this lockfile (e.g. the PR base branch's)"))
   .option("--json", t("saída em JSON", "JSON output"))
   .option("--markdown", t("saída em Markdown (comentário de PR)", "Markdown output (PR comment)"))
+  .option(t("--sarif <arquivo>", "--sarif <file>"), t("também grava os alertas em SARIF (aba Security do GitHub)", "also writes the alerts as SARIF (GitHub Security tab)"))
   .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)",
     "exits with code 1 if any unapproved package has risk >= level (medium|high)"))
-  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; failOn?: string }) => {
+  .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; sarif?: string; failOn?: string }) => {
     const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
       console.error(t(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`,
@@ -92,6 +95,7 @@ program
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else if (o.markdown) process.stdout.write(renderMarkdown(result, o.all ? 0 : parseLevel(o.min)));
       else printScan(result, o.all ? 0 : parseLevel(o.min));
+      if (o.sarif) writeFileSync(o.sarif, renderSarif(result, version));
 
       if (o.failOn) {
         const limit = Math.max(1, parseLevel(o.failOn));
