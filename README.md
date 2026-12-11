@@ -47,7 +47,7 @@ Quando um PR altera o lockfile (`package-lock.json`, `pnpm-lock.yaml` ou `yarn.l
 >
 > | Risco | Pacote | Mudança | Motivos |
 > |---|---|---|---|
-> | 🔴 ALTO 100 | `widget@1.0.1` | atualizada de 1.0.0 | Versão 1.0.1 passou a usar "network", o que a anterior não fazia<br>Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia<br>Lê process.env inteiro ou variáveis de segredo e usa rede (possível exfiltração)<br>Referencia arquivos sensíveis (.ssh, .npmrc, .aws…) |
+> | 🔴 ALTO 100 | `widget@1.0.1` | atualizada de 1.0.0 | Versão 1.0.1 passou a usar "network", o que a anterior não fazia<br>Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia<br>Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)<br>Referencia arquivos sensíveis (.ssh, .npmrc, .aws…) |
 >
 > Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.
 
@@ -63,10 +63,10 @@ npm-guard scan  ./package-lock.json
 
 1 pacote(s) pedem atenção:
 
-ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
+ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
         • Versão 1.0.1 passou a usar "network", o que a anterior não fazia
         • Versão 1.0.1 passou a usar "sensitive-path", o que a anterior não fazia
-        • Lê process.env inteiro ou variáveis de segredo e usa rede (possível exfiltração)
+        • Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)
         • Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)
         aprovar depois de revisar: npm-guard allow widget@1.0.1
 ```
@@ -85,6 +85,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
 - 🚨 **SARIF**: os alertas podem ir para a aba Security do GitHub, apontando a linha no lockfile.
 - 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
+- 🧪 **Testado contra ataques reais**: a suíte reproduz 7 incidentes conhecidos (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios) e todos saem como ALTO. Roda em Linux, Windows e macOS, Node 18 a 22.
 
 ## Instalação
 
@@ -338,7 +339,7 @@ examples/           workflow de exemplo para copiar
 src/
   cli.ts            comandos e flags (commander)
   scan.ts           um pacote: metadados → tarball → análise → pontuação
-  scan-lock.ts      lockfile inteiro: paralelismo, cache, diff, allowlist
+  scan-lock.ts      lockfile inteiro: paralelismo, cache, diff, allowlist, baseline
   lockfile.ts       leitor de package-lock.json, pnpm-lock.yaml e yarn.lock
   registry.ts       registry.npmjs.org e api.npmjs.org
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
@@ -346,7 +347,10 @@ src/
   typosquat.ts      distância de edição com troca de letras contra os nomes populares
   popular.ts        os 5 mil pacotes mais baixados (gerado por scripts/update-popular.mjs)
   score.ts          pesos e nível de risco
+  sarif.ts          saída SARIF para a aba Security do GitHub
+  i18n.ts           português e inglês
   cache.ts, config.ts, http.ts, pool.ts, report.ts, types.ts
+scripts/            executor dos testes e atualização da lista de populares
 test/               testes (node --test) e utilitários (registry falso)
 ```
 
