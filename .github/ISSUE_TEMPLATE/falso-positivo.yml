@@ -44,4 +44,4 @@ body:
     id: versao-npm-guard
     attributes:
       label: Versão do npm-guard
-      placeholder: 0.4.9
+      placeholder: 0.5.0
