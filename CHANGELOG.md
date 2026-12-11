@@ -1,6 +1,7 @@
 # Changelog
 
 ## Não publicado
+- Novos sinais de publicação: `provenance-lost` (a versão saiu sem o selo de provenance que a anterior da mesma linha tinha, padrão de conta roubada) e `new-publisher` (publicada por uma conta que nunca tinha publicado o pacote, sem provenance). Não pedem download do tarball: funcionam também nos pacotes analisados só por metadados.
 - `node -e` em script de instalação só conta como comando perigoso se o código inline baixar, decodificar ou executar algo (rede, `child_process`, `eval`, base64…). Corrige o falso positivo do core-js (`node -e "try{require('./postinstall')}catch(e){}"`), que dava ALTO e não podia ir para o baseline.
 
 ## 0.4.9

@@ -80,6 +80,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
 - 🔐 **Verificação de integridade do lockfile**: compara o hash do `package-lock.json` com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**.
+- 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
 - 🔤 **Typosquatting**: nomes parecidos com pacotes populares (`lodahs`, `expresss`).
 - 🤖 **GitHub Action** que comenta no PR e pode reprovar o job.
 

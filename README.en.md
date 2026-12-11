@@ -60,6 +60,7 @@ _Illustrative example based on one of the project's automated tests. In English:
 - ✅ **Exact-version allowlist**: review once, approve. Bump the version and the alert comes back.
 - 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
 - 🔐 **Lockfile integrity check**: compares the `package-lock.json` hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**.
+- 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
 - 🔤 **Typosquatting**: names close to popular packages (`lodahs`, `expresss`).
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
 
