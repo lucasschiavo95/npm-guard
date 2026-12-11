@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.9
+- Sem mudança de comportamento na ferramenta: apenas a versão publicada depois do ajuste no fluxo de publicação.
+
+## 0.4.8
+- O workflow de publicação passa a aceitar publicar uma tag já existente à mão (Actions → Publish to npm → Run workflow) e mostra o log detalhado do npm, para diagnosticar recusas do Trusted Publishing.
+- Sem mudança de comportamento na ferramenta.
+
 ## 0.4.7
 - Publicação no npm por Trusted Publishing (OIDC), sem token: o pacote passa a sair com o selo de provenance que liga cada versão ao build no GitHub.
 - Sem mudança de comportamento.
