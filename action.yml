@@ -7,8 +7,8 @@ branding:
 
 inputs:
   lockfile:
-    description: "Caminho do package-lock.json, relativo à raiz do repositório."
-    default: "package-lock.json"
+    description: "Caminho do lockfile (package-lock.json, pnpm-lock.yaml ou yarn.lock), relativo à raiz do repositório. Vazio: usa o primeiro que existir na raiz."
+    default: ""
   fail-on:
     description: "Falha o job se houver dependência não aprovada com risco igual ou maior: medio, alto ou none."
     default: "none"
@@ -25,6 +25,24 @@ inputs:
 runs:
   using: "composite"
   steps:
+    - name: Localizar o lockfile
+      id: lock
+      shell: bash
+      env:
+        LOCKFILE: ${{ inputs.lockfile }}
+      run: |
+        if [ -z "$LOCKFILE" ]; then
+          for f in package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock; do
+            if [ -f "$f" ]; then LOCKFILE="$f"; break; fi
+          done
+        fi
+        if [ -z "$LOCKFILE" ] || [ ! -f "$LOCKFILE" ]; then
+          echo "::error::Lockfile não encontrado (${LOCKFILE:-nenhum de package-lock.json, pnpm-lock.yaml, yarn.lock na raiz}). Informe o caminho na entrada 'lockfile'."
+          exit 1
+        fi
+        echo "Lockfile: $LOCKFILE"
+        echo "path=$LOCKFILE" >> "$GITHUB_OUTPUT"
+
     - name: Configurar Node
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
@@ -34,7 +52,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.npm-guard
-        key: npm-guard-${{ runner.os }}-${{ hashFiles(inputs.lockfile) }}
+        key: npm-guard-${{ runner.os }}-${{ hashFiles(steps.lock.outputs.path) }}
         restore-keys: npm-guard-${{ runner.os }}-
 
     - name: Instalar npm-guard
@@ -49,10 +67,10 @@ runs:
       if: github.event_name == 'pull_request'
       shell: bash
       env:
-        LOCKFILE: ${{ inputs.lockfile }}
+        LOCKFILE: ${{ steps.lock.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
-        out="$RUNNER_TEMP/npm-guard-base-lock.json"
+        out="$RUNNER_TEMP/npm-guard-base-$(basename "$LOCKFILE")"
         if git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null && git show "FETCH_HEAD:$LOCKFILE" > "$out" 2>/dev/null; then
           echo "path=$out" >> "$GITHUB_OUTPUT"
         else
@@ -63,7 +81,7 @@ runs:
       id: scan
       shell: bash
       env:
-        LOCKFILE: ${{ inputs.lockfile }}
+        LOCKFILE: ${{ steps.lock.outputs.path }}
         FAIL_ON: ${{ inputs.fail-on }}
         MIN_LEVEL: ${{ inputs.min-level }}
         BASE_LOCK: ${{ steps.base.outputs.path }}

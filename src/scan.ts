@@ -46,7 +46,7 @@ export interface ScanOptions {
   diffAgainst?: string;
   /** Não baixa o tarball: só metadados (binários por plataforma). */
   metadataOnly?: boolean;
-  /** Integridade registrada no package-lock.json. */
+  /** Integridade registrada no lockfile. */
   lockIntegrity?: string;
 }
 

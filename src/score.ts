@@ -17,7 +17,7 @@ export interface ScoreInput {
   integrityOk: boolean | null;
   prevFindings?: Finding[]; // para o diff entre versões
   prevMeta?: { scripts?: Record<string, string> };
-  lockIntegrity?: string; // integridade registrada no package-lock.json
+  lockIntegrity?: string; // integridade registrada no lockfile
   metadataOnly?: boolean;
 }
 
@@ -109,7 +109,7 @@ export function buildReport(i: ScoreInput): Report {
   if (i.meta.deprecated) add("deprecated", 5, `Versão marcada como deprecated`);
   if (i.integrityOk === false) add("integrity-mismatch", 50, "Hash do tarball NÃO confere com o registry");
   if (i.lockIntegrity && i.meta.dist.integrity && i.lockIntegrity !== i.meta.dist.integrity)
-    add("lock-mismatch", 50, "Integridade no package-lock.json difere da publicada no registry (lockfile adulterado?)");
+    add("lock-mismatch", 50, "Integridade no lockfile difere da publicada no registry (lockfile adulterado?)");
 
   // --- Análise estática ---
   if (fresh(rule("child_process"))) add("child_process", 20, "Usa child_process (executa comandos no sistema)");

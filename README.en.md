@@ -37,7 +37,7 @@ npm-guard looks at what a package **does**: it downloads the published code, rea
 
 ### On a pull request
 
-When a PR changes `package-lock.json`, the Action analyzes **only the new or updated dependencies** and comments the result:
+When a PR changes the lockfile (`package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`), the Action analyzes **only the new or updated dependencies** and comments the result:
 
 > ### 🛡️ npm-guard
 >
@@ -55,11 +55,11 @@ _Illustrative example based on one of the project's automated tests. In English:
 
 - 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), base64 + execution, obfuscation.
 - 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one.
-- 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), analyzes everything in parallel and shows only what deserves attention.
+- 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9) and `yarn.lock` (yarn 1 and yarn 2+), analyzes everything in parallel and shows only what deserves attention.
 - ⚡ **Local cache**: the second run takes a fraction of a second.
 - ✅ **Exact-version allowlist**: review once, approve. Bump the version and the alert comes back.
 - 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
-- 🔐 **Lockfile integrity check**: compares the `package-lock.json` hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**.
+- 🔐 **Lockfile integrity check**: compares the lockfile hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**.
 - 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
 - 🔤 **Typosquatting**: names close to popular packages (`lodahs`, `expresss`).
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
@@ -95,7 +95,7 @@ Without `npm link`, run it directly: `node dist/cli.js check express`.
 
 ### Whole project
 
-Inside a project that has a `package-lock.json`:
+Inside a project that has a `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` (the first one found, in that order; or pass the path: `npm-guard scan pnpm-lock.yaml`):
 
 ```bash
 npm-guard scan
@@ -151,6 +151,8 @@ on:
   pull_request:
     paths:
       - package-lock.json
+      - pnpm-lock.yaml
+      - yarn.lock
 
 permissions:
   contents: read
@@ -168,7 +170,7 @@ jobs:
 
 | Input | Default | What it does |
 |---|---|---|
-| `lockfile` | `package-lock.json` | Lockfile path, relative to the repository root |
+| `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`, relative to the repository root |
 | `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medio` or `alto` |
 | `min-level` | `medio` | Minimum level shown in the report |
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
@@ -179,7 +181,7 @@ The same comment is **updated** on every push instead of opening a new one.
 ## How it works
 
 ```text
-package-lock.json ──► only what changed ──► download tarball ──► read the code (AST) ──► score ──► report
+lockfile          ──► only what changed ──► download tarball ──► read the code (AST) ──► score ──► report
  (or one package)       (--base / cache)      (in memory)         + metadata + diff
 ```
 
@@ -262,7 +264,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals.
 - **It does not tell intent apart.** It sees behavior. A compromised version of a legitimate library shows the same signals as the original; the **diff** is what helps.
 - **JavaScript only** (`.js`, `.cjs`, `.mjs`). Binaries and WASM are not inspected, and per-platform binary packages (`@esbuild/*`) only get their metadata analyzed.
-- **Reads only `package-lock.json`.** `pnpm-lock.yaml` and `yarn.lock` are not supported yet.
+- **`yarn.lock` does not tell devDependencies apart**: the format does not record it, so `--prod` is ignored (with a warning). Yarn 2+ also does not store the sha512 hash, so the lockfile integrity check does not apply there.
 - **Small typosquatting list**: about 50 names, and it ignores popular names shorter than 5 letters to avoid false positives.
 - **Dependencies outside the npm registry** (git, URL, other registries) are listed as **not analyzed**.
 - **The output is in Portuguese only** for now.
@@ -270,7 +272,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 
 ## Roadmap
 
-- [ ] `pnpm-lock.yaml` and `yarn.lock` support
+- [x] `pnpm-lock.yaml` and `yarn.lock` support
 - [ ] Output in English
 - [ ] Typosquatting list with the ~5 thousand most downloaded packages
 - [x] Publish to npm
@@ -285,7 +287,7 @@ src/
   cli.ts            commands and flags (commander)
   scan.ts           one package: metadata → tarball → analysis → score
   scan-lock.ts      whole lockfile: parallelism, cache, diff, allowlist, baseline
-  lockfile.ts       package-lock.json reader (v1, v2 and v3)
+  lockfile.ts       package-lock.json, pnpm-lock.yaml and yarn.lock reader
   registry.ts       registry.npmjs.org and api.npmjs.org
   tarball.ts        download, hash check and a minimal tar/gzip reader
   analyzer.ts       AST detection rules
