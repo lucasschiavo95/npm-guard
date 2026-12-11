@@ -115,6 +115,8 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("child_process"))) add("child_process", 20, "Usa child_process (executa comandos no sistema)");
   if (fresh(rule("network"))) add("network", 10, "Usa módulos de rede (http/net/dns…)");
   if (fresh(rule("eval"))) add("eval", 15, `Executa código dinâmico (eval/new Function) em ${count(cur, "eval")} ponto(s)`);
+  if (!has(cur, "eval") && fresh(rule("code-load")))
+    add("code-load", 10, "Compila e executa código em tempo de execução (vm / module._compile)");
   if (fresh(rule("sensitive-path"))) add("sensitive-path", 25, "Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)");
   if (fresh(rule("obfuscation"))) add("obfuscation", 25, "Código ofuscado (identificadores no estilo _0x…)");
   else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob")))
@@ -144,7 +146,7 @@ export function buildReport(i: ScoreInput): Report {
 
   // --- Diff entre versões ---
   if (prev) {
-    for (const r of ["child_process", "network", "sensitive-path"] as const) {
+    for (const r of ["child_process", "network", "sensitive-path", "obfuscation"] as const) {
       if (has(cur, r) && !has(prev, r)) add(`new-${r}`, 30, `Versão ${i.version} passou a usar "${r}", o que a anterior não fazia`);
     }
   }

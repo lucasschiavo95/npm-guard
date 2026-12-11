@@ -208,7 +208,8 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Sinal | Pontos |
 |---|---|
 | Hash do tarball ou do lockfile diferente do registry | 50 |
-| Versão nova passou a usar rede, `child_process` ou caminhos sensíveis | 30 cada |
+| Versão nova passou a usar rede, `child_process`, caminhos sensíveis ou código ofuscado | 30 cada |
+| Versão saiu **sem o selo de provenance** que a anterior da mesma linha tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
@@ -217,9 +218,11 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | `child_process` | 20 |
 | Script de instalação que baixa ou executa comandos (`curl`, `wget`, `sh`…) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
-| `eval` / `new Function` | 15 |
+| `eval` / `new Function` / `new module.constructor` | 15 |
+| Publicada por uma conta que nunca tinha publicado o pacote (sem provenance) | 15 |
 | Pacote com menos de 30 dias | 15 |
 | Módulos de rede | 10 |
+| Compila código em tempo de execução (`vm`, `module._compile`) | 10 |
 | Blobs codificados longos (tabelas de dados embutidas) | 10 |
 | Menos de 500 downloads semanais / sem repositório declarado | 10 cada |
 
@@ -249,7 +252,19 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 npm test
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 80 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 129 testes, cobrindo:
+
+- **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
+
+  | Incidente | O que denuncia |
+  |---|---|
+  | event-stream / flatmap-stream (2018) | dependência nova, recém-criada, que monta um módulo em memória para executar código |
+  | ua-parser-js (2021) | `preinstall` novo + passou a usar `child_process` |
+  | coa / rc (2021) | `preinstall` novo + código ofuscado |
+  | nx "s1ngularity" (2025) | `postinstall` novo + lê `~/.ssh`/`.npmrc` + envia `process.env` pela rede |
+  | Shai-Hulud (2025) | `postinstall` executa um arquivo grande demais para analisar |
+  | chalk / debug (2025) | versão nova passou a ter código ofuscado |
+  | axios / plain-crypto-js (2026) | axios sem o provenance das versões anteriores + dependência nova com dropper ofuscado |
 
 - **Analisador**: fixtures com os padrões de ataque descritos em relatórios públicos (leitura de `~/.npmrc` e `~/.ssh`, `process.env` enviado por requisição, base64 + `eval`, ofuscação, `curl | sh`) e fixtures benignas, para garantir que não geram alarme.
 - **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
@@ -257,7 +272,7 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Precisão e `baseline`**: prosa e URLs não viram "arquivo sensível", uma atualização que mantém o comportamento não alerta, uma que passa a ler `~/.ssh` alerta ALTO, e o `baseline` aceita ferramentas de build mas não pacotes com sinal forte.
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
 
-> As fixtures são **sintéticas e inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório. Isso significa que os testes provam que a ferramenta reconhece os **padrões**, não que ela detectaria um ataque real específico.
+> As fixtures são **sintéticas e inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório. Os incidentes acima são reproduções dos padrões descritos nos relatórios públicos, não os pacotes originais (que o npm já removeu).
 
 ## Limitações (leia antes de confiar)
 
@@ -270,7 +285,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Só lê `package-lock.json`.** `pnpm-lock.yaml` e `yarn.lock` ainda não são suportados.
 - **Lista de typosquatting pequena**: cerca de 50 nomes, e ignora nomes populares com menos de 5 letras para não gerar falsos positivos.
 - **Dependências fora do registry npm** (git, URL, outros registries) são listadas como **não analisadas**.
-- **Não foi validado contra ataques reais.** Os pacotes maliciosos conhecidos já foram removidos do npm, e os testes usam fixtures sintéticas.
+- **Validado contra reproduções, não contra os pacotes originais.** Os 7 ataques reais dos testes são reconstruídos a partir dos relatórios públicos, porque o npm já removeu os pacotes maliciosos. Num projeto real com 1.092 pacotes populares, os sinais novos de publicação e de compilação em tempo de execução não mudaram o nível de nenhum pacote legítimo.
 
 ## Roadmap
 

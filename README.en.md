@@ -188,7 +188,8 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Signal | Points |
 |---|---|
 | Tarball or lockfile hash differs from the registry | 50 |
-| New version started using network, `child_process` or sensitive paths | 30 each |
+| New version started using network, `child_process`, sensitive paths or obfuscated code | 30 each |
+| Version published **without the provenance badge** the previous one in the same line had | 30 |
 | Name close to a popular package | 30 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
 | Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
@@ -197,9 +198,11 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | `child_process` | 20 |
 | Install script that downloads or runs commands (`curl`, `wget`, `sh`…) | 20 |
 | Decodes base64 **and** executes, in the same file | 20 |
-| `eval` / `new Function` | 15 |
+| `eval` / `new Function` / `new module.constructor` | 15 |
+| Published by an account that never published the package before (no provenance) | 15 |
 | Package younger than 30 days | 15 |
 | Network modules | 10 |
+| Compiles code at runtime (`vm`, `module._compile`) | 10 |
 | Long encoded blobs (embedded data tables) | 10 |
 | Fewer than 500 weekly downloads / no declared repository | 10 each |
 
@@ -229,7 +232,19 @@ A security tool has to be more trustworthy than what it analyzes:
 npm test
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 80 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 129 tests, covering:
+
+- **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
+
+  | Incident | What gives it away |
+  |---|---|
+  | event-stream / flatmap-stream (2018) | new, freshly created dependency that builds an in-memory module to run code |
+  | ua-parser-js (2021) | new `preinstall` + started using `child_process` |
+  | coa / rc (2021) | new `preinstall` + obfuscated code |
+  | nx "s1ngularity" (2025) | new `postinstall` + reads `~/.ssh`/`.npmrc` + sends `process.env` over the network |
+  | Shai-Hulud (2025) | `postinstall` runs a file too large to analyze |
+  | chalk / debug (2025) | new version gained obfuscated code |
+  | axios / plain-crypto-js (2026) | axios without the provenance earlier versions had + new dependency with an obfuscated dropper |
 
 - **Analyzer**: fixtures with attack patterns described in public incident reports (reading `~/.npmrc` and `~/.ssh`, `process.env` sent in a request, base64 + `eval`, obfuscation, `curl | sh`) and benign fixtures, to make sure they raise no alarm.
 - **Scoring, typosquatting, tarball and lockfile** (v1, v2 and v3).
@@ -237,7 +252,7 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 - **Precision and `baseline`**: prose and URLs are not "sensitive files", an update that keeps the same behavior does not alert, one that starts reading `~/.ssh` alerts HIGH, and `baseline` accepts build tools but not packages with strong signals.
 - **PR comment safety**: nothing from the lockfile becomes a link, image, mention or HTML.
 
-> The fixtures are **synthetic and inert**: they are never executed, only read by the parser, and use `.invalid` hosts. There is no real malware in the repository. This means the tests prove the tool recognizes the **patterns**, not that it would catch any specific real attack.
+> The fixtures are **synthetic and inert**: they are never executed, only read by the parser, and use `.invalid` hosts. There is no real malware in the repository. The incidents above are reproductions of the patterns described in public reports, not the original packages (npm has removed them).
 
 ## Limitations (read before trusting it)
 
@@ -251,7 +266,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **Small typosquatting list**: about 50 names, and it ignores popular names shorter than 5 letters to avoid false positives.
 - **Dependencies outside the npm registry** (git, URL, other registries) are listed as **not analyzed**.
 - **The output is in Portuguese only** for now.
-- **Not validated against real attacks.** Known malicious packages have already been removed from npm, and the tests use synthetic fixtures.
+- **Validated against reproductions, not the original packages.** The 7 real attacks in the tests are rebuilt from public reports, because npm has removed the malicious packages. On a real project with 1,092 popular packages, the new publishing and runtime-compilation signals did not change the level of any legitimate package.
 
 ## Roadmap
 

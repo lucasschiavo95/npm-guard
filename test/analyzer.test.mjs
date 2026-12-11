@@ -17,6 +17,9 @@ const MALICIOUS = [
   ["ESM: import de child_process", `import { exec } from "node:child_process"; exec("id");`, ["child_process"]],
   ["identificadores ofuscados _0x", `var _0x1a2b=["a","b"];function _0x3c4d(i){return _0x1a2b[i];}`, ["obfuscation"]],
   ["blob codificado longo", `const blob="${"QUJD".repeat(80)}";module.exports=blob;`, ["encoded-blob"]],
+  ["executa string via new module.constructor", `const m=new module.constructor();m.paths=module.paths;m._compile(src,"x.js");`, ["eval", "code-load"]],
+  ["executa string via vm", `require("vm").runInThisContext(code);`, ["code-load"]],
+  ["decifra payload embutido e executa", `const d=require("crypto").createDecipheriv("aes-256-cbc",k,iv);eval(d.update(p,"hex","utf8")+d.final("utf8"));`, ["base64-decode", "eval"]],
   ["lê chave SSH", `require("fs").readFileSync(require("os").homedir()+"/.ssh/id_rsa");`, ["sensitive-path"]],
 ];
 
