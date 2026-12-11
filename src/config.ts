@@ -4,33 +4,54 @@ import { t } from "./i18n.js";
 
 export interface Config {
   /** nome → versões exatas já revisadas. Uma versão nova volta a ser analisada. */
-  allow: Record<string, string[]>;
+  allow: Map<string, Set<string>>;
 }
 
 const NAME = ".npm-guard.json";
 
+/**
+ * Lê e valida o `.npm-guard.json`. A aprovação tem de ser exata: um arquivo editado à mão com
+ * `"lodash": "4.17.21"` (texto em vez de lista) vira a lista `["4.17.21"]`, e não uma busca de texto
+ * que aprovaria também `4.17.2` ou `7.2`. Qualquer outro formato é recusado com o nome do pacote.
+ * Um Map (e não um objeto) evita que nomes como `constructor` ou `toString` caiam no protótipo.
+ */
 export function loadConfig(dir: string): Config {
   const f = join(dir, NAME);
-  if (!existsSync(f)) return { allow: {} };
+  const allow = new Map<string, Set<string>>();
+  if (!existsSync(f)) return { allow };
+  let raw: unknown;
   try {
-    const raw = JSON.parse(readFileSync(f, "utf8"));
-    return { allow: raw.allow ?? {} };
+    raw = JSON.parse(readFileSync(f, "utf8"));
   } catch {
     throw new Error(t(`${f} não é um JSON válido.`, `${f} is not valid JSON.`));
   }
+  const list = (raw as { allow?: unknown } | null)?.allow ?? {};
+  if (typeof list !== "object" || Array.isArray(list))
+    throw new Error(t(`${f}: "allow" deve ser um objeto { "pacote": ["versão"] }.`, `${f}: "allow" must be an object { "package": ["version"] }.`));
+  for (const [name, versions] of Object.entries(list)) {
+    const vs = typeof versions === "string" ? [versions] : versions;
+    if (!Array.isArray(vs) || !vs.every((v) => typeof v === "string"))
+      throw new Error(t(`${f}: as versões de "${name}" devem ser uma lista de textos, como ["1.2.3"].`,
+        `${f}: the versions of "${name}" must be a list of strings, like ["1.2.3"].`));
+    allow.set(name, new Set(vs));
+  }
+  return { allow };
 }
 
 export function isAllowed(cfg: Config, name: string, version: string): boolean {
-  return cfg.allow[name]?.includes(version) ?? false;
+  return cfg.allow.get(name)?.has(version) ?? false;
 }
 
+/** Acrescenta versões aprovadas e grava o arquivo, mantendo as outras chaves que ele tiver. */
 export function addAllow(dir: string, specs: { name: string; version: string }[]): string {
   const cfg = loadConfig(dir);
   for (const { name, version } of specs) {
-    const list = (cfg.allow[name] ??= []);
-    if (!list.includes(version)) list.push(version);
+    if (!cfg.allow.has(name)) cfg.allow.set(name, new Set());
+    cfg.allow.get(name)!.add(version);
   }
   const f = join(dir, NAME);
-  writeFileSync(f, JSON.stringify({ allow: cfg.allow }, null, 2) + "\n");
+  const rest = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as Record<string, unknown>) : {};
+  const allow = Object.fromEntries([...cfg.allow].map(([name, vs]) => [name, [...vs]]));
+  writeFileSync(f, JSON.stringify({ ...rest, allow }, null, 2) + "\n");
   return f;
 }

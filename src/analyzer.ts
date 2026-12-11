@@ -62,26 +62,38 @@ const TEXT_RULES: [rule: string, re: RegExp][] = [
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
 ];
 
+/** Linha (1-based) de uma posição do texto. */
+function lineAt(s: string, index: number): number {
+  let line = 1;
+  for (let i = s.indexOf("\n"); i !== -1 && i < index; i = s.indexOf("\n", i + 1)) line++;
+  return line;
+}
+
 function textFindings(file: SourceFile): Finding[] {
   const out: Finding[] = [];
-  const add = (rule: string, detail: string) => out.push({ rule, file: file.path, detail });
   const s = file.content;
+  const add = (rule: string, index: number, detail: string) =>
+    out.push({ rule, file: file.path, line: lineAt(s, index), detail });
   const asText = t("texto (arquivo não parseável)", "text (unparseable file)");
-  if (/_0x[0-9a-f]{4,}/i.test(s)) add("obfuscation", t("identificadores _0x… (arquivo não parseável)", "_0x… identifiers (unparseable file)"));
-  for (const [rule, re] of TEXT_RULES) if (re.test(s)) add(rule, asText);
+  const obf = s.search(/_0x[0-9a-f]{4,}/i);
+  if (obf !== -1) add("obfuscation", obf, t("identificadores _0x… (arquivo não parseável)", "_0x… identifiers (unparseable file)"));
+  for (const [rule, re] of TEXT_RULES) {
+    const at = s.search(re);
+    if (at !== -1) add(rule, at, asText);
+  }
   // process.env inteiro ou com nome de segredo; process.env.NODE_ENV e afins não contam.
   for (const m of s.matchAll(/\bprocess\.env\b(?:\s*\.\s*([A-Za-z_$][\w$]*))?/g)) {
     const key = m[1];
-    if (!key || SECRET_ENV.test(key)) { add("env-bulk", `process.env${key ? "." + key : ""} (${asText})`); break; }
+    if (!key || SECRET_ENV.test(key)) { add("env-bulk", m.index, `process.env${key ? "." + key : ""} (${asText})`); break; }
   }
   for (const m of s.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){1,299})\1/g)) {
-    if (isSensitivePath(m[2])) { add("sensitive-path", m[2].slice(0, 80)); break; }
+    if (isSensitivePath(m[2])) { add("sensitive-path", m.index, m[2].slice(0, 80)); break; }
   }
   return out;
 }
 
 /** Valor de uma string conhecida em tempo de análise: "x", `x` sem ${} e concatenações de ambos ("child_"+"process"). */
-function staticString(node: any): string | null {
+function staticString(node: acorn.AnyNode | null | undefined): string | null {
   if (!node) return null;
   if (node.type === "Literal" && typeof node.value === "string") return node.value;
   if (node.type === "TemplateLiteral" && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
@@ -94,22 +106,27 @@ function staticString(node: any): string | null {
 }
 
 /** Nome da propriedade em `a.b` ou `a["b"]`; null se for dinâmica. */
-function propName(node: any): string | null {
+function propName(node: acorn.AnyNode): string | null {
   if (node.type !== "MemberExpression") return null;
   if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
   return staticString(node.property);
 }
 
+/** Nome de uma chave de objeto: `{ env }`, `{ "env": x }`. */
+function staticKey(key: acorn.AnyNode): string | null {
+  return key.type === "Identifier" ? key.name : staticString(key);
+}
+
 const GLOBALS = new Set(["globalThis", "global", "window", "self"]);
 /** `eval`, `globalThis.eval`, `(0, eval)`; e o mesmo para `Function`. */
-function isGlobalRef(callee: any, name: string): boolean {
+function isGlobalRef(callee: acorn.AnyNode, name: string): boolean {
   if (callee.type === "SequenceExpression") return isGlobalRef(callee.expressions[callee.expressions.length - 1], name);
   if (callee.type === "Identifier") return callee.name === name;
   return callee.type === "MemberExpression" && callee.object.type === "Identifier" && GLOBALS.has(callee.object.name) && propName(callee) === name;
 }
 
 /** `require`, `module.require`, `process.mainModule.require`, `(0, require)`. */
-function isRequireRef(callee: any): boolean {
+function isRequireRef(callee: acorn.AnyNode): boolean {
   if (callee.type === "SequenceExpression") return isRequireRef(callee.expressions[callee.expressions.length - 1]);
   if (callee.type === "Identifier") return callee.name === "require";
   return callee.type === "MemberExpression" && propName(callee) === "require" &&
@@ -118,8 +135,8 @@ function isRequireRef(callee: any): boolean {
 
 export function analyzeFile(file: SourceFile): Finding[] {
   const findings: Finding[] = [];
-  const add = (rule: string, node: any, detail?: string) =>
-    findings.push({ rule, file: file.path, line: node?.loc?.start.line, detail });
+  const add = (rule: string, node: acorn.Node, detail?: string) =>
+    findings.push({ rule, file: file.path, line: node.loc?.start.line, detail });
 
   const parsed = parse(file.content);
   if ("error" in parsed) {
@@ -129,14 +146,16 @@ export function analyzeFile(file: SourceFile): Finding[] {
   }
   const ast = parsed.ast;
 
-  const checkModule = (m: string | null, node: any) => {
+  const checkModule = (m: string | null, node: acorn.Node) => {
     if (!m) return;
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
     if (NETWORK_MODULES.has(m)) add("network", node, m);
   };
 
   try {
-    walk.fullAncestor(ast, (node: any, _state: unknown, ancestors: any[]) => {
+    walk.fullAncestor(ast, (n, _state, ancestorNodes) => {
+      const node = n as acorn.AnyNode;
+      const ancestors = ancestorNodes as acorn.AnyNode[];
       switch (node.type) {
         case "CallExpression": {
           const callee = node.callee;
@@ -158,7 +177,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           if (isDecode) {
             add("base64-decode", node);
             // a decodificação está DENTRO dos argumentos de uma chamada exec/spawn: exec(Buffer.from(x,"base64")…)
-            const runs = ancestors.some((a: any) => a.type === "CallExpression" && a !== node &&
+            const runs = ancestors.some((a) => a.type === "CallExpression" && a !== node &&
               /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$/.test(
                 a.callee.type === "Identifier" ? a.callee.name : (propName(a.callee) ?? "")));
             if (runs) add("decode-exec-direct", node);
@@ -173,7 +192,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
         case "ExportNamedDeclaration": // export { exec } from "child_process"
           if (node.source) checkModule(staticString(node.source), node);
           if (node.type === "ImportDeclaration" && (node.source.value === "process" || node.source.value === "node:process") &&
-              node.specifiers.some((sp: any) => sp.imported?.name === "env")) add("env-bulk", node, "import { env } from process");
+              node.specifiers.some((sp) => sp.type === "ImportSpecifier" && sp.imported.type === "Identifier" && sp.imported.name === "env")) add("env-bulk", node, "import { env } from process");
           break;
         case "NewExpression":
           if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
@@ -185,7 +204,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         case "VariableDeclarator": // const { env } = process
           if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
-              node.id.properties.some((pr: any) => pr.type === "Property" && (pr.key.name === "env" || pr.key.value === "env")))
+              node.id.properties.some((pr) => pr.type === "Property" && staticKey(pr.key) === "env"))
             add("env-bulk", node, "const { env } = process");
           break;
         case "MemberExpression": {

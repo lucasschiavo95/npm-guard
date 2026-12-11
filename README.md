@@ -157,6 +157,8 @@ npm-guard allow tsx@4.23.15 esbuild@0.28.2
 
 Grava as versões exatas em `.npm-guard.json`, ao lado do lockfile. **Versione esse arquivo no Git**, para a aprovação valer em qualquer máquina e no CI.
 
+O formato é `{ "allow": { "pacote": ["1.2.3"] } }`. A aprovação vale só para a versão exata: uma versão nova do mesmo pacote volta a ser analisada.
+
 ### Um pacote só
 
 ```bash
@@ -295,7 +297,7 @@ npm test          # compila e roda os testes
 npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+); o CI exige 90% das linhas
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 166 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 186 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 
@@ -313,6 +315,7 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Arquivos ilegíveis**: código escondido depois de milhares de parênteses aninhados (que estoura a pilha do parser) ou em sintaxe que o parser não lê (Flow, JSX) continua sendo analisado, como texto.
 - **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
 - **`scan` ponta a ponta**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache e falha de um pacote sem derrubar o resto.
+- **Entradas estranhas**: allowlist editada à mão, pacotes chamados `constructor` ou `toString`, `bun.lock`, registry que não responde, PR com centenas de alertas e o script que comenta no PR.
 - **Precisão e `baseline`**: prosa e URLs não viram "arquivo sensível", uma atualização que mantém o comportamento não alerta, uma que passa a ler `~/.ssh` alerta ALTO, e o `baseline` aceita ferramentas de build mas não pacotes com sinal forte.
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
 
@@ -356,9 +359,11 @@ src/
   popular.ts        os 5 mil pacotes mais baixados (gerado por scripts/update-popular.mjs)
   score.ts          pesos e nível de risco
   sarif.ts          saída SARIF para a aba Security do GitHub
+  report.ts         saída no terminal e em Markdown (comentário de PR)
+  summary.ts        o que cada saída mostra e seus limites, calculado num lugar só
   i18n.ts           português e inglês
-  cache.ts, config.ts, http.ts, pool.ts, report.ts, types.ts
-scripts/            executor dos testes e atualização da lista de populares
+  cache.ts, config.ts, http.ts, pool.ts, types.ts
+scripts/            executor dos testes, atualização da lista de populares e comentário de PR da Action
 test/               testes (node --test) e utilitários (registry falso)
 ```
 

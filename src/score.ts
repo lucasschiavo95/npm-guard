@@ -93,7 +93,11 @@ export const signalPoints = (id: string): number | undefined =>
   id.startsWith("new-") && (NEW_BEHAVIOR as readonly string[]).includes(id.slice(4)) ? NEW_BEHAVIOR_POINTS : SIGNALS[id as SignalId]?.points;
 
 /** Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. */
-const NEVER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch", "typosquat", "install-script-dangerous"];
+/** Divergência de integridade: o que foi baixado não é o que foi publicado. A allowlist não silencia. */
+const TAMPER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch"];
+export const TAMPER_SIGNALS: ReadonlySet<string> = new Set(TAMPER);
+
+const NEVER: readonly SignalId[] = [...TAMPER, "typosquat", "install-script-dangerous"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
 export interface ScoreInput {

@@ -124,18 +124,11 @@ runs:
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       env:
         REPORT: ${{ steps.scan.outputs.report }}
+        COMMENT_SCRIPT: ${{ github.action_path }}/scripts/pr-comment.cjs
       with:
         script: |
-          const fs = require("fs");
-          const file = process.env.REPORT;
-          if (!fs.existsSync(file) || fs.statSync(file).size === 0) return;
-          const body = fs.readFileSync(file, "utf8");
-          const { owner, repo } = context.repo;
-          const issue_number = context.payload.pull_request.number;
-          const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-          const mine = comments.find((c) => c.user.type === "Bot" && c.body.includes("<!-- npm-guard -->"));
-          if (mine) await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
-          else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+          const { postComment } = require(process.env.COMMENT_SCRIPT);
+          await postComment({ github, context, file: process.env.REPORT });
 
     - name: Aplicar resultado
       shell: bash

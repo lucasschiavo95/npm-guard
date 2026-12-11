@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { t } from "./i18n.js";
 
 export interface LockDep {
@@ -50,6 +51,11 @@ class Collector {
 const sha512 = (s?: string) => s?.split(/\s+/).find((x) => x.startsWith("sha512-"));
 
 export function parseLockfile(file: string): ParsedLock {
+  // bun.lock é JSON com vírgulas sobrando (e bun.lockb é binário): sem esta checagem, o erro seria um
+  // "Expected double-quoted property name" sem explicação.
+  if (/^bun\.lockb?$/.test(basename(file)))
+    throw new Error(t("O bun.lock ainda não é suportado. Gere um package-lock.json com: npm install --package-lock-only",
+      "bun.lock is not supported yet. Generate a package-lock.json with: npm install --package-lock-only"));
   const text = readFileSync(file, "utf8");
   // O formato vem do conteúdo, não do nome: a Action salva o lockfile da branch base com outro nome.
   if (/^\s*\{/.test(text)) return parseNpmLock(text);
@@ -58,34 +64,47 @@ export function parseLockfile(file: string): ParsedLock {
   throw new Error(t("Formato de lockfile não reconhecido (aceita package-lock.json, yarn.lock e pnpm-lock.yaml).", "Unrecognized lockfile format (supported: package-lock.json, yarn.lock and pnpm-lock.yaml)."));
 }
 
+/** O que o package-lock.json traz de cada pacote (só os campos usados aqui; os outros são ignorados). */
+interface NpmLockEntry {
+  name?: string; version?: string; resolved?: string; integrity?: string; link?: boolean;
+  dev?: boolean; inBundle?: boolean; bundled?: boolean; os?: unknown; cpu?: unknown;
+  dependencies?: Record<string, NpmLockEntry>; // v1: árvore aninhada
+}
+interface NpmLock { lockfileVersion?: number; packages?: Record<string, NpmLockEntry>; dependencies?: Record<string, NpmLockEntry> }
+
 function parseNpmLock(text: string): ParsedLock {
-  const lock = JSON.parse(text);
-  const lockfileVersion: number = lock.lockfileVersion ?? 1;
+  let lock: NpmLock;
+  try {
+    lock = JSON.parse(text);
+  } catch (e) {
+    throw new Error(t(`O lockfile não é um JSON válido (${(e as Error).message}).`, `The lockfile is not valid JSON (${(e as Error).message}).`));
+  }
+  const lockfileVersion = lock?.lockfileVersion ?? 1;
   const c = new Collector();
 
-  const consider = (name: string, v: any): void => {
+  const consider = (name: string, v: NpmLockEntry | null | undefined): void => {
     if (!v || !v.version || v.link) return;
     // Embutido: o código vem dentro do tarball do pacote pai, que é analisado.
     if (v.inBundle || v.bundled) return c.skip(name, v.version, t("embutido no pacote pai", "bundled inside its parent package"));
-    const resolved: string | undefined = v.resolved;
+    const resolved = v.resolved;
     if (!resolved) return c.skip(name, v.version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
     if (!resolved.startsWith(REGISTRY_PREFIX)) return c.skip(name, v.version, outside(resolved), resolved);
     c.add({ name, version: v.version, integrity: v.integrity, dev: v.dev === true, platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu) });
   };
 
-  if (lock.packages) {
+  if (lock?.packages) {
     // lockfileVersion 2 e 3
-    for (const [path, v] of Object.entries<any>(lock.packages)) {
+    for (const [path, v] of Object.entries(lock.packages)) {
       const idx = path.lastIndexOf("node_modules/");
       if (idx === -1) continue; // raiz e workspaces
       consider(v.name ?? path.slice(idx + "node_modules/".length), v);
     }
-  } else if (lock.dependencies) {
+  } else if (lock?.dependencies) {
     // lockfileVersion 1 (npm 6): árvore aninhada
-    const walk = (tree: Record<string, any>) => {
+    const walk = (tree: Record<string, NpmLockEntry>) => {
       for (const [name, v] of Object.entries(tree)) {
         consider(name, v);
-        if (v.dependencies) walk(v.dependencies);
+        if (v?.dependencies) walk(v.dependencies);
       }
     };
     walk(lock.dependencies);

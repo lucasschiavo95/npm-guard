@@ -1,11 +1,12 @@
 import { dirname, resolve } from "node:path";
-import { cacheTtlMs, loadCache, saveCache } from "./cache.js";
-import { addAllow, isAllowed, loadConfig } from "./config.js";
+import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
+import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
 import { scanPackage } from "./scan.js";
-import { NEVER_BASELINE } from "./score.js";
+import { NEVER_BASELINE, TAMPER_SIGNALS } from "./score.js";
 import type { Report } from "./types.js";
+import { LIMITS } from "./summary.js";
 
 export type Status = "primeiro-scan" | "novo" | "atualizado" | "igual";
 
@@ -66,32 +67,26 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-export async function scanLockfile(lockPath: string, opts: LockScanOptions): Promise<ScanResult> {
-  const abs = resolve(lockPath);
-  const parsed = parseLockfile(abs);
-  const deps = opts.prodOnly ? parsed.deps.filter((d) => !d.dev) : parsed.deps;
-  const cfg = loadConfig(dirname(abs));
-  const cache = loadCache();
-  const toSnapshot = (list: LockDep[]) => {
-    const snap: Record<string, string[]> = {};
-    for (const { name, version } of list) (snap[name] ??= []).push(version);
-    return snap;
-  };
-  const baseMode = !!opts.baseLock;
-  const baseParsed = baseMode ? parseLockfile(resolve(opts.baseLock!)) : null;
-  const snapshot = baseParsed ? toSnapshot(baseParsed.deps) : cache.snapshots[abs];
-  const sourceKey = (s: SkippedDep) => `${s.name}@${s.version}|${s.source}`;
-  const baseSources = new Set(baseParsed?.skipped.map(sourceKey));
-  const newUnanalyzed = baseParsed
-    ? parsed.skipped.filter((s) => s.source !== undefined && !baseSources.has(sourceKey(s)) &&
-        !(s.version && isAllowed(cfg, s.name, s.version)))
-    : undefined;
+/** Nome → versões. Um Map, e não um objeto: há pacotes no npm chamados `constructor` e `tostring`. */
+type Snapshot = Map<string, string[]>;
 
-  let entries: Entry[] = deps.map((dep) => {
+function toSnapshot(list: LockDep[]): Snapshot {
+  const snap: Snapshot = new Map();
+  for (const { name, version } of list) {
+    const vs = snap.get(name);
+    if (vs) vs.push(version);
+    else snap.set(name, [version]);
+  }
+  return snap;
+}
+
+/** Classifica cada dependência em relação ao estado anterior (o lockfile base ou o último scan). */
+export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry[] {
+  return deps.map((dep) => {
     let status: Status = "primeiro-scan";
     let prevVersion: string | undefined;
     if (snapshot) {
-      const seen = snapshot[dep.name];
+      const seen = snapshot.get(dep.name);
       if (!seen) status = "novo";
       else if (seen.includes(dep.version)) status = "igual";
       else {
@@ -101,47 +96,74 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
     }
     return { dep, status, prevVersion, fromCache: false, allowed: false };
   });
+}
 
-  const totalInLock = entries.length;
-  if (baseMode) entries = entries.filter((e) => e.status !== "igual");
+/** Analisa uma entrada (ou reaproveita o cache) e aplica a allowlist. Erros ficam na própria entrada. */
+async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: boolean): Promise<void> {
+  // A integridade do lockfile entra na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
+  const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
+  const hit = cache.reports[key];
+  const fresh = hit && Date.now() - hit.at < cacheTtlMs;
+  // Um pacote atualizado precisa do diff; só reaproveita o cache se ele já foi comparado com a mesma versão.
+  const usable = useCache && fresh && (e.status !== "atualizado" || hit.diffedFrom === e.prevVersion);
+  try {
+    if (usable) {
+      e.report = hit.report;
+      e.fromCache = true;
+    } else {
+      e.report = await scanPackage(`${e.dep.name}@${e.dep.version}`, {
+        metadataOnly: e.dep.platformSpecific,
+        lockIntegrity: e.dep.integrity,
+        diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
+      });
+      e.report.findings = e.report.findings.slice(0, LIMITS.storedFindings);
+      cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom: e.status === "atualizado" ? e.prevVersion : undefined };
+    }
+    // Aprovar não silencia divergência de integridade: isso nunca é "comportamento esperado".
+    const tampered = e.report.signals.some((s) => TAMPER_SIGNALS.has(s.id));
+    e.allowed = isAllowed(cfg, e.dep.name, e.dep.version) && !tampered;
+  } catch (err) {
+    e.error = (err as Error).message;
+  }
+}
+
+export async function scanLockfile(lockPath: string, opts: LockScanOptions): Promise<ScanResult> {
+  const abs = resolve(lockPath);
+  const parsed = parseLockfile(abs);
+  const deps = opts.prodOnly ? parsed.deps.filter((d) => !d.dev) : parsed.deps;
+  const cfg = loadConfig(dirname(abs));
+  const cache = loadCache();
+
+  // Estado anterior: o lockfile base (PR) ou o snapshot do último scan deste lockfile.
+  const baseMode = !!opts.baseLock;
+  const baseParsed = baseMode ? parseLockfile(resolve(opts.baseLock!)) : null;
+  const cached = cache.snapshots[abs];
+  const snapshot = baseParsed ? toSnapshot(baseParsed.deps) : cached ? new Map(Object.entries(cached)) : undefined;
+
+  // Só no modo --base: o que passou a vir de fora do registry (não analisável).
+  const sourceKey = (s: SkippedDep) => `${s.name}@${s.version}|${s.source}`;
+  const baseSources = new Set(baseParsed?.skipped.map(sourceKey));
+  const newUnanalyzed = baseParsed
+    ? parsed.skipped.filter((s) => s.source !== undefined && !baseSources.has(sourceKey(s)) &&
+        !(s.version && isAllowed(cfg, s.name, s.version)))
+    : undefined;
+
+  const all = classify(deps, snapshot);
+  const entries = baseMode ? all.filter((e) => e.status !== "igual") : all;
 
   let done = 0;
   await mapLimit(entries, opts.concurrency, async (e) => {
-    // A integridade do lockfile entra na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
-    const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
-    const hit = cache.reports[key];
-    const fresh = hit && Date.now() - hit.at < cacheTtlMs;
-    // Um pacote atualizado precisa do diff; só reaproveita o cache se ele já foi comparado com a mesma versão.
-    const usable = opts.useCache && fresh && (e.status !== "atualizado" || hit.diffedFrom === e.prevVersion);
-    try {
-      if (usable) {
-        e.report = hit.report;
-        e.fromCache = true;
-      } else {
-        e.report = await scanPackage(`${e.dep.name}@${e.dep.version}`, {
-          metadataOnly: e.dep.platformSpecific,
-          lockIntegrity: e.dep.integrity,
-          diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
-        });
-        e.report.findings = e.report.findings.slice(0, 60);
-        cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom: e.status === "atualizado" ? e.prevVersion : undefined };
-      }
-      // Aprovar não silencia divergência de integridade: isso nunca é "comportamento esperado".
-      const tampered = e.report.signals.some((s) => s.id.endsWith("mismatch"));
-      e.allowed = isAllowed(cfg, e.dep.name, e.dep.version) && !tampered;
-    } catch (err) {
-      e.error = (err as Error).message;
-    }
+    await scanEntry(e, cache, cfg, opts.useCache);
     opts.onProgress?.(++done, entries.length);
   });
 
   // Novo snapshot: base do diff automático no próximo scan.
   // (No modo --base o snapshot vem do lockfile de referência e não é gravado.)
-  if (!baseMode) cache.snapshots[abs] = toSnapshot(deps);
+  if (!baseMode) cache.snapshots[abs] = Object.fromEntries(toSnapshot(deps));
   saveCache(cache);
 
   entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
-  return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock, baseMode, format: parsed.format,
+  return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock: all.length, baseMode, format: parsed.format,
     prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed };
 }
 

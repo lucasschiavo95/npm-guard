@@ -1,5 +1,6 @@
-import { LEVEL_RANK, type Level, type Report } from "./types.js";
+import type { Level, Report } from "./types.js";
 import type { ScanResult } from "./scan-lock.js";
+import { LIMITS, summarize } from "./summary.js";
 import { levelLabel as L, t } from "./i18n.js";
 
 /** "1 dependency" / "2 dependencies" (em inglês; o português usa "dependência(s)"). */
@@ -30,9 +31,10 @@ export function printReport(r: Report, verbose: boolean): void {
 
   if (verbose && r.findings.length) {
     console.log(`\n${c.bold(t("Ocorrências:", "Occurrences:"))}`);
-    for (const f of r.findings.slice(0, 40))
+    for (const f of r.findings.slice(0, LIMITS.verboseFindings))
       console.log(`  ${c.dim(`${f.file}${f.line ? ":" + f.line : ""}`)}  ${f.rule}${f.detail ? ` — ${f.detail}` : ""}`);
-    if (r.findings.length > 40) console.log(c.dim(t(`  … e mais ${r.findings.length - 40}`, `  … and ${r.findings.length - 40} more`)));
+    const rest = r.findings.length - LIMITS.verboseFindings;
+    if (rest > 0) console.log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
   }
   console.log(c.dim("\n" + DISCLAIMER() + "\n"));
 }
@@ -44,12 +46,7 @@ const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta 
   "Note: a heuristic, not a guarantee. A high score calls for manual review; a low one does not prove it is safe.");
 
 export function printScan(r: ScanResult, minLevel: number): void {
-  const ok = r.entries.filter((e) => e.report);
-  const errors = r.entries.filter((e) => e.error);
-  const cached = ok.filter((e) => e.fromCache).length;
-  const allowed = ok.filter((e) => e.allowed).length;
-  const metaOnly = ok.filter((e) => e.report!.metadataOnly).length;
-  const shown = ok.filter((e) => !e.allowed && LEVEL_RANK[e.report!.level] >= minLevel);
+  const { errors, cached, allowed, metaOnly, shown, injected } = summarize(r, minLevel);
 
   console.log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
   const parts = r.baseMode
@@ -67,7 +64,6 @@ export function printScan(r: ScanResult, minLevel: number): void {
       "After reviewing, run `npm-guard baseline` to accept the current state: from then on only what changes alerts.")));
   }
 
-  const injected = r.newUnanalyzed ?? [];
   if (injected.length) {
     console.log(`\n${c.red(c.bold(t(`${injected.length} dependência(s) passaram a vir de FORA do registry npm e não podem ser analisadas:`,
       `${injected.length} dependenc${injected.length === 1 ? "y now comes" : "ies now come"} from OUTSIDE the npm registry and cannot be analyzed:`)))}`);
@@ -87,21 +83,23 @@ export function printScan(r: ScanResult, minLevel: number): void {
     if (e.status === "atualizado") tags.push(t(`atualizado de ${e.prevVersion}`, `updated from ${e.prevVersion}`));
     if (e.dep.dev) tags.push("dev");
     console.log(`${color(`${L(rep.level).padEnd(6)} ${String(rep.score).padStart(3)}`)}  ${c.bold(`${rep.name}@${rep.version}`)}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
-    for (const s of rep.signals.slice(0, 4)) console.log(`        • ${s.reason}`);
-    if (rep.signals.length > 4) console.log(c.dim(t(`        … e mais ${rep.signals.length - 4} sinal(is)`, `        … and ${rep.signals.length - 4} more signal(s)`)));
+    for (const s of rep.signals.slice(0, LIMITS.reasons)) console.log(`        • ${s.reason}`);
+    const more = rep.signals.length - LIMITS.reasons;
+    if (more > 0) console.log(c.dim(t(`        … e mais ${more} sinal(is)`, `        … and ${more} more signal(s)`)));
     console.log(c.dim(`        ${t("aprovar depois de revisar", "approve after reviewing")}: npm-guard allow ${rep.name}@${rep.version}\n`));
   }
 
   if (r.skipped.length) {
     console.log(c.yellow(t(`${r.skipped.length} dependência(s) NÃO analisada(s):`, `${deps(r.skipped.length)} NOT analyzed:`)));
-    for (const s of r.skipped.slice(0, 8)) console.log(c.dim(`  ${s.name}@${s.version ?? "?"}: ${s.reason}`));
-    if (r.skipped.length > 8) console.log(c.dim(t(`  … e mais ${r.skipped.length - 8}`, `  … and ${r.skipped.length - 8} more`)));
+    for (const s of r.skipped.slice(0, LIMITS.skippedTerminal)) console.log(c.dim(`  ${s.name}@${s.version ?? "?"}: ${s.reason}`));
+    const rest = r.skipped.length - LIMITS.skippedTerminal;
+    if (rest > 0) console.log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
     console.log();
   }
   if (errors.length) {
     console.log(c.yellow(t(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`,
       `${pkgs(errors.length)} failed (network?). Run again: the ones that worked stay in the cache.`)));
-    for (const e of errors.slice(0, 5)) console.log(c.dim(`  ${e.dep.name}@${e.dep.version}: ${e.error}`));
+    for (const e of errors.slice(0, LIMITS.errors)) console.log(c.dim(`  ${e.dep.name}@${e.dep.version}: ${e.error}`));
     console.log();
   }
   console.log(c.dim(DISCLAIMER() + "\n"));
@@ -117,10 +115,7 @@ const code = (text: string) => "`" + text.replace(/[`|\r\n<>]/g, "'") + "`";
 
 /** Relatório para comentário de PR / GitHub Step Summary. O marcador permite atualizar o mesmo comentário. */
 export function renderMarkdown(r: ScanResult, minLevel: number): string {
-  const ok = r.entries.filter((e) => e.report);
-  const errors = r.entries.filter((e) => e.error);
-  const allowed = ok.filter((e) => e.allowed).length;
-  const shown = ok.filter((e) => !e.allowed && LEVEL_RANK[e.report!.level] >= minLevel);
+  const { errors, allowed, shown, injected } = summarize(r, minLevel);
   const out: string[] = ["<!-- npm-guard -->", "## 🛡️ npm-guard", ""];
 
   out.push(
@@ -132,7 +127,6 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
   if (allowed) out.push(t(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`, `${allowed} already approved in \`.npm-guard.json\`.`));
   out.push("");
 
-  const injected = r.newUnanalyzed ?? [];
   if (injected.length) {
     out.push(t(`🔴 **${injected.length} dependência(s) passaram a vir de fora do registry npm** e não podem ser analisadas:`,
       `🔴 **${deps(injected.length)} now ${injected.length === 1 ? "comes" : "come"} from outside the npm registry** and cannot be analyzed:`), "");
@@ -145,25 +139,37 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
   else {
     out.push(t(`**${shown.length} dependência(s) pedem atenção:**`, `**${deps(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:**`), "",
       t("| Risco | Pacote | Mudança | Motivos |", "| Risk | Package | Change | Reasons |"), "|---|---|---|---|");
+    // O GitHub recusa comentários com mais de 65.536 caracteres: num PR com centenas de alertas, a tabela
+    // para antes do limite e aponta para onde está a lista completa.
+    let size = out.join("\n").length;
+    let listed = 0;
     for (const e of shown) {
       const rep = e.report!;
       const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : "—";
-      const reasons = rep.signals.slice(0, 4).map((s) => esc(s.reason)).join("<br>") || "—";
-      const more = rep.signals.length > 4 ? t(`<br>… e mais ${rep.signals.length - 4}`, `<br>… and ${rep.signals.length - 4} more`) : "";
-      out.push(`| ${ICON[rep.level]} ${L(rep.level)} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`);
+      const reasons = rep.signals.slice(0, LIMITS.reasons).map((s) => esc(s.reason)).join("<br>") || "—";
+      const more = rep.signals.length > LIMITS.reasons ? t(`<br>… e mais ${rep.signals.length - LIMITS.reasons}`, `<br>… and ${rep.signals.length - LIMITS.reasons} more`) : "";
+      const row = `| ${ICON[rep.level]} ${L(rep.level)} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`;
+      if (size + row.length > LIMITS.markdownChars) break;
+      out.push(row);
+      size += row.length + 1;
+      listed++;
     }
+    const hidden = shown.length - listed;
+    if (hidden > 0)
+      out.push("", t(`… e mais **${hidden}** que não cabem num comentário: a lista completa está no log do job (e na aba Security, com a entrada \`sarif\`).`,
+        `… and **${hidden}** more that do not fit in a comment: the full list is in the job log (and in the Security tab, with the \`sarif\` input).`));
     out.push("", t("Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.",
       "After reviewing, approve with `npm-guard allow package@version` and commit `.npm-guard.json`."), "");
   }
 
   if (r.skipped.length) {
     out.push(t(`<details><summary>${r.skipped.length} dependência(s) <b>não analisada(s)</b></summary>`, `<details><summary>${deps(r.skipped.length)} <b>not analyzed</b></summary>`), "");
-    for (const s of r.skipped.slice(0, 20)) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${esc(s.reason)}`);
+    for (const s of r.skipped.slice(0, LIMITS.skippedMarkdown)) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${esc(s.reason)}`);
     out.push("", "</details>", "");
   }
   if (errors.length) {
     out.push(t(`⚠️ ${errors.length} pacote(s) com erro de rede; rode o job de novo.`, `⚠️ ${pkgs(errors.length)} failed with a network error; run the job again.`), "");
-    for (const e of errors.slice(0, 5)) out.push(`- ${code(`${e.dep.name}@${e.dep.version}`)}: ${esc(e.error ?? "")}`);
+    for (const e of errors.slice(0, LIMITS.errors)) out.push(`- ${code(`${e.dep.name}@${e.dep.version}`)}: ${esc(e.error ?? "")}`);
     out.push("");
   }
   out.push(t("<sub>Heurística, não garantia: pontuação alta pede revisão manual; baixa não prova que é seguro.</sub>",
