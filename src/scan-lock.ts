@@ -1,7 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { cacheTtlMs, loadCache, saveCache } from "./cache.js";
 import { addAllow, isAllowed, loadConfig } from "./config.js";
-import { parseLockfile, type LockDep, type SkippedDep } from "./lockfile.js";
+import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
 import { scanPackage } from "./scan.js";
 import { NEVER_BASELINE } from "./score.js";
@@ -26,6 +26,9 @@ export interface ScanResult {
   /** Total de dependências no lockfile (no modo --base, `entries` traz só as que mudaram). */
   totalInLock: number;
   baseMode: boolean;
+  /** Formato do lockfile; com yarn, `--prod` não tem como separar as devDependencies. */
+  format: LockFormat;
+  prodIgnored?: boolean;
 }
 
 export interface LockScanOptions {
@@ -115,7 +118,8 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   saveCache(cache);
 
   entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
-  return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock, baseMode };
+  return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock, baseMode, format: parsed.format,
+    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined };
 }
 
 export interface BaselineResult {

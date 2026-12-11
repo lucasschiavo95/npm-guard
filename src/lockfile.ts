@@ -9,12 +9,49 @@ export interface LockDep {
   platformSpecific: boolean;
 }
 export interface SkippedDep { name: string; version?: string; reason: string }
-export interface ParsedLock { deps: LockDep[]; skipped: SkippedDep[]; lockfileVersion: number }
+export type LockFormat = "npm" | "yarn" | "pnpm";
+export interface ParsedLock {
+  deps: LockDep[];
+  skipped: SkippedDep[];
+  lockfileVersion: number;
+  format: LockFormat;
+  /** false quando o formato não diz o que é devDependency (yarn): `--prod` não filtra nada. */
+  knowsDev: boolean;
+}
 
 const REGISTRY_PREFIX = "https://registry.npmjs.org/";
+/** registry.yarnpkg.com é um espelho do registry do npm: mesmos tarballs, mesmos hashes. */
+const REGISTRY_HOSTS = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
+
+/** Coleta as dependências sem repetir nome@versão (o mesmo pacote aparece em vários pontos da árvore). */
+class Collector {
+  deps = new Map<string, LockDep>();
+  skipped = new Map<string, SkippedDep>();
+  add(d: LockDep) {
+    const key = `${d.name}@${d.version}`;
+    const prev = this.deps.get(key);
+    if (prev) { prev.dev = prev.dev && d.dev; prev.platformSpecific = prev.platformSpecific && d.platformSpecific; return; }
+    this.deps.set(key, d);
+  }
+  skip(name: string, version: string | undefined, reason: string) {
+    this.skipped.set(`${name}@${version}|${reason}`, { name, version, reason });
+  }
+}
+
+/** Só integridade sha512 é comparada com o registry: sha1 antigo de lockfile daria divergência falsa. */
+const sha512 = (s?: string) => s?.split(/\s+/).find((x) => x.startsWith("sha512-"));
 
 export function parseLockfile(file: string): ParsedLock {
-  const lock = JSON.parse(readFileSync(file, "utf8"));
+  const text = readFileSync(file, "utf8");
+  // O formato vem do conteúdo, não do nome: a Action salva o lockfile da branch base com outro nome.
+  if (/^\s*\{/.test(text)) return parseNpmLock(text);
+  if (/^lockfileVersion:/m.test(text)) return parsePnpmLock(text);
+  if (/^# yarn lockfile v1/m.test(text) || /^__metadata:/m.test(text)) return parseYarnLock(text);
+  throw new Error("Formato de lockfile não reconhecido (aceita package-lock.json, yarn.lock e pnpm-lock.yaml).");
+}
+
+function parseNpmLock(text: string): ParsedLock {
+  const lock = JSON.parse(text);
   const lockfileVersion: number = lock.lockfileVersion ?? 1;
   const deps = new Map<string, LockDep>();
   const skipped = new Map<string, SkippedDep>();
@@ -57,5 +94,164 @@ export function parseLockfile(file: string): ParsedLock {
     throw new Error("Arquivo não parece um package-lock.json (sem 'packages' nem 'dependencies').");
   }
 
-  return { deps: [...deps.values()], skipped: [...skipped.values()], lockfileVersion };
+  return { deps: [...deps.values()], skipped: [...skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// yarn.lock e pnpm-lock.yaml: blocos "chave:" seguidos de campos indentados. Um leitor de linhas
+// basta para o que interessa (nome, versão, origem, integridade, os/cpu), sem dependência de YAML.
+
+interface Block { key: string; fields: Map<string, string>; children: Map<string, Map<string, string>> }
+
+const unquote = (s: string) => s.trim().replace(/^(["'])(.*)\1$/, "$2");
+
+/** Blocos cujo cabeçalho está na indentação `indent`, dentro do trecho dado. */
+function blocks(lines: string[], indent: number): Block[] {
+  const out: Block[] = [];
+  let cur: Block | null = null;
+  let child: Map<string, string> | null = null;
+  for (const line of lines) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    const ind = line.length - line.trimStart().length;
+    if (ind < indent) break;
+    if (ind === indent) {
+      cur = { key: line.trim().replace(/:$/, ""), fields: new Map(), children: new Map() };
+      child = null;
+      out.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    const m = line.trim().match(/^("[^"]*"|'[^']*'|[^\s:]+):?\s*(.*)$/);
+    if (!m) continue;
+    const [k, v] = [unquote(m[1]), m[2].trim()];
+    if (ind === indent + 2) {
+      cur.fields.set(k, unquote(v));
+      child = v === "" ? new Map() : null;
+      if (child) cur.children.set(k, child);
+    } else if (child && ind === indent + 4) child.set(k, unquote(v));
+  }
+  return out;
+}
+
+/** Linhas depois de "secao:" no nível 0 (até a próxima seção do nível 0). */
+function section(lines: string[], name: string): string[] {
+  const i = lines.findIndex((l) => l === `${name}:`);
+  if (i === -1) return [];
+  const rest = lines.slice(i + 1);
+  const end = rest.findIndex((l) => /^\S/.test(l));
+  return end === -1 ? rest : rest.slice(0, end);
+}
+
+/** "name@spec" → nome (com escopo) e o resto. */
+function splitSpec(spec: string): [string, string] {
+  const at = spec.indexOf("@", spec.startsWith("@") ? 1 : 0);
+  return at === -1 ? [spec, ""] : [spec.slice(0, at), spec.slice(at + 1)];
+}
+
+function parseYarnLock(text: string): ParsedLock {
+  const lines = text.split(/\r?\n/);
+  const berry = /^__metadata:/m.test(text);
+  const c = new Collector();
+  for (const b of blocks(lines, 0)) {
+    if (b.key === "__metadata") continue;
+    const firstSpec = unquote(b.key.split(/,\s*/)[0]);
+    const version = b.fields.get("version");
+    if (!version) continue;
+    if (berry) {
+      // resolution: "nome@npm:1.2.3" é do registry; workspace:, patch:, link:, git, URL… não.
+      const res = b.fields.get("resolution") ?? "";
+      const [name, rest] = splitSpec(res);
+      if (/^workspace:/.test(rest)) continue;
+      // Patch de compatibilidade embutido no próprio yarn (typescript, resolve, fsevents): o pacote original
+      // do npm aparece em outra entrada e é analisado lá.
+      if (/^patch:.*#optional!builtin</.test(rest)) continue;
+      if (!/^npm:\d/.test(rest)) { c.skip(name || splitSpec(firstSpec)[0], version, `fora do registry npm (${rest.slice(0, 70)})`); continue; }
+      c.add({ name, version: rest.slice(4), dev: false, platformSpecific: /\b(os|cpu)=/.test(b.fields.get("conditions") ?? "") });
+    } else {
+      const resolved = b.fields.get("resolved") ?? "";
+      const declared = splitSpec(firstSpec)[0];
+      if (!resolved) { c.skip(declared, version, "sem URL de origem no lockfile"); continue; }
+      if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, `fora do registry npm (${resolved.slice(0, 70)})`); continue; }
+      // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
+      const path = resolved.replace(REGISTRY_HOSTS, "").split("/-/")[0];
+      c.add({ name: decodeURIComponent(path), version, integrity: sha512(b.fields.get("integrity")), dev: false, platformSpecific: false });
+    }
+  }
+  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };
+}
+
+/** Chave de pacote do pnpm → nome e versão. v5: "/nome/1.0.0_peer"; v6: "/nome@1.0.0(peer)"; v9: "nome@1.0.0". */
+function pnpmKey(key: string, v5: boolean): [string, string] | null {
+  let k = unquote(key).replace(/^\//, "");
+  if (v5) {
+    const i = k.lastIndexOf("/");
+    if (i <= 0) return null;
+    return [k.slice(0, i), k.slice(i + 1).replace(/_.*$/, "")];
+  }
+  k = k.replace(/\(.*$/, "");
+  const [name, version] = splitSpec(k);
+  return name && version ? [name, version] : null;
+}
+
+function parsePnpmLock(text: string): ParsedLock {
+  const lines = text.split(/\r?\n/);
+  const lockfileVersion = Number(unquote(text.match(/^lockfileVersion:\s*(.+)$/m)?.[1] ?? "0")) || 0;
+  const v5 = lockfileVersion < 6;
+  const c = new Collector();
+
+  // v9 não marca dev por pacote: dev é o que só é alcançável a partir das devDependencies dos importers.
+  const prodReachable = lockfileVersion >= 9 ? pnpmProdSet(lines) : null;
+
+  for (const b of blocks(section(lines, "packages"), 2)) {
+    const nv = pnpmKey(b.key, v5);
+    if (!nv) continue;
+    const [name, version] = nv;
+    const resolution = b.fields.get("resolution") ?? "";
+    // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
+    if (/\b(tarball|commit|repo|directory|type):/.test(resolution) || !/integrity:/.test(resolution)) {
+      c.skip(name, version, `fora do registry npm (${resolution.slice(0, 70)})`);
+      continue;
+    }
+    const integrity = resolution.match(/integrity:\s*([^,}\s]+)/)?.[1];
+    const dev = prodReachable ? !prodReachable.has(`${name}@${version}`) : b.fields.get("dev") === "true";
+    c.add({ name, version, integrity: sha512(integrity), dev, platformSpecific: b.fields.has("os") || b.fields.has("cpu") });
+  }
+  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "pnpm", knowsDev: true };
+}
+
+/** pnpm v9: nome@versão de tudo que as dependências de produção dos importers alcançam (pela seção snapshots). */
+function pnpmProdSet(lines: string[]): Set<string> {
+  const graph = new Map<string, string[]>();
+  const ref = (dep: string, v: string) => (/^[^\d(]/.test(v) && v.includes("@") ? v : `${dep}@${v}`); // alias: "outro@1.0.0"
+  for (const b of blocks(section(lines, "snapshots"), 2)) {
+    const edges: string[] = [];
+    for (const kind of ["dependencies", "optionalDependencies"]) for (const [d, v] of b.children.get(kind) ?? []) edges.push(ref(d, v));
+    graph.set(unquote(b.key), edges);
+  }
+  const roots: string[] = [];
+  const imp = section(lines, "importers");
+  // importers → (projeto) → dependencies/optionalDependencies → nome → version
+  let kind = "";
+  let dep = "";
+  for (const line of imp) {
+    const ind = line.length - line.trimStart().length;
+    const t = line.trim();
+    if (ind === 4) kind = t.replace(/:$/, "");
+    else if (ind === 6) dep = unquote(t.replace(/:$/, ""));
+    else if (ind === 8 && t.startsWith("version:") && (kind === "dependencies" || kind === "optionalDependencies")) {
+      const v = unquote(t.slice("version:".length));
+      if (!v.startsWith("link:")) roots.push(ref(dep, v));
+    }
+  }
+  const seen = new Set<string>();
+  const out = new Set<string>();
+  const stack = [...roots];
+  while (stack.length) {
+    const k = stack.pop()!;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.add(k.replace(/\(.*$/, ""));
+    for (const e of graph.get(k) ?? []) stack.push(e);
+  }
+  return out;
 }

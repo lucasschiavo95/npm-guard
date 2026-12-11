@@ -8,6 +8,9 @@ import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
 import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 
+const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
+/** O primeiro lockfile que existir na pasta atual (ou package-lock.json, para a mensagem de erro). */
+const findLockfile = () => LOCKFILES.find((f) => existsSync(f)) ?? LOCKFILES[0];
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
 const program = new Command();
@@ -40,7 +43,7 @@ program
 
 program
   .command("scan [lockfile]")
-  .description("Analisa todas as dependências de um package-lock.json (padrão: ./package-lock.json)")
+  .description("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml ou yarn.lock (padrão: o que existir na pasta)")
   .option("-c, --concurrency <n>", "downloads em paralelo", "6")
   .option("--no-cache", "ignora o cache local")
   .option("--prod", "ignora devDependencies")
@@ -51,9 +54,9 @@ program
   .option("--markdown", "saída em Markdown (comentário de PR)")
   .option("--fail-on <nivel>", "sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)")
   .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean; all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; failOn?: string }) => {
-    const file = lockfile ?? "package-lock.json";
+    const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
-      console.error(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha package-lock.json (ou gere com: npm install --package-lock-only).`);
+      console.error(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`);
       process.exit(2);
     }
     if (o.base && !existsSync(o.base)) {
@@ -70,6 +73,7 @@ program
         onProgress: showProgress ? (d, t) => process.stderr.write(`\r${c.dim(`analisando ${d}/${t}`)}   `) : undefined,
       });
       if (showProgress) process.stderr.write("\r" + " ".repeat(30) + "\r");
+      if (result.prodIgnored) console.error(c.dim("Aviso: o yarn.lock não diz o que é devDependency; --prod foi ignorado e tudo foi analisado."));
 
       if (o.json) console.log(JSON.stringify(result, null, 2));
       else if (o.markdown) process.stdout.write(renderMarkdown(result, o.all ? 0 : parseLevel(o.min)));
@@ -93,7 +97,7 @@ program
   .option("--no-cache", "ignora o cache local")
   .option("--prod", "ignora devDependencies")
   .action(async (lockfile: string | undefined, o: { concurrency: string; cache: boolean; prod?: boolean }) => {
-    const file = lockfile ?? "package-lock.json";
+    const file = lockfile ?? findLockfile();
     if (!existsSync(file)) {
       console.error(`Arquivo não encontrado: ${file}`);
       process.exit(2);

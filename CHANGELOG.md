@@ -1,6 +1,8 @@
 # Changelog
 
 ## Não publicado
+- Suporte a `pnpm-lock.yaml` (v5, v6 e v9) e `yarn.lock` (yarn 1 e yarn 2+), sem dependência nova. O formato é reconhecido pelo conteúdo; sem argumento, o `scan` e a Action usam o primeiro lockfile que existir na pasta.
+- A Action passa a localizar o lockfile sozinha (a entrada `lockfile` ficou opcional).
 - Testes com reproduções de 7 ataques reais (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios/plain-crypto-js), pelo mesmo fluxo de um PR: todos dão ALTO.
 - `new module.constructor()` conta como `eval` (o truque do event-stream); `vm.runInThisContext`, `new vm.Script` e `module._compile` viram o sinal mais fraco `code-load`, porque carregadores legítimos (jiti, pirates) também usam.
 - `crypto.createDecipher(iv)` conta como decodificação: decifrar e executar no mesmo arquivo é dropper.
