@@ -93,7 +93,7 @@ export function buildReport(i: ScoreInput): Report {
   const lookalike = established ? null : findLookalike(i.packument.name);
   if (lookalike) add("typosquat", 30, t(`Nome parecido com "${lookalike}" (possível typosquatting)`, `Name close to "${lookalike}" (possible typosquatting)`));
 
-  if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", 10, `Poucos downloads semanais (${i.weeklyDownloads})`);
+  if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", 10, t(`Poucos downloads semanais (${i.weeklyDownloads})`, `Few weekly downloads (${i.weeklyDownloads})`));
 
   if (!i.meta.repository) add("no-repo", 10, t("Sem repositório declarado", "No repository declared"));
 
@@ -123,6 +123,10 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("obfuscation"))) add("obfuscation", 25, t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)"));
   else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob")))
     add("encoded-blob", 10, t("Contém blobs codificados longos (comum em tabelas de dados embutidas)", "Contains long encoded blobs (common in embedded data tables)"));
+  // Aninhamento fundo demais para o parser: o arquivo foi lido só como texto (o que o texto mostra pontua à parte).
+  // Vale pouco: código gerado (concatenações e cadeias enormes) também chega lá.
+  if (fresh(rule("too-deep")))
+    add("too-deep", 10, t("Arquivo aninhado demais para a análise por AST: verificado só como texto", "File nested too deeply for AST analysis: checked as text only"));
   if (fresh(rule("opaque-install-file")))
     add("opaque-install-file", 25, t("O script de instalação executa um arquivo que não é JavaScript legível", "The install script runs a file that is not readable JavaScript"));
   if (fresh(rule("install-file-dangerous")))
