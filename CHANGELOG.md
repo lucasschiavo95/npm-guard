@@ -1,5 +1,8 @@
 # Changelog
 
+## Não publicado
+- `node -e` em script de instalação só conta como comando perigoso se o código inline baixar, decodificar ou executar algo (rede, `child_process`, `eval`, base64…). Corrige o falso positivo do core-js (`node -e "try{require('./postinstall')}catch(e){}"`), que dava ALTO e não podia ir para o baseline.
+
 ## 0.4.9
 - Sem mudança de comportamento na ferramenta: apenas a versão publicada depois do ajuste no fluxo de publicação.
 
