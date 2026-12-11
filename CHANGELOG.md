@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.0
 - `npm test` no Node 18 virava recursão infinita (o `node --test` do Node 18 trata qualquer `test.mjs` como teste, inclusive o script que roda a suíte): o script agora se chama `scripts/run-tests.mjs` e passa a lista exata de arquivos. O CI passou a testar também Node 18 e 20, Windows e macOS.
 - **Segurança:** no modo `--base` (PR), uma dependência que passa a vir de fora do registry npm (`resolved` trocado por outra URL, git…) deixa de ser só "não analisada": alerta como risco alto no terminal, no comentário e no SARIF, e reprova o `--fail-on`. Pode ser aprovada com `npm-guard allow`.
 - Com `--fail-on`, um pacote que não pôde ser analisado (erro de rede, versão inexistente) faz o comando sair com código 2, em vez de passar em silêncio.
