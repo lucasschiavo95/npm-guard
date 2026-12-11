@@ -79,7 +79,7 @@ ALTO  100  widget@1.0.1  [atualizado de 1.0.0]
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
 - ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
-- 🔐 **Verificação de integridade do lockfile**: compara o hash do lockfile com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**.
+- 🔐 **Verificação de integridade do lockfile**: compara o hash do lockfile com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**. No PR, um pacote que passa a vir de **fora do registry** (o `resolved` trocado por uma URL própria, a chamada _lockfile injection_) também alerta e reprova o `--fail-on`.
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
 - 🔤 **Typosquatting**: compara cada nome novo com os **5 mil pacotes mais baixados** do npm (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
@@ -129,7 +129,7 @@ npm-guard scan
 | `--min <nivel>` | Nível mínimo mostrado: `baixo`, `medio` (padrão) ou `alto` |
 | `--prod` | Ignora `devDependencies` |
 | `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile |
-| `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` |
+| `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` (ou, com `--base`, um que passou a vir de fora do registry); 2 se algum pacote não pôde ser analisado |
 | `--json` / `--markdown` | Saída para outras ferramentas / comentário de PR |
 | `--sarif <arquivo>` | Também grava os alertas em SARIF (aba Security do GitHub) |
 | `-c, --concurrency <n>` | Downloads em paralelo (padrão: 6) |
@@ -287,7 +287,7 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 npm test
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 151 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 156 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 
@@ -319,7 +319,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Só analisa JavaScript** (`.js`, `.cjs`, `.mjs`). Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
-- **Dependências fora do registry npm** (git, URL, outros registries) são listadas como **não analisadas**.
+- **Dependências fora do registry npm** (git, URL, outros registries) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
 - **Validado contra reproduções, não contra os pacotes originais.** Os 7 ataques reais dos testes são reconstruídos a partir dos relatórios públicos, porque o npm já removeu os pacotes maliciosos. Num projeto real com 1.092 pacotes populares, os sinais novos de publicação e de compilação em tempo de execução não mudaram o nível de nenhum pacote legítimo.
 
 ## Roadmap

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { extractJsFiles, extractFiles, filesInScripts, verifyIntegrity } from "../dist/tarball.js";
 import { makeTgz, integrityOf } from "./_helpers.mjs";
 
@@ -49,4 +50,18 @@ test("verifyIntegrity: confere, diverge e ausente", () => {
   assert.equal(verifyIntegrity(buf, integrityOf(Buffer.from("outro"))), false);
   assert.equal(verifyIntegrity(buf, undefined), null);
   assert.equal(verifyIntegrity(buf, "sha1-abc"), null);
+});
+
+test("pasta raiz do tarball que não é package/ (os @types/* usam o nome do pacote)", () => {
+  // makeTgz põe tudo em package/: troca o nome no cabeçalho por "ms/setup.dat" e recalcula o checksum.
+  const tar = gunzipSync(makeTgz({ "setup.dat": "1" }));
+  const hdr = tar.subarray(0, 512);
+  hdr.fill(0, 0, 100);
+  hdr.write("ms/setup.dat", 0);
+  hdr.write("        ", 148);
+  let sum = 0;
+  for (const b of hdr) sum += b;
+  hdr.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
+  const { files } = extractFiles(gzipSync(tar), new Set(["setup.dat"]));
+  assert.deepEqual(files.map((f) => f.path), ["setup.dat"]);
 });

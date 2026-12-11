@@ -61,7 +61,7 @@ _Illustrative example based on one of the project's automated tests._
 - ⚡ **Local cache**: the second run takes a fraction of a second.
 - ✅ **Exact-version allowlist**: review once, approve. Bump the version and the alert comes back.
 - 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
-- 🔐 **Lockfile integrity check**: compares the lockfile hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**.
+- 🔐 **Lockfile integrity check**: compares the lockfile hash with the one published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**. On a PR, a package that starts coming from **outside the registry** (its `resolved` swapped for another URL, known as _lockfile injection_) also alerts and fails `--fail-on`.
 - 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
 - 🔤 **Typosquatting**: compares every new name with the **5,000 most downloaded** npm packages (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
@@ -111,7 +111,7 @@ npm-guard scan
 | `--min <level>` | Minimum level shown: `low`, `medium` (default) or `high` |
 | `--prod` | Ignore `devDependencies` |
 | `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile |
-| `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medium` or `high` |
+| `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medium` or `high` (or, with `--base`, one that started coming from outside the registry); 2 if some package could not be analyzed |
 | `--json` / `--markdown` | Output for other tools / PR comment |
 | `--sarif <file>` | Also writes the alerts as SARIF (GitHub Security tab) |
 | `-c, --concurrency <n>` | Parallel downloads (default: 6) |
@@ -268,7 +268,7 @@ A security tool has to be more trustworthy than what it analyzes:
 npm test
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 151 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 156 tests, covering:
 
 - **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 
@@ -300,7 +300,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **JavaScript only** (`.js`, `.cjs`, `.mjs`). Binaries and WASM are not inspected, and per-platform binary packages (`@esbuild/*`) only get their metadata analyzed.
 - **`yarn.lock` does not tell devDependencies apart**: the format does not record it, so `--prod` is ignored (with a warning). Yarn 2+ also does not store the sha512 hash, so the lockfile integrity check does not apply there.
 - **Typosquatting by edit distance only**: it compares against the 5,000 most downloaded packages and ignores popular names shorter than 5 letters to avoid false positives. More creative imitations (`plain-crypto-js` vs `crypto-js`) are not caught by this rule.
-- **Dependencies outside the npm registry** (git, URL, other registries) are listed as **not analyzed**.
+- **Dependencies outside the npm registry** (git, URL, other registries) are not analyzed. On a PR (`--base`), the ones that **started** coming from outside the registry alert as high risk; the ones already in the base are only listed.
 - **Validated against reproductions, not the original packages.** The 7 real attacks in the tests are rebuilt from public reports, because npm has removed the malicious packages. On a real project with 1,092 popular packages, the new publishing and runtime-compilation signals did not change the level of any legitimate package.
 
 ## Roadmap

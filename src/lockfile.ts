@@ -9,7 +9,13 @@ export interface LockDep {
   /** Pacote de binário por plataforma (os/cpu): só os metadados são analisados. */
   platformSpecific: boolean;
 }
-export interface SkippedDep { name: string; version?: string; reason: string }
+export interface SkippedDep {
+  name: string;
+  version?: string;
+  reason: string;
+  /** De onde viria o pacote (URL, git…; vazio se o lockfile não diz). Ausente nos embutidos no pacote pai. */
+  source?: string;
+}
 export type LockFormat = "npm" | "yarn" | "pnpm";
 export interface ParsedLock {
   deps: LockDep[];
@@ -35,8 +41,8 @@ class Collector {
     if (prev) { prev.dev = prev.dev && d.dev; prev.platformSpecific = prev.platformSpecific && d.platformSpecific; return; }
     this.deps.set(key, d);
   }
-  skip(name: string, version: string | undefined, reason: string) {
-    this.skipped.set(`${name}@${version}|${reason}`, { name, version, reason });
+  skip(name: string, version: string | undefined, reason: string, source: string) {
+    this.skipped.set(`${name}@${version}|${source}`, { name, version, reason, source });
   }
 }
 
@@ -60,11 +66,12 @@ function parseNpmLock(text: string): ParsedLock {
 
   const consider = (name: string, v: any) => {
     if (!v || !v.version || v.link) return;
-    const skip = (reason: string) => skipped.set(`${name}@${v.version}|${reason}`, { name, version: v.version, reason });
+    const skip = (reason: string, source?: string) => skipped.set(`${name}@${v.version}|${source}|${reason}`, { name, version: v.version, reason, source });
+    // Embutido: o código vem dentro do tarball do pacote pai, que é analisado.
     if (v.inBundle || v.bundled) return skip(t("embutido no pacote pai", "bundled inside its parent package"));
     const resolved: string | undefined = v.resolved;
-    if (!resolved) return skip(t("sem URL de origem no lockfile", "no source URL in the lockfile"));
-    if (!resolved.startsWith(REGISTRY_PREFIX)) return skip(outside(resolved));
+    if (!resolved) return skip(t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
+    if (!resolved.startsWith(REGISTRY_PREFIX)) return skip(outside(resolved), resolved);
 
     const key = `${name}@${v.version}`;
     const dev = v.dev === true;
@@ -167,13 +174,13 @@ function parseYarnLock(text: string): ParsedLock {
       // Patch de compatibilidade embutido no próprio yarn (typescript, resolve, fsevents): o pacote original
       // do npm aparece em outra entrada e é analisado lá.
       if (/^patch:.*#optional!builtin</.test(rest)) continue;
-      if (!/^npm:\d/.test(rest)) { c.skip(name || splitSpec(firstSpec)[0], version, outside(rest)); continue; }
+      if (!/^npm:\d/.test(rest)) { c.skip(name || splitSpec(firstSpec)[0], version, outside(rest), rest); continue; }
       c.add({ name, version: rest.slice(4), dev: false, platformSpecific: /\b(os|cpu)=/.test(b.fields.get("conditions") ?? "") });
     } else {
       const resolved = b.fields.get("resolved") ?? "";
       const declared = splitSpec(firstSpec)[0];
-      if (!resolved) { c.skip(declared, version, t("sem URL de origem no lockfile", "no source URL in the lockfile")); continue; }
-      if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, outside(resolved)); continue; }
+      if (!resolved) { c.skip(declared, version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), ""); continue; }
+      if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, outside(resolved), resolved); continue; }
       // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
       const path = resolved.replace(REGISTRY_HOSTS, "").split("/-/")[0];
       c.add({ name: decodeURIComponent(path), version, integrity: sha512(b.fields.get("integrity")), dev: false, platformSpecific: false });
@@ -211,7 +218,7 @@ function parsePnpmLock(text: string): ParsedLock {
     const resolution = b.fields.get("resolution") ?? "";
     // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
     if (/\b(tarball|commit|repo|directory|type):/.test(resolution) || !/integrity:/.test(resolution)) {
-      c.skip(name, version, outside(resolution));
+      c.skip(name, version, outside(resolution), resolution);
       continue;
     }
     const integrity = resolution.match(/integrity:\s*([^,}\s]+)/)?.[1];

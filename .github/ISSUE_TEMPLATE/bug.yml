@@ -22,6 +22,6 @@ body:
     id: ambiente
     attributes:
       label: Sistema, versão do Node e do npm-guard
-      placeholder: Windows 11, Node 22, npm-guard 0.4.1
+      placeholder: Windows 11, Node 22, npm-guard 0.4.9
     validations:
       required: true

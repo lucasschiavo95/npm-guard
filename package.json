@@ -10,6 +10,10 @@
     "malware",
     "malware-detection",
     "package-lock",
+    "yarn",
+    "pnpm",
+    "typosquatting",
+    "sarif",
     "github-action",
     "cli"
   ],

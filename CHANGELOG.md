@@ -1,6 +1,10 @@
 # Changelog
 
 ## Não publicado
+- **Segurança:** no modo `--base` (PR), uma dependência que passa a vir de fora do registry npm (`resolved` trocado por outra URL, git…) deixa de ser só "não analisada": alerta como risco alto no terminal, no comentário e no SARIF, e reprova o `--fail-on`. Pode ser aprovada com `npm-guard allow`.
+- Com `--fail-on`, um pacote que não pôde ser analisado (erro de rede, versão inexistente) faz o comando sair com código 2, em vez de passar em silêncio.
+- `--min` e `--fail-on` recusam valores desconhecidos (antes `--fail-on hgih` virava "médio" sem aviso).
+- Tarballs cuja pasta raiz não é `package/` (os `@types/*` usam o nome do pacote) agora têm os arquivos dos scripts de instalação reconhecidos.
 - Saída SARIF (`scan --sarif arquivo` e entrada `sarif` da Action): cada dependência com risco médio ou alto vira um alerta na aba Security → Code scanning, apontando a linha no lockfile, com severidade e fingerprint estável por `nome@versão`.
 - Typosquatting: a lista de nomes populares passou de ~50 para os 5 mil pacotes mais baixados do npm (dados do `npm-high-impact`, MIT), gerada por `scripts/update-popular.mjs`. Pacotes com escopo só são comparados com escopos diferentes (`@type/node` × `@types/node`). A distância de edição para de calcular depois de 2 edições e não aloca memória: 2 mil nomes em menos de 1 s.
 - Saída em inglês ou português: segue o idioma do sistema, ou `--lang pt|en` / `NPM_GUARD_LANG`. A Action ganhou a entrada `lang` (padrão: o do runner, inglês no GitHub). `--min` e `--fail-on` aceitam também `low`, `medium` e `high`. Os valores do JSON (`BAIXO`/`MÉDIO`/`ALTO`) não mudam.

@@ -35,7 +35,9 @@ export function printReport(r: Report, verbose: boolean): void {
 }
 
 const RANK = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
-export const parseLevel = (s: string): number => (/^(alto|high)$/i.test(s) ? 2 : /^(m[eé]dio|medium)$/i.test(s) ? 1 : 0);
+/** 0 = baixo, 1 = médio, 2 = alto; -1 para um valor desconhecido (o CLI recusa em vez de adivinhar). */
+export const parseLevel = (s: string): number =>
+  /^(alto|high)$/i.test(s) ? 2 : /^(m[eé]dio|medium)$/i.test(s) ? 1 : /^(baixo|low)$/i.test(s) ? 0 : -1;
 const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.",
   "Note: a heuristic, not a guarantee. A high score calls for manual review; a low one does not prove it is safe.");
 
@@ -63,7 +65,16 @@ export function printScan(r: ScanResult, minLevel: number): void {
       "After reviewing, run `npm-guard baseline` to accept the current state: from then on only what changes alerts.")));
   }
 
-  if (!shown.length) console.log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
+  const injected = r.newUnanalyzed ?? [];
+  if (injected.length) {
+    console.log(`\n${c.red(c.bold(t(`${injected.length} dependência(s) passaram a vir de FORA do registry npm e não podem ser analisadas:`,
+      `${injected.length} dependenc${injected.length === 1 ? "y now comes" : "ies now come"} from OUTSIDE the npm registry and cannot be analyzed:`)))}`);
+    for (const s of injected) console.log(`  ${c.red("•")} ${s.name}@${s.version ?? "?"}  ${c.dim(s.source || t("(sem URL de origem)", "(no source URL)"))}`);
+    console.log(c.dim(t("  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: npm-guard allow pacote@versão",
+      "  Changing a package's source in the lockfile is a classic way to inject code. If it is intended: npm-guard allow package@version")));
+  }
+  if (!shown.length && !injected.length) console.log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
+  else if (!shown.length) console.log();
   else console.log(`\n${c.bold(t(`${shown.length} pacote(s) pedem atenção:`, `${pkgs(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:`))}\n`);
 
   for (const e of shown) {
@@ -119,7 +130,16 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
   if (allowed) out.push(t(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`, `${allowed} already approved in \`.npm-guard.json\`.`));
   out.push("");
 
-  if (!shown.length) out.push(t("✅ **Nenhuma dependência pede atenção.**", "✅ **No dependency needs attention.**"), "");
+  const injected = r.newUnanalyzed ?? [];
+  if (injected.length) {
+    out.push(t(`🔴 **${injected.length} dependência(s) passaram a vir de fora do registry npm** e não podem ser analisadas:`,
+      `🔴 **${deps(injected.length)} now ${injected.length === 1 ? "comes" : "come"} from outside the npm registry** and cannot be analyzed:`), "");
+    for (const s of injected) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${code(s.source || t("sem URL de origem", "no source URL"))}`);
+    out.push("", t("Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código por um PR. Se for intencional, aprove com `npm-guard allow pacote@versão`.",
+      "Changing a package's source in the lockfile is a classic way to inject code through a PR. If it is intended, approve it with `npm-guard allow package@version`."), "");
+  }
+  if (!shown.length && !injected.length) out.push(t("✅ **Nenhuma dependência pede atenção.**", "✅ **No dependency needs attention.**"), "");
+  else if (!shown.length) { /* só as de fora do registry, já listadas acima */ }
   else {
     out.push(t(`**${shown.length} dependência(s) pedem atenção:**`, `**${deps(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:**`), "",
       t("| Risco | Pacote | Mudança | Motivos |", "| Risk | Package | Change | Reasons |"), "|---|---|---|---|");
