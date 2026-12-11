@@ -41,7 +41,7 @@ class Collector {
     if (prev) { prev.dev = prev.dev && d.dev; prev.platformSpecific = prev.platformSpecific && d.platformSpecific; return; }
     this.deps.set(key, d);
   }
-  skip(name: string, version: string | undefined, reason: string, source: string) {
+  skip(name: string, version: string | undefined, reason: string, source?: string) {
     this.skipped.set(`${name}@${version}|${source}`, { name, version, reason, source });
   }
 }
@@ -61,26 +61,16 @@ export function parseLockfile(file: string): ParsedLock {
 function parseNpmLock(text: string): ParsedLock {
   const lock = JSON.parse(text);
   const lockfileVersion: number = lock.lockfileVersion ?? 1;
-  const deps = new Map<string, LockDep>();
-  const skipped = new Map<string, SkippedDep>();
+  const c = new Collector();
 
-  const consider = (name: string, v: any) => {
+  const consider = (name: string, v: any): void => {
     if (!v || !v.version || v.link) return;
-    const skip = (reason: string, source?: string) => skipped.set(`${name}@${v.version}|${source}|${reason}`, { name, version: v.version, reason, source });
     // Embutido: o código vem dentro do tarball do pacote pai, que é analisado.
-    if (v.inBundle || v.bundled) return skip(t("embutido no pacote pai", "bundled inside its parent package"));
+    if (v.inBundle || v.bundled) return c.skip(name, v.version, t("embutido no pacote pai", "bundled inside its parent package"));
     const resolved: string | undefined = v.resolved;
-    if (!resolved) return skip(t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
-    if (!resolved.startsWith(REGISTRY_PREFIX)) return skip(outside(resolved), resolved);
-
-    const key = `${name}@${v.version}`;
-    const dev = v.dev === true;
-    const prev = deps.get(key);
-    if (prev) { prev.dev = prev.dev && dev; return; }
-    deps.set(key, {
-      name, version: v.version, integrity: v.integrity, dev,
-      platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu),
-    });
+    if (!resolved) return c.skip(name, v.version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
+    if (!resolved.startsWith(REGISTRY_PREFIX)) return c.skip(name, v.version, outside(resolved), resolved);
+    c.add({ name, version: v.version, integrity: v.integrity, dev: v.dev === true, platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu) });
   };
 
   if (lock.packages) {
@@ -103,7 +93,7 @@ function parseNpmLock(text: string): ParsedLock {
     throw new Error(t("Arquivo não parece um package-lock.json (sem 'packages' nem 'dependencies').", "File does not look like a package-lock.json (no 'packages' or 'dependencies')."));
   }
 
-  return { deps: [...deps.values()], skipped: [...skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
+  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------

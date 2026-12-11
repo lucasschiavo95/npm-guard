@@ -3,6 +3,9 @@
 ## Não publicado
 - **Segurança:** um arquivo que o parser não consegue ler deixava de ser analisado. Bastava pôr o código malicioso depois de uma expressão com centenas de parênteses aninhados para o parser estourar a pilha e o arquivo passar sem nenhum alerta. Agora, quando a árvore sintática não sai (aninhamento fundo demais, ou sintaxe que o acorn não lê, como Flow e JSX), o arquivo é analisado como texto, com os mesmos comportamentos (`child_process`, rede, `eval`, `process.env`, caminhos sensíveis, base64). O aninhamento fundo demais ganha o sinal `too-deep` (10 pontos: código gerado também chega lá) e, se for o arquivo que o script de instalação executa, `opaque-install-file`.
 - O motivo "poucos downloads semanais" e alguns detalhes do `--verbose` saíam em português mesmo com a saída em inglês.
+- Pré-releases eram comparadas como texto (`1.0.0-beta.10` antes de `1.0.0-beta.9`), o que podia escolher a versão errada como "anterior" no diff; agora seguem a ordem do semver.
+- Organização interna, sem mudança de comportamento: pesos e motivos dos sinais numa tabela única (`SIGNALS`, em `src/score.ts`); nível de risco, sua ordem e a lista de scripts de instalação definidos uma vez (`src/types.ts`); o leitor de `package-lock.json` usa o mesmo coletor dos leitores de yarn e pnpm.
+- Qualidade: o compilador roda com verificações extras (variável ou parâmetro sem uso, caminho sem retorno…) e o CI mede a cobertura dos testes, exigindo no mínimo 90% das linhas (`npm run coverage`).
 
 ## 0.5.0
 - `npm test` no Node 18 virava recursão infinita (o `node --test` do Node 18 trata qualquer `test.mjs` como teste, inclusive o script que roda a suíte): o script agora se chama `scripts/run-tests.mjs` e passa a lista exata de arquivos. O CI passou a testar também Node 18 e 20, Windows e macOS.

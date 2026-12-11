@@ -21,6 +21,7 @@ git clone https://github.com/lucasschiavo95/npm-guard.git
 cd npm-guard
 npm install
 npm test          # compila (tsc) e roda os testes
+npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+; o CI exige 90% das linhas)
 node dist/cli.js scan package-lock.json
 ```
 
@@ -32,7 +33,9 @@ node dist/cli.js scan package-lock.json
 - **Fixtures de malware são sintéticas e inertas**: imitam o padrão do ataque, usam hosts com o TLD reservado `.invalid` e nunca são executadas (veja `test/incidents.test.mjs`).
 - **Mensagens nos dois idiomas**: todo texto para o usuário passa por `t("português", "english")` (`src/i18n.ts`).
 - **Mudanças de comportamento entram no [CHANGELOG.md](CHANGELOG.md)**, na seção "Não publicado".
+- **Pesos e motivos dos sinais ficam na tabela `SIGNALS` de `src/score.ts`**; `buildReport` só decide quando cada sinal entra. Mudou um peso? Atualize também a tabela de pontuação do README.
 - Mudou uma regra de detecção ou um peso? Aumente `RULES_VERSION` em `src/cache.ts` para invalidar os resultados em cache.
+- O compilador roda com verificações extras (`noUnusedLocals`, `noImplicitReturns`…): `npm test` falha se sobrar variável ou parâmetro sem uso.
 
 ## Pull requests
 

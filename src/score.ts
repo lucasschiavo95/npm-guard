@@ -1,12 +1,100 @@
-import type { Finding, Report, Signal } from "./types.js";
-import type { Packument, VersionMeta } from "./registry.js";
+import { INSTALL_SCRIPTS, levelOf, type Finding, type Report, type Signal } from "./types.js";
+import { versionsByDate, type Packument, type VersionMeta } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
 import { t } from "./i18n.js";
 
 const DAY = 86_400_000;
 
+/**
+ * Todos os sinais num lugar só: quanto cada um vale e o motivo mostrado (português e inglês).
+ * Para mudar um peso, é aqui; a lógica de `buildReport` só decide QUANDO cada sinal entra.
+ */
+const SIGNALS = {
+  // --- Metadados ---
+  "new-package": { points: 15, reason: (days: number) => t(`Pacote criado há ${days} dias`, `Package created ${days} days ago`) },
+  typosquat: { points: 30, reason: (like: string) => t(`Nome parecido com "${like}" (possível typosquatting)`, `Name close to "${like}" (possible typosquatting)`) },
+  "low-downloads": { points: 10, reason: (n: number) => t(`Poucos downloads semanais (${n})`, `Few weekly downloads (${n})`) },
+  "no-repo": { points: 10, reason: () => t("Sem repositório declarado", "No repository declared") },
+  "install-script": { points: 25, reason: (keys: string) => t(`Script de instalação: ${keys}`, `Install script: ${keys}`) },
+  "install-script-dangerous": {
+    points: 20,
+    reason: (body: string) => t(`Script de instalação baixa/executa comandos: "${body}"`, `Install script downloads/runs commands: "${body}"`),
+  },
+  "provenance-lost": {
+    points: 30,
+    reason: (version: string, prev: string) => t(`Versão ${version} saiu sem o selo de provenance que a ${prev} tinha (publicada fora do CI?)`,
+      `Version ${version} was published without the provenance badge ${prev} had (published outside CI?)`),
+  },
+  "new-publisher": {
+    points: 15,
+    reason: (who: string) => t(`Publicada por "${who}", que nunca tinha publicado este pacote`, `Published by "${who}", who had never published this package`),
+  },
+  deprecated: { points: 5, reason: () => t("Versão marcada como deprecated", "Version marked as deprecated") },
+  "integrity-mismatch": { points: 50, reason: () => t("Hash do tarball NÃO confere com o registry", "Tarball hash does NOT match the registry") },
+  "lock-mismatch": {
+    points: 50,
+    reason: () => t("Integridade no lockfile difere da publicada no registry (lockfile adulterado?)",
+      "Lockfile integrity differs from the one published in the registry (tampered lockfile?)"),
+  },
+
+  // --- Análise estática ---
+  child_process: { points: 20, reason: () => t("Usa child_process (executa comandos no sistema)", "Uses child_process (runs system commands)") },
+  network: { points: 10, reason: () => t("Usa módulos de rede (http/net/dns…)", "Uses network modules (http/net/dns…)") },
+  eval: {
+    points: 15,
+    reason: (n: number) => t(`Executa código dinâmico (eval/new Function) em ${n} ponto(s)`, `Runs dynamic code (eval/new Function) in ${n} place(s)`),
+  },
+  "code-load": { points: 10, reason: () => t("Compila e executa código em tempo de execução (vm / module._compile)", "Compiles and runs code at runtime (vm / module._compile)") },
+  "sensitive-path": { points: 25, reason: () => t("Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)", "References sensitive files (.ssh, .npmrc, .aws…)") },
+  obfuscation: { points: 25, reason: () => t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)") },
+  "encoded-blob": {
+    points: 10,
+    reason: () => t("Contém blobs codificados longos (comum em tabelas de dados embutidas)", "Contains long encoded blobs (common in embedded data tables)"),
+  },
+  "too-deep": {
+    points: 10,
+    reason: () => t("Arquivo aninhado demais para a análise por AST: verificado só como texto", "File nested too deeply for AST analysis: checked as text only"),
+  },
+  "opaque-install-file": {
+    points: 25,
+    reason: () => t("O script de instalação executa um arquivo que não é JavaScript legível", "The install script runs a file that is not readable JavaScript"),
+  },
+  "install-file-dangerous": {
+    points: 30,
+    reason: () => t("O script de instalação executa um arquivo que baixa, decodifica ou executa comandos",
+      "The install script runs a file that downloads, decodes or runs commands"),
+  },
+  "skipped-file": {
+    points: 20,
+    reason: (n: number, changed: number) =>
+      t(`${n} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)`, `${n} JS file(s) too large to analyze (content not checked)`) +
+      (changed ? t(`; ${changed} mudou desde a versão anterior`, `; ${changed} changed since the previous version`) : ""),
+  },
+  "env-exfil": {
+    points: 25,
+    reason: () => t("Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)",
+      "Reads all of process.env or secret variables and uses the network in the same file (possible exfiltration)"),
+  },
+  "decode-exec": { points: 20, reason: () => t("Decodifica base64 e executa código no mesmo arquivo", "Decodes base64 and runs code in the same file") },
+  "decode-spawn": { points: 10, reason: () => t("Decodifica base64 e usa child_process no mesmo arquivo", "Decodes base64 and uses child_process in the same file") },
+} as const;
+
+/** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
+const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "obfuscation"] as const;
+const NEW_BEHAVIOR_POINTS = 30;
+const newBehaviorReason = (version: string, r: string) =>
+  t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
+
+type SignalId = keyof typeof SIGNALS;
+type ReasonArgs<K extends SignalId> = Parameters<(typeof SIGNALS)[K]["reason"]>;
+
+/** Pontos de um sinal (para a documentação e os testes). */
+export const signalPoints = (id: string): number | undefined =>
+  id.startsWith("new-") && (NEW_BEHAVIOR as readonly string[]).includes(id.slice(4)) ? NEW_BEHAVIOR_POINTS : SIGNALS[id as SignalId]?.points;
+
 /** Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. */
-export const NEVER_BASELINE = ["integrity-mismatch", "lock-mismatch", "typosquat", "install-script-dangerous"];
+const NEVER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch", "typosquat", "install-script-dangerous"];
+export const NEVER_BASELINE: readonly string[] = NEVER;
 
 export interface ScoreInput {
   packument: Packument;
@@ -29,7 +117,6 @@ const together = (f: Finding[], a: string, b: string[]) => {
   return f.some((x) => b.includes(x.rule) && files.has(x.file));
 };
 const count = (f: Finding[], rule: string) => f.filter((x) => x.rule === rule).length;
-const INSTALL_KEYS = ["preinstall", "install", "postinstall"];
 
 const SHELL_FETCH_EXEC = /(curl|wget|powershell|nc\s|bash\s+-c|\|\s*(sh|bash))/i;
 /** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
@@ -38,6 +125,12 @@ const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;
 const INLINE_RISK = /(child_process|\b(exec|execSync|spawn|spawnSync|eval|Function|fetch|atob)\s*\(|require\(\s*['"](https?|net|dns|tls|dgram|child_process)['"]|https?:\/\/|base64)/i;
 export function dangerousInstallScript(body: string): boolean {
   return SHELL_FETCH_EXEC.test(body) || (NODE_INLINE.test(body) && INLINE_RISK.test(body));
+}
+
+/** Cria o sinal `id` com os pontos e o motivo da tabela. */
+function signal<K extends SignalId>(id: K, ...args: ReasonArgs<K>): Signal {
+  const def = SIGNALS[id];
+  return { id, points: def.points, reason: (def.reason as (...a: ReasonArgs<K>) => string)(...args) };
 }
 
 const major = (v: string) => v.split(".")[0];
@@ -49,32 +142,27 @@ const hasProvenance = (m?: VersionMeta) => !!m?.dist?.attestations;
  * tinha publicado o pacote. Compara só com versões da mesma linha principal (1.x com 1.x): uma
  * linha antiga mantida à mão, sem provenance, não é alarme.
  */
-export function publishSignals(p: Packument, version: string, meta: VersionMeta) {
-  const out: { id: string; points: number; reason: string }[] = [];
-  const at = Date.parse(p.time?.[version] ?? "");
-  if (!Number.isFinite(at)) return out;
-  const earlier = Object.keys(p.versions ?? {})
-    .filter((v) => v !== version && Date.parse(p.time[v] ?? "") < at)
-    .sort((a, b) => Date.parse(p.time[a]) - Date.parse(p.time[b]));
+export function publishSignals(p: Packument, version: string, meta: VersionMeta): Signal[] {
+  const out: Signal[] = [];
+  const ordered = versionsByDate(p);
+  const i = ordered.indexOf(version);
+  if (i === -1) return out;
+  const earlier = ordered.slice(0, i);
   const sameLine = earlier.filter((v) => major(v) === major(version));
   const prev = sameLine.length ? p.versions[sameLine[sameLine.length - 1]] : undefined;
   const signed = hasProvenance(meta);
 
-  if (!signed && hasProvenance(prev))
-    out.push({ id: "provenance-lost", points: 30, reason: t(`Versão ${version} saiu sem o selo de provenance que a ${prev!.version} tinha (publicada fora do CI?)`,
-      `Version ${version} was published without the provenance badge ${prev!.version} had (published outside CI?)`) });
+  if (!signed && prev && hasProvenance(prev)) out.push(signal("provenance-lost", version, prev.version));
 
   const who = meta._npmUser?.name;
   const publishers = new Set(earlier.map((v) => p.versions[v]._npmUser?.name).filter(Boolean));
-  if (!signed && who && earlier.length >= 2 && publishers.size && !publishers.has(who))
-    out.push({ id: "new-publisher", points: 15, reason: t(`Publicada por "${who}", que nunca tinha publicado este pacote`, `Published by "${who}", who had never published this package`) });
+  if (!signed && who && earlier.length >= 2 && publishers.size && !publishers.has(who)) out.push(signal("new-publisher", who));
   return out;
 }
 
 export function buildReport(i: ScoreInput): Report {
   const s: Signal[] = [];
-  const add = (id: string, points: number, reason: string) => s.push({ id, points, reason });
-  const now = Date.now();
+  const add = <K extends SignalId>(id: K, ...args: ReasonArgs<K>) => s.push(signal(id, ...args));
   const cur = i.findings;
   const prev = i.prevFindings;
 
@@ -84,88 +172,73 @@ export function buildReport(i: ScoreInput): Report {
   const rule = (r: string) => (f: Finding[]) => has(f, r);
 
   // --- Metadados ---
-  const created = Date.parse(i.packument.time.created);
-  const ageDays = (now - created) / DAY;
-  if (ageDays < 30) add("new-package", 15, t(`Pacote criado há ${Math.floor(ageDays)} dias`, `Package created ${Math.floor(ageDays)} days ago`));
+  const ageDays = (Date.now() - Date.parse(i.packument.time.created)) / DAY;
+  if (ageDays < 30) add("new-package", Math.floor(ageDays));
 
   // Typosquat é um nome NOVO imitando um famoso: pacote antigo ou muito baixado é só um nome parecido (color, preact…).
   const established = ageDays > 730 || (i.weeklyDownloads ?? 0) >= 50_000;
   const lookalike = established ? null : findLookalike(i.packument.name);
-  if (lookalike) add("typosquat", 30, t(`Nome parecido com "${lookalike}" (possível typosquatting)`, `Name close to "${lookalike}" (possible typosquatting)`));
+  if (lookalike) add("typosquat", lookalike);
 
-  if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", 10, t(`Poucos downloads semanais (${i.weeklyDownloads})`, `Few weekly downloads (${i.weeklyDownloads})`));
+  if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", i.weeklyDownloads);
+  if (!i.meta.repository) add("no-repo");
 
-  if (!i.meta.repository) add("no-repo", 10, t("Sem repositório declarado", "No repository declared"));
-
-  const installScripts = INSTALL_KEYS.filter((k) => i.meta.scripts?.[k]);
+  const installScripts = INSTALL_SCRIPTS.filter((k) => i.meta.scripts?.[k]);
   if (installScripts.length) {
     const body = installScripts.map((k) => i.meta.scripts![k]).join(" ");
-    const prevBody = i.prevMeta ? INSTALL_KEYS.map((k) => i.prevMeta!.scripts?.[k] ?? "").filter(Boolean).join(" ") : null;
-    if (prevBody !== body) add("install-script", 25, t(`Script de instalação: ${installScripts.join(", ")}`, `Install script: ${installScripts.join(", ")}`));
-    if (dangerousInstallScript(body))
-      add("install-script-dangerous", 20, t(`Script de instalação baixa/executa comandos: "${body.slice(0, 80)}"`, `Install script downloads/runs commands: "${body.slice(0, 80)}"`));
+    const prevBody = i.prevMeta ? INSTALL_SCRIPTS.map((k) => i.prevMeta!.scripts?.[k] ?? "").filter(Boolean).join(" ") : null;
+    if (prevBody !== body) add("install-script", installScripts.join(", "));
+    if (dangerousInstallScript(body)) add("install-script-dangerous", body.slice(0, 80));
   }
 
-  for (const x of publishSignals(i.packument, i.version, i.meta)) add(x.id, x.points, x.reason);
+  s.push(...publishSignals(i.packument, i.version, i.meta));
 
-  if (i.meta.deprecated) add("deprecated", 5, t("Versão marcada como deprecated", "Version marked as deprecated"));
-  if (i.integrityOk === false) add("integrity-mismatch", 50, t("Hash do tarball NÃO confere com o registry", "Tarball hash does NOT match the registry"));
-  if (i.lockIntegrity && i.meta.dist.integrity && i.lockIntegrity !== i.meta.dist.integrity)
-    add("lock-mismatch", 50, t("Integridade no lockfile difere da publicada no registry (lockfile adulterado?)", "Lockfile integrity differs from the one published in the registry (tampered lockfile?)"));
+  if (i.meta.deprecated) add("deprecated");
+  if (i.integrityOk === false) add("integrity-mismatch");
+  if (i.lockIntegrity && i.meta.dist.integrity && i.lockIntegrity !== i.meta.dist.integrity) add("lock-mismatch");
 
   // --- Análise estática ---
-  if (fresh(rule("child_process"))) add("child_process", 20, t("Usa child_process (executa comandos no sistema)", "Uses child_process (runs system commands)"));
-  if (fresh(rule("network"))) add("network", 10, t("Usa módulos de rede (http/net/dns…)", "Uses network modules (http/net/dns…)"));
-  if (fresh(rule("eval"))) add("eval", 15, t(`Executa código dinâmico (eval/new Function) em ${count(cur, "eval")} ponto(s)`, `Runs dynamic code (eval/new Function) in ${count(cur, "eval")} place(s)`));
-  if (!has(cur, "eval") && fresh(rule("code-load")))
-    add("code-load", 10, t("Compila e executa código em tempo de execução (vm / module._compile)", "Compiles and runs code at runtime (vm / module._compile)"));
-  if (fresh(rule("sensitive-path"))) add("sensitive-path", 25, t("Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)", "References sensitive files (.ssh, .npmrc, .aws…)"));
-  if (fresh(rule("obfuscation"))) add("obfuscation", 25, t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)"));
-  else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob")))
-    add("encoded-blob", 10, t("Contém blobs codificados longos (comum em tabelas de dados embutidas)", "Contains long encoded blobs (common in embedded data tables)"));
+  if (fresh(rule("child_process"))) add("child_process");
+  if (fresh(rule("network"))) add("network");
+  if (fresh(rule("eval"))) add("eval", count(cur, "eval"));
+  if (!has(cur, "eval") && fresh(rule("code-load"))) add("code-load");
+  if (fresh(rule("sensitive-path"))) add("sensitive-path");
+  if (fresh(rule("obfuscation"))) add("obfuscation");
+  else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob"))) add("encoded-blob");
   // Aninhamento fundo demais para o parser: o arquivo foi lido só como texto (o que o texto mostra pontua à parte).
   // Vale pouco: código gerado (concatenações e cadeias enormes) também chega lá.
-  if (fresh(rule("too-deep")))
-    add("too-deep", 10, t("Arquivo aninhado demais para a análise por AST: verificado só como texto", "File nested too deeply for AST analysis: checked as text only"));
-  if (fresh(rule("opaque-install-file")))
-    add("opaque-install-file", 25, t("O script de instalação executa um arquivo que não é JavaScript legível", "The install script runs a file that is not readable JavaScript"));
-  if (fresh(rule("install-file-dangerous")))
-    add("install-file-dangerous", 30, t("O script de instalação executa um arquivo que baixa, decodifica ou executa comandos", "The install script runs a file that downloads, decodes or runs commands"));
+  if (fresh(rule("too-deep"))) add("too-deep");
+  if (fresh(rule("opaque-install-file"))) add("opaque-install-file");
+  if (fresh(rule("install-file-dangerous"))) add("install-file-dangerous");
+
   // Arquivo grande demais para analisar: no diff, pontua se for novo OU se o conteúdo mudou (hash diferente);
   // senão um ataque escondido num arquivo grande que o pacote já publicava passaria sem alerta.
-  const skippedCur = cur.filter((x) => x.rule === "skipped-file");
   const unchanged = (x: Finding) => !!prev?.some((p) => p.rule === "skipped-file" && p.file === x.file && p.hash === x.hash);
-  const skippedNew = skippedCur.filter((x) => !unchanged(x));
+  const skippedNew = cur.filter((x) => x.rule === "skipped-file" && !unchanged(x));
   if (skippedNew.length) {
     const changed = prev ? skippedNew.filter((x) => prev.some((p) => p.rule === "skipped-file" && p.file === x.file)).length : 0;
-    add("skipped-file", 20, t(`${skippedNew.length} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)`,
-      `${skippedNew.length} JS file(s) too large to analyze (content not checked)`) +
-      (changed ? t(`; ${changed} mudou desde a versão anterior`, `; ${changed} changed since the previous version`) : ""));
+    add("skipped-file", skippedNew.length, changed);
   }
-  if (fresh((f) => together(f, "env-bulk", ["network"])))
-    add("env-exfil", 25, t("Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)", "Reads all of process.env or secret variables and uses the network in the same file (possible exfiltration)"));
+
+  if (fresh((f) => together(f, "env-bulk", ["network"]))) add("env-exfil");
   // base64 + eval, ou base64 passado direto a exec/spawn: o padrão clássico de dropper.
   // base64 e child_process só convivendo no mesmo arquivo é comum em ferramentas legítimas (typescript, esbuild…): vale menos.
-  if (fresh((f) => together(f, "base64-decode", ["eval", "decode-exec-direct"])))
-    add("decode-exec", 20, t("Decodifica base64 e executa código no mesmo arquivo", "Decodes base64 and runs code in the same file"));
-  else if (fresh((f) => together(f, "base64-decode", ["child_process"])))
-    add("decode-spawn", 10, t("Decodifica base64 e usa child_process no mesmo arquivo", "Decodes base64 and uses child_process in the same file"));
+  if (fresh((f) => together(f, "base64-decode", ["eval", "decode-exec-direct"]))) add("decode-exec");
+  else if (fresh((f) => together(f, "base64-decode", ["child_process"]))) add("decode-spawn");
 
   // --- Diff entre versões ---
   if (prev) {
-    for (const r of ["child_process", "network", "sensitive-path", "obfuscation"] as const) {
-      if (has(cur, r) && !has(prev, r)) add(`new-${r}`, 30, t(`Versão ${i.version} passou a usar "${r}", o que a anterior não fazia`, `Version ${i.version} started using "${r}", which the previous one did not`));
+    for (const r of NEW_BEHAVIOR) {
+      if (has(cur, r) && !has(prev, r)) s.push({ id: `new-${r}`, points: NEW_BEHAVIOR_POINTS, reason: newBehaviorReason(i.version, r) });
     }
   }
 
   const score = Math.min(100, s.reduce((a, x) => a + x.points, 0));
-  const level = score >= 50 ? "ALTO" : score >= 25 ? "MÉDIO" : "BAIXO";
-
   return {
     name: i.packument.name,
     version: i.version,
     score,
-    level,
+    level: levelOf(score),
     signals: s.sort((a, b) => b.points - a.points),
     findings: i.findings,
     filesScanned: i.filesScanned,

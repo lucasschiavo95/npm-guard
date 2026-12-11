@@ -18,7 +18,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm test # compila e roda a suíte de testes
+      - run: npm run coverage # compila, roda a suíte e falha se a cobertura cair abaixo dos limites
 
   # O package.json promete Node 18+, e a ferramenta roda em máquinas de desenvolvedores (Windows e macOS também).
   compat:

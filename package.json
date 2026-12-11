@@ -43,6 +43,7 @@
     "dev": "tsx src/cli.ts",
     "check": "tsc --noEmit",
     "test": "npm run build && node scripts/run-tests.mjs",
+    "coverage": "npm run build && node scripts/run-tests.mjs --coverage",
     "prepublishOnly": "npm test"
   },
   "engines": {

@@ -8,7 +8,8 @@ export interface SourceFile {
   content: string;
 }
 
-const SCAN_EXT = /\.(c|m)?js$/i;
+/** Arquivos JavaScript: os únicos lidos por padrão (além dos que os scripts de instalação executam). */
+export const JS_FILE = /\.(c|m)?js$/i;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
@@ -97,7 +98,7 @@ export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extra
     longName = paxPath = null;
 
     if (type === "0" || type === "\0") {
-      if (SCAN_EXT.test(path) || extra.has(path)) {
+      if (JS_FILE.test(path) || extra.has(path)) {
         if (size <= MAX_FILE_BYTES) files.push({ path, content: data.toString("utf8") });
         else skipped.push({ path, size, hash: createHash("sha256").update(data).digest("hex") });
       }

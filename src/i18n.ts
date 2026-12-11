@@ -1,3 +1,5 @@
+import type { Level } from "./types.js";
+
 /**
  * Idioma da saída: português ou inglês. Ordem: setLang() (opção --lang), NPM_GUARD_LANG, LC_ALL /
  * LC_MESSAGES / LANG e, por último, o idioma do sistema (Intl): no Windows as variáveis de locale
@@ -34,5 +36,5 @@ export function setLang(l: string): boolean {
 export const t = (pt: string, en: string): string => (current === "en" ? en : pt);
 
 /** Nível de risco para exibição (o valor interno, inclusive no JSON, continua BAIXO/MÉDIO/ALTO). */
-export const levelLabel = (level: "BAIXO" | "MÉDIO" | "ALTO"): string =>
+export const levelLabel = (level: Level): string =>
   current === "en" ? { BAIXO: "LOW", "MÉDIO": "MEDIUM", ALTO: "HIGH" }[level] : level;
