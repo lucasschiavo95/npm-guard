@@ -362,7 +362,7 @@ Issues e pull requests são bem-vindos. O que mais ajuda:
 - **Padrões de ataque** que o analisador não reconhece, descritos em relatórios públicos.
 - **Lista de nomes populares**: para atualizar, rode `npm run build && node scripts/update-popular.mjs`.
 
-Antes de abrir um PR, rode `npm test`.
+Antes de abrir um PR, rode `npm test`. Detalhes e regras do projeto no [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licença
 
