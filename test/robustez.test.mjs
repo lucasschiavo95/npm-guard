@@ -1,0 +1,261 @@
+// Entradas que não deveriam derrubar nem enganar o scan: allowlist editada à mão, pacotes com nomes de
+// propriedades do JavaScript, lockfiles em formato não suportado, registry que trava e PRs com centenas de alertas.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { analyzeFile } from "../dist/analyzer.js";
+import { addAllow, isAllowed, loadConfig } from "../dist/config.js";
+import { fetchRetry } from "../dist/http.js";
+import { parseLockfile } from "../dist/lockfile.js";
+import { renderMarkdown } from "../dist/report.js";
+import { classify, scanLockfile } from "../dist/scan-lock.js";
+import { TAMPER_SIGNALS, NEVER_BASELINE, signalPoints } from "../dist/score.js";
+import { LIMITS, summarize } from "../dist/summary.js";
+import { installFakeRegistry, lockEntry } from "./_helpers.mjs";
+
+process.env.NPM_GUARD_CACHE_DIR = mkdtempSync(join(tmpdir(), "ng-cache-"));
+const tmp = () => mkdtempSync(join(tmpdir(), "ng-rob-"));
+const writeCfg = (dir, value) => writeFileSync(join(dir, ".npm-guard.json"), typeof value === "string" ? value : JSON.stringify(value));
+
+// ---------------------------------------------------------------------------------------------- allowlist
+
+test("allowlist: versão escrita como texto aprova só aquela versão exata", () => {
+  const dir = tmp();
+  writeCfg(dir, { allow: { lodash: "4.17.21" } });
+  const cfg = loadConfig(dir);
+  assert.equal(isAllowed(cfg, "lodash", "4.17.21"), true);
+  // Antes, "4.17.21".includes(v) aprovava também estas:
+  for (const v of ["4.17.2", "7.2", "17", "1"]) assert.equal(isAllowed(cfg, "lodash", v), false, v);
+});
+
+test("allowlist: formato inválido é recusado com o nome do pacote", () => {
+  const dir = tmp();
+  writeCfg(dir, { allow: { lodash: [4] } });
+  assert.throws(() => loadConfig(dir), /"lodash"/);
+  writeCfg(dir, { allow: ["lodash@1.0.0"] });
+  assert.throws(() => loadConfig(dir), /"allow" deve ser um objeto/);
+  writeCfg(dir, "{ allow: ");
+  assert.throws(() => loadConfig(dir), /não é um JSON válido/);
+  assert.throws(() => addAllow(dir, [{ name: "x", version: "1.0.0" }]), /não é um JSON válido/, "não sobrescreve um arquivo quebrado");
+});
+
+test("allowlist: nomes como constructor e toString não caem no protótipo", () => {
+  const dir = tmp();
+  const cfg = loadConfig(dir);
+  for (const name of ["constructor", "toString", "__proto__", "hasOwnProperty"]) assert.equal(isAllowed(cfg, name, "1.0.0"), false, name);
+  addAllow(dir, [{ name: "constructor", version: "0.0.6" }, { name: "toString", version: "1.0.0" }]);
+  const again = loadConfig(dir);
+  assert.equal(isAllowed(again, "constructor", "0.0.6"), true);
+  assert.equal(isAllowed(again, "constructor", "0.0.7"), false);
+  assert.equal(isAllowed(again, "toString", "1.0.0"), true);
+});
+
+test("allowlist: addAllow mantém as outras chaves do arquivo e não duplica versões", () => {
+  const dir = tmp();
+  writeCfg(dir, { $comment: "revisado por fulano", allow: { a: "1.0.0" } });
+  addAllow(dir, [{ name: "a", version: "1.0.0" }, { name: "a", version: "1.1.0" }]);
+  const saved = JSON.parse(readFileSync(join(dir, ".npm-guard.json"), "utf8"));
+  assert.equal(saved.$comment, "revisado por fulano");
+  assert.deepEqual(saved.allow, { a: ["1.0.0", "1.1.0"] });
+});
+
+// ---------------------------------------------------------------------------------------------- lockfile
+
+test("bun.lock: mensagem clara em vez de erro de JSON", () => {
+  const dir = tmp();
+  for (const name of ["bun.lock", "bun.lockb"]) {
+    const f = join(dir, name);
+    writeFileSync(f, '{\n  "lockfileVersion": 1,\n  "workspaces": { "": { "name": "x", }, },\n}\n'); // JSONC, com vírgulas sobrando
+    assert.throws(() => parseLockfile(f), /bun\.lock ainda não é suportado.*npm install --package-lock-only/);
+  }
+});
+
+test("package-lock.json quebrado: diz que o JSON é inválido", () => {
+  const f = join(tmp(), "package-lock.json");
+  writeFileSync(f, '{ "lockfileVersion": 3, "packages": { ');
+  assert.throws(() => parseLockfile(f), /O lockfile não é um JSON válido/);
+});
+
+// ---------------------------------------------------------------------------------------------- classify
+
+const dep = (name, version) => ({ name, version, dev: false });
+
+test("classify: novo, igual, atualizado (comparando com a maior versão anterior) e primeiro scan", () => {
+  const snap = new Map([["a", ["1.0.0"]], ["b", ["1.0.0", "2.0.0-beta.10", "2.0.0-beta.9"]]]);
+  const [a, b, c] = classify([dep("a", "1.0.0"), dep("b", "2.0.0"), dep("c", "1.0.0")], snap);
+  assert.equal(a.status, "igual");
+  assert.equal(b.status, "atualizado");
+  assert.equal(b.prevVersion, "2.0.0-beta.10");
+  assert.equal(c.status, "novo");
+  assert.deepEqual(classify([dep("a", "1.0.0")], undefined).map((e) => e.status), ["primeiro-scan"]);
+});
+
+test("classify: pacote chamado constructor é novo, não um método do objeto", () => {
+  const [e] = classify([dep("constructor", "0.0.6")], new Map([["other", ["1.0.0"]]]));
+  assert.equal(e.status, "novo");
+});
+
+// ---------------------------------------------------------------------------------------------- scan
+
+test("scan: lockfile com os pacotes constructor e toString não derruba o scan (nem no segundo scan)", async () => {
+  const reg = installFakeRegistry({
+    constructor: { "0.0.6": { files: { "index.js": "module.exports = function C() {};" } } },
+    toString: { "1.0.0": { files: { "index.js": "module.exports = String;" } } },
+  });
+  try {
+    const dir = tmp();
+    const file = join(dir, "package-lock.json");
+    const lock = (v) => JSON.stringify({ lockfileVersion: 3, packages: { "": {},
+      ...lockEntry("constructor", v, { integrity: reg.integrity("constructor", "0.0.6") }),
+      ...lockEntry("toString", "1.0.0", { integrity: reg.integrity("toString", "1.0.0") }) } });
+    writeFileSync(file, lock("0.0.6"));
+    const opts = { concurrency: 2, useCache: true, prodOnly: false };
+    const first = await scanLockfile(file, opts);
+    assert.deepEqual(first.entries.map((e) => e.error), [undefined, undefined]);
+    assert.ok(first.entries.every((e) => e.status === "primeiro-scan"));
+    const second = await scanLockfile(file, opts); // agora com o snapshot do scan anterior
+    assert.ok(second.entries.every((e) => e.status === "igual" && !e.error));
+  } finally {
+    reg.restore();
+  }
+});
+
+// ---------------------------------------------------------------------------------------------- rede
+
+test("fetchRetry: um registry que não responde estoura o tempo em vez de travar o CI", async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (_url, init) => {
+    calls++;
+    return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+  };
+  // O timer do AbortSignal.timeout não segura o processo vivo; na vida real, o socket aberto segura.
+  const keepAlive = setInterval(() => {}, 1000);
+  try {
+    const start = Date.now();
+    await assert.rejects(fetchRetry("https://registry.npmjs.org/slow", 2, 50), /timeout \(0\.05 s\): https:\/\/registry\.npmjs\.org\/slow/);
+    assert.equal(calls, 2, "tenta de novo depois do timeout");
+    assert.ok(Date.now() - start < 3000);
+  } finally {
+    globalThis.fetch = original;
+    clearInterval(keepAlive);
+  }
+});
+
+test("fetchRetry: repete em 5xx e devolve a resposta boa", async () => {
+  const original = globalThis.fetch;
+  const statuses = [503, 200];
+  globalThis.fetch = async () => new Response("ok", { status: statuses.shift() });
+  try {
+    const res = await fetchRetry("https://registry.npmjs.org/x", 3, 1000);
+    assert.equal(res.status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+// ---------------------------------------------------------------------------------------------- saídas
+
+const report = (name, level, score) => ({
+  name, version: "1.0.0", score, level, findings: [], filesScanned: 1,
+  signals: Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, points: 5, reason: `motivo ${i} `.repeat(12) })),
+});
+const entry = (name, level, score, extra = {}) =>
+  ({ dep: { name, version: "1.0.0", dev: false }, status: "novo", fromCache: false, allowed: false, report: report(name, level, score), ...extra });
+
+test("summarize: separa erros, cache, aprovados e o que pede atenção", () => {
+  const r = { lockfile: "x", totalInLock: 5, baseMode: false, skipped: [], entries: [
+    entry("alto", "ALTO", 80),
+    entry("medio", "MÉDIO", 30, { fromCache: true }),
+    entry("baixo", "BAIXO", 0),
+    entry("aprovado", "ALTO", 90, { allowed: true }),
+    { dep: { name: "falhou", version: "1.0.0", dev: false }, status: "novo", fromCache: false, allowed: false, error: "HTTP 500" },
+  ], newUnanalyzed: [{ name: "inj", version: "1.0.0", reason: "x", source: "https://evil.invalid/x.tgz" }] };
+  const s = summarize(r, 1);
+  assert.equal(s.ok.length, 4);
+  assert.deepEqual(s.errors.map((e) => e.dep.name), ["falhou"]);
+  assert.equal(s.cached, 1);
+  assert.equal(s.allowed, 1);
+  assert.deepEqual(s.shown.map((e) => e.dep.name), ["alto", "medio"]);
+  assert.deepEqual(s.injected.map((d) => d.name), ["inj"]);
+  assert.deepEqual(summarize(r, 2).shown.map((e) => e.dep.name), ["alto"]);
+});
+
+test("comentário de PR com centenas de alertas fica abaixo do limite do GitHub e diz quantos ficaram de fora", () => {
+  const entries = Array.from({ length: 600 }, (_, i) => entry(`pacote-${String(i).padStart(3, "0")}`, "ALTO", 70));
+  const md = renderMarkdown({ lockfile: "x", totalInLock: 600, baseMode: true, skipped: [], entries }, 1);
+  assert.ok(md.length < 65_536, `${md.length} caracteres`);
+  const rows = md.split("\n").filter((l) => l.startsWith("| 🔴")).length;
+  assert.ok(rows > 50 && rows < 600, `${rows} linhas`);
+  assert.match(md, new RegExp(`… e mais \\*\\*${600 - rows}\\*\\* que não cabem num comentário`));
+  assert.match(md, /npm-guard allow/, "as instruções depois da tabela continuam lá");
+});
+
+test("comentário de PR pequeno: sem a linha de cortados", () => {
+  const md = renderMarkdown({ lockfile: "x", totalInLock: 3, baseMode: true, skipped: [], entries: [entry("a", "ALTO", 70)] }, 1);
+  assert.ok(!md.includes("não cabem num comentário"));
+  assert.ok(LIMITS.markdownChars < 65_536);
+});
+
+test("sinais de adulteração: existem na tabela, nunca vão para o baseline", () => {
+  assert.deepEqual([...TAMPER_SIGNALS].sort(), ["integrity-mismatch", "lock-mismatch"]);
+  for (const id of TAMPER_SIGNALS) {
+    assert.ok(signalPoints(id) !== undefined, id);
+    assert.ok(NEVER_BASELINE.includes(id), id);
+  }
+});
+
+// ---------------------------------------------------------------------------------------------- comentário (action.yml)
+
+const { postComment, MARKER } = createRequire(import.meta.url)("../scripts/pr-comment.cjs");
+
+function fakeGithub(existing) {
+  const calls = [];
+  const issues = {
+    listComments: "listComments",
+    updateComment: async (args) => calls.push(["update", args]),
+    createComment: async (args) => calls.push(["create", args]),
+  };
+  return { calls, github: { rest: { issues }, paginate: async (fn, args) => { calls.push(["list", fn, args.issue_number]); return existing; } } };
+}
+const context = { repo: { owner: "o", repo: "r" }, payload: { pull_request: { number: 7 } } };
+const reportFile = (body) => { const f = join(tmp(), "report.md"); writeFileSync(f, body); return f; };
+
+test("comentário do PR: cria quando não há um do bot", async () => {
+  const { github, calls } = fakeGithub([{ id: 1, user: { type: "User" }, body: `citando ${MARKER}` }]);
+  assert.equal(await postComment({ github, context, file: reportFile(`${MARKER}\nnovo`) }), "created");
+  assert.deepEqual(calls.at(-1), ["create", { owner: "o", repo: "r", issue_number: 7, body: `${MARKER}\nnovo` }]);
+});
+
+test("comentário do PR: atualiza o comentário do bot em vez de criar outro", async () => {
+  const { github, calls } = fakeGithub([{ id: 1, user: { type: "Bot" }, body: "outro bot" }, { id: 2, user: { type: "Bot" }, body: `${MARKER}\nvelho` }, { id: 3, user: null, body: null }]);
+  assert.equal(await postComment({ github, context, file: reportFile(`${MARKER}\nnovo`) }), "updated");
+  assert.deepEqual(calls.at(-1), ["update", { owner: "o", repo: "r", comment_id: 2, body: `${MARKER}\nnovo` }]);
+});
+
+test("comentário do PR: relatório vazio ou ausente não comenta", async () => {
+  const { github, calls } = fakeGithub([]);
+  assert.equal(await postComment({ github, context, file: reportFile("") }), "skipped");
+  assert.equal(await postComment({ github, context, file: join(tmp(), "nao-existe.md") }), "skipped");
+  assert.equal(await postComment({ github, context, file: undefined }), "skipped");
+  assert.equal(calls.length, 0);
+});
+
+test("o marcador do script é o mesmo que o relatório escreve", () => {
+  assert.ok(renderMarkdown({ lockfile: "x", totalInLock: 0, baseMode: true, skipped: [], entries: [] }, 1).startsWith(MARKER));
+});
+
+// ---------------------------------------------------------------------------------------------- análise por texto
+
+test("arquivo não parseável: as ocorrências achadas no texto trazem a linha", () => {
+  const content = ["// JSX: o acorn não lê", "const el = <div />;", "", "require('child_process').exec(x);", "fetch(url, { body: JSON.stringify(process.env) });"].join("\n");
+  const found = analyzeFile({ path: "a.js", content });
+  assert.ok(found.some((f) => f.rule === "unparseable"));
+  const line = (rule) => found.find((f) => f.rule === rule)?.line;
+  assert.equal(line("child_process"), 4);
+  assert.equal(line("network"), 5);
+  assert.equal(line("env-bulk"), 5);
+});

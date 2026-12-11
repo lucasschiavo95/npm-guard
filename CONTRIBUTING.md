@@ -35,6 +35,7 @@ node dist/cli.js scan package-lock.json
 - **Mudanças de comportamento entram no [CHANGELOG.md](CHANGELOG.md)**, na seção "Não publicado".
 - **Pesos e motivos dos sinais ficam na tabela `SIGNALS` de `src/score.ts`**; `buildReport` só decide quando cada sinal entra. Mudou um peso? Atualize também a tabela de pontuação do README.
 - Mudou uma regra de detecção ou um peso? Aumente `RULES_VERSION` em `src/cache.ts` para invalidar os resultados em cache.
+- **Quanto cada saída mostra** (motivos por pacote, ocorrências, tamanho do comentário de PR…) fica em `LIMITS`, em `src/summary.ts`; o que terminal, Markdown e SARIF listam vem de `summarize()`, para as três concordarem.
 - O compilador roda com verificações extras (`noUnusedLocals`, `noImplicitReturns`…): `npm test` falha se sobrar variável ou parâmetro sem uso.
 
 ## Pull requests

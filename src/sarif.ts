@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import type { ScanResult } from "./scan-lock.js";
 import type { Level } from "./types.js";
+import { summarize } from "./summary.js";
 import { t } from "./i18n.js";
 
 /**
@@ -36,8 +37,8 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
   try { lines = readFileSync(r.lockfile, "utf8").split(/\r?\n/); } catch { /* sem linhas: aponta para a linha 1 */ }
   const uri = relative(cwd, r.lockfile).split("\\").join("/");
 
-  const results = r.entries
-    .filter((e) => e.report && !e.allowed && e.report.level !== "BAIXO")
+  const { shown, injected } = summarize(r, 1); // médio ou alto, sem os aprovados
+  const results = shown
     .map((e) => {
       const rep = e.report!;
       const rule = RULES[rep.level as Exclude<Level, "BAIXO">];
@@ -57,7 +58,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
     });
 
   // Dependência que passou a vir de fora do registry (só no modo --base): não analisável, risco alto.
-  for (const d of r.newUnanalyzed ?? []) {
+  for (const d of injected) {
     const id = `${d.name}@${d.version ?? "?"}`;
     results.push({
       ruleId: RULES.ALTO.id,

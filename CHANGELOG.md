@@ -5,6 +5,13 @@
 - O motivo "poucos downloads semanais" e alguns detalhes do `--verbose` saíam em português mesmo com a saída em inglês.
 - Pré-releases eram comparadas como texto (`1.0.0-beta.10` antes de `1.0.0-beta.9`), o que podia escolher a versão errada como "anterior" no diff; agora seguem a ordem do semver.
 - Organização interna, sem mudança de comportamento: pesos e motivos dos sinais numa tabela única (`SIGNALS`, em `src/score.ts`); nível de risco, sua ordem e a lista de scripts de instalação definidos uma vez (`src/types.ts`); o leitor de `package-lock.json` usa o mesmo coletor dos leitores de yarn e pnpm.
+- **Segurança:** a allowlist aceitava, sem avisar, uma versão escrita como texto em vez de lista (`"lodash": "4.17.21"`) e aí aprovava também qualquer versão contida nesse texto, como `4.17.2` ou `7.2`. Agora o texto vira a lista daquela versão exata, e qualquer outro formato é recusado com uma mensagem que diz qual pacote está errado. O `npm-guard allow` mantém as outras chaves do arquivo.
+- Um lockfile com o pacote `constructor` (ou `toString`, que também existem no npm) derrubava o scan inteiro com "snap[name].push is not a function": o nome caía numa propriedade do objeto JavaScript. Os snapshots e a allowlist agora usam `Map`.
+- Cada pedido ao registry tem limite de 60 s (repetido até 3 vezes). Antes, um registry que parava de responder no meio do download segurava o job até o timeout do próprio CI.
+- O comentário de PR para antes do limite de 65.536 caracteres do GitHub: num PR com centenas de alertas, a tabela termina com "… e mais N" e aponta para o log do job e para a aba Security. Antes o comentário era recusado e o PR ficava sem relatório.
+- `bun.lock` e `bun.lockb` dão uma mensagem dizendo que o formato ainda não é suportado e como gerar um `package-lock.json`, em vez de um erro de JSON. Um `package-lock.json` quebrado diz que o JSON é inválido.
+- Nos arquivos analisados como texto, as ocorrências trazem a linha (`check -v`).
+- Organização interna, sem mudança de comportamento: o que cada saída mostra (terminal, Markdown, SARIF) e seus limites são calculados num lugar só (`src/summary.ts`); o `scanLockfile` foi dividido em `classify` e na análise de cada pacote; os sinais de adulteração (`TAMPER_SIGNALS`) são uma lista, e não um teste de texto no nome; o analisador e o leitor de `package-lock.json` usam tipos em vez de `any`; o script que comenta no PR saiu do `action.yml` para `scripts/pr-comment.cjs`, com testes.
 - Qualidade: o compilador roda com verificações extras (variável ou parâmetro sem uso, caminho sem retorno…) e o CI mede a cobertura dos testes, exigindo no mínimo 90% das linhas (`npm run coverage`).
 
 ## 0.5.0
