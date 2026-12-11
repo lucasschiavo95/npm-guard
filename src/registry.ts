@@ -1,4 +1,5 @@
 import { fetchRetry } from "./http.js";
+import { t } from "./i18n.js";
 
 const REGISTRY = "https://registry.npmjs.org";
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
@@ -36,8 +37,8 @@ export function fetchPackument(name: string): Promise<Packument> {
   if (!p) {
     p = (async () => {
       const res = await fetchRetry(`${REGISTRY}/${name.replace(/\//g, "%2f")}`);
-      if (res.status === 404) throw new Error(`Pacote "${name}" não existe no npm.`);
-      if (!res.ok) throw new Error(`Registry respondeu ${res.status} para ${name}`);
+      if (res.status === 404) throw new Error(t(`Pacote "${name}" não existe no npm.`, `Package "${name}" does not exist on npm.`));
+      if (!res.ok) throw new Error(t(`Registry respondeu ${res.status} para ${name}`, `Registry answered ${res.status} for ${name}`));
       return (await res.json()) as Packument;
     })();
     packumentCache.set(name, p);

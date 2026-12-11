@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { t } from "./i18n.js";
 
 export interface LockDep {
   name: string;
@@ -19,6 +20,7 @@ export interface ParsedLock {
   knowsDev: boolean;
 }
 
+const outside = (src: string) => t(`fora do registry npm (${src.slice(0, 70)})`, `outside the npm registry (${src.slice(0, 70)})`);
 const REGISTRY_PREFIX = "https://registry.npmjs.org/";
 /** registry.yarnpkg.com é um espelho do registry do npm: mesmos tarballs, mesmos hashes. */
 const REGISTRY_HOSTS = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
@@ -47,7 +49,7 @@ export function parseLockfile(file: string): ParsedLock {
   if (/^\s*\{/.test(text)) return parseNpmLock(text);
   if (/^lockfileVersion:/m.test(text)) return parsePnpmLock(text);
   if (/^# yarn lockfile v1/m.test(text) || /^__metadata:/m.test(text)) return parseYarnLock(text);
-  throw new Error("Formato de lockfile não reconhecido (aceita package-lock.json, yarn.lock e pnpm-lock.yaml).");
+  throw new Error(t("Formato de lockfile não reconhecido (aceita package-lock.json, yarn.lock e pnpm-lock.yaml).", "Unrecognized lockfile format (supported: package-lock.json, yarn.lock and pnpm-lock.yaml)."));
 }
 
 function parseNpmLock(text: string): ParsedLock {
@@ -59,10 +61,10 @@ function parseNpmLock(text: string): ParsedLock {
   const consider = (name: string, v: any) => {
     if (!v || !v.version || v.link) return;
     const skip = (reason: string) => skipped.set(`${name}@${v.version}|${reason}`, { name, version: v.version, reason });
-    if (v.inBundle || v.bundled) return skip("embutido no pacote pai");
+    if (v.inBundle || v.bundled) return skip(t("embutido no pacote pai", "bundled inside its parent package"));
     const resolved: string | undefined = v.resolved;
-    if (!resolved) return skip("sem URL de origem no lockfile");
-    if (!resolved.startsWith(REGISTRY_PREFIX)) return skip(`fora do registry npm (${resolved.slice(0, 70)})`);
+    if (!resolved) return skip(t("sem URL de origem no lockfile", "no source URL in the lockfile"));
+    if (!resolved.startsWith(REGISTRY_PREFIX)) return skip(outside(resolved));
 
     const key = `${name}@${v.version}`;
     const dev = v.dev === true;
@@ -91,7 +93,7 @@ function parseNpmLock(text: string): ParsedLock {
     };
     walk(lock.dependencies);
   } else {
-    throw new Error("Arquivo não parece um package-lock.json (sem 'packages' nem 'dependencies').");
+    throw new Error(t("Arquivo não parece um package-lock.json (sem 'packages' nem 'dependencies').", "File does not look like a package-lock.json (no 'packages' or 'dependencies')."));
   }
 
   return { deps: [...deps.values()], skipped: [...skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
@@ -165,13 +167,13 @@ function parseYarnLock(text: string): ParsedLock {
       // Patch de compatibilidade embutido no próprio yarn (typescript, resolve, fsevents): o pacote original
       // do npm aparece em outra entrada e é analisado lá.
       if (/^patch:.*#optional!builtin</.test(rest)) continue;
-      if (!/^npm:\d/.test(rest)) { c.skip(name || splitSpec(firstSpec)[0], version, `fora do registry npm (${rest.slice(0, 70)})`); continue; }
+      if (!/^npm:\d/.test(rest)) { c.skip(name || splitSpec(firstSpec)[0], version, outside(rest)); continue; }
       c.add({ name, version: rest.slice(4), dev: false, platformSpecific: /\b(os|cpu)=/.test(b.fields.get("conditions") ?? "") });
     } else {
       const resolved = b.fields.get("resolved") ?? "";
       const declared = splitSpec(firstSpec)[0];
-      if (!resolved) { c.skip(declared, version, "sem URL de origem no lockfile"); continue; }
-      if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, `fora do registry npm (${resolved.slice(0, 70)})`); continue; }
+      if (!resolved) { c.skip(declared, version, t("sem URL de origem no lockfile", "no source URL in the lockfile")); continue; }
+      if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, outside(resolved)); continue; }
       // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
       const path = resolved.replace(REGISTRY_HOSTS, "").split("/-/")[0];
       c.add({ name: decodeURIComponent(path), version, integrity: sha512(b.fields.get("integrity")), dev: false, platformSpecific: false });
@@ -209,7 +211,7 @@ function parsePnpmLock(text: string): ParsedLock {
     const resolution = b.fields.get("resolution") ?? "";
     // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
     if (/\b(tarball|commit|repo|directory|type):/.test(resolution) || !/integrity:/.test(resolution)) {
-      c.skip(name, version, `fora do registry npm (${resolution.slice(0, 70)})`);
+      c.skip(name, version, outside(resolution));
       continue;
     }
     const integrity = resolution.match(/integrity:\s*([^,}\s]+)/)?.[1];

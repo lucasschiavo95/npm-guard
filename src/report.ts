@@ -1,5 +1,10 @@
 import type { Report } from "./types.js";
 import type { ScanResult } from "./scan-lock.js";
+import { levelLabel as L, t } from "./i18n.js";
+
+/** "1 dependency" / "2 dependencies" (em inglês; o português usa "dependência(s)"). */
+const deps = (n: number) => `${n} ${n === 1 ? "dependency" : "dependencies"}`;
+const pkgs = (n: number) => `${n} ${n === 1 ? "package" : "packages"}`;
 
 export const c = {
   red: (s: string) => `\x1b[31m${s}\x1b[0m`,
@@ -11,23 +16,28 @@ export const c = {
 
 export function printReport(r: Report, verbose: boolean): void {
   const color = r.level === "ALTO" ? c.red : r.level === "MÉDIO" ? c.yellow : c.green;
-  console.log(`\n${c.bold(`${r.name}@${r.version}`)}  →  risco ${color(`${r.level} (${r.score}/100)`)}`);
-  console.log(c.dim(`${r.filesScanned} arquivos JS analisados${r.comparedWith ? ` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua` : ""}\n`));
+  console.log(`\n${c.bold(`${r.name}@${r.version}`)}  →  ${t("risco", "risk")} ${color(`${L(r.level)} (${r.score}/100)`)}`);
+  const compared = r.comparedWith
+    ? t(` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua`, ` · compared with version ${r.comparedWith}: only new behavior scores`)
+    : "";
+  console.log(c.dim(`${r.filesScanned} ${t("arquivos JS analisados", "JS files analyzed")}${compared}\n`));
 
-  if (!r.signals.length) console.log(c.green("  Nenhum sinal suspeito encontrado."));
+  if (!r.signals.length) console.log(c.green(t("  Nenhum sinal suspeito encontrado.", "  No suspicious signals found.")));
   for (const s of r.signals) console.log(`  ${color("•")} ${s.reason} ${c.dim(`(+${s.points})`)}`);
 
   if (verbose && r.findings.length) {
-    console.log(`\n${c.bold("Ocorrências:")}`);
+    console.log(`\n${c.bold(t("Ocorrências:", "Occurrences:"))}`);
     for (const f of r.findings.slice(0, 40))
       console.log(`  ${c.dim(`${f.file}${f.line ? ":" + f.line : ""}`)}  ${f.rule}${f.detail ? ` — ${f.detail}` : ""}`);
-    if (r.findings.length > 40) console.log(c.dim(`  … e mais ${r.findings.length - 40}`));
+    if (r.findings.length > 40) console.log(c.dim(t(`  … e mais ${r.findings.length - 40}`, `  … and ${r.findings.length - 40} more`)));
   }
-  console.log(c.dim("\nAviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.\n"));
+  console.log(c.dim("\n" + DISCLAIMER() + "\n"));
 }
 
 const RANK = { BAIXO: 0, "MÉDIO": 1, ALTO: 2 } as const;
-export const parseLevel = (s: string): number => (/^alto$/i.test(s) ? 2 : /^m[eé]dio$/i.test(s) ? 1 : 0);
+export const parseLevel = (s: string): number => (/^(alto|high)$/i.test(s) ? 2 : /^(m[eé]dio|medium)$/i.test(s) ? 1 : 0);
+const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.",
+  "Note: a heuristic, not a guarantee. A high score calls for manual review; a low one does not prove it is safe.");
 
 export function printScan(r: ScanResult, minLevel: number): void {
   const ok = r.entries.filter((e) => e.report);
@@ -39,46 +49,49 @@ export function printScan(r: ScanResult, minLevel: number): void {
 
   console.log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
   const parts = r.baseMode
-    ? [`${r.entries.length} novo(s) ou alterado(s) de ${r.totalInLock}`, `${cached} do cache`]
-    : [`${r.entries.length} pacotes`, `${cached} do cache`];
-  if (allowed) parts.push(`${allowed} aprovados`);
-  if (metaOnly) parts.push(`${metaOnly} só metadados (binários por plataforma)`);
+    ? [t(`${r.entries.length} novo(s) ou alterado(s) de ${r.totalInLock}`, `${r.entries.length} new or changed of ${r.totalInLock}`), t(`${cached} do cache`, `${cached} from cache`)]
+    : [t(`${r.entries.length} pacotes`, `${r.entries.length} packages`), t(`${cached} do cache`, `${cached} from cache`)];
+  if (allowed) parts.push(t(`${allowed} aprovados`, `${allowed} approved`));
+  if (metaOnly) parts.push(t(`${metaOnly} só metadados (binários por plataforma)`, `${metaOnly} metadata only (per-platform binaries)`));
   console.log(c.dim(parts.join(" · ")));
 
   const first = !r.baseMode && r.entries.length > 0 && r.entries.every((e) => e.status === "primeiro-scan");
   if (first) {
-    console.log(c.dim("Primeiro scan deste lockfile. Ferramentas de build (vite, prisma, esbuild…) usam processos e rede por natureza."));
-    console.log(c.dim("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta."));
+    console.log(c.dim(t("Primeiro scan deste lockfile. Ferramentas de build (vite, prisma, esbuild…) usam processos e rede por natureza.",
+      "First scan of this lockfile. Build tools (vite, prisma, esbuild…) use processes and the network by nature.")));
+    console.log(c.dim(t("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta.",
+      "After reviewing, run `npm-guard baseline` to accept the current state: from then on only what changes alerts.")));
   }
 
-  if (!shown.length) console.log(`\n${c.green("Nenhum pacote pede atenção.")}`);
-  else console.log(`\n${c.bold(`${shown.length} pacote(s) pedem atenção:`)}\n`);
+  if (!shown.length) console.log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
+  else console.log(`\n${c.bold(t(`${shown.length} pacote(s) pedem atenção:`, `${pkgs(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:`))}\n`);
 
   for (const e of shown) {
     const rep = e.report!;
     const color = rep.level === "ALTO" ? c.red : rep.level === "MÉDIO" ? c.yellow : c.green;
     const tags: string[] = [];
-    if (e.status === "novo") tags.push("novo");
-    if (e.status === "atualizado") tags.push(`atualizado de ${e.prevVersion}`);
+    if (e.status === "novo") tags.push(t("novo", "new"));
+    if (e.status === "atualizado") tags.push(t(`atualizado de ${e.prevVersion}`, `updated from ${e.prevVersion}`));
     if (e.dep.dev) tags.push("dev");
-    console.log(`${color(`${rep.level.padEnd(5)} ${String(rep.score).padStart(3)}`)}  ${c.bold(`${rep.name}@${rep.version}`)}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
+    console.log(`${color(`${L(rep.level).padEnd(6)} ${String(rep.score).padStart(3)}`)}  ${c.bold(`${rep.name}@${rep.version}`)}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
     for (const s of rep.signals.slice(0, 4)) console.log(`        • ${s.reason}`);
-    if (rep.signals.length > 4) console.log(c.dim(`        … e mais ${rep.signals.length - 4} sinal(is)`));
-    console.log(c.dim(`        aprovar depois de revisar: npm-guard allow ${rep.name}@${rep.version}\n`));
+    if (rep.signals.length > 4) console.log(c.dim(t(`        … e mais ${rep.signals.length - 4} sinal(is)`, `        … and ${rep.signals.length - 4} more signal(s)`)));
+    console.log(c.dim(`        ${t("aprovar depois de revisar", "approve after reviewing")}: npm-guard allow ${rep.name}@${rep.version}\n`));
   }
 
   if (r.skipped.length) {
-    console.log(c.yellow(`${r.skipped.length} dependência(s) NÃO analisada(s):`));
+    console.log(c.yellow(t(`${r.skipped.length} dependência(s) NÃO analisada(s):`, `${deps(r.skipped.length)} NOT analyzed:`)));
     for (const s of r.skipped.slice(0, 8)) console.log(c.dim(`  ${s.name}@${s.version ?? "?"}: ${s.reason}`));
-    if (r.skipped.length > 8) console.log(c.dim(`  … e mais ${r.skipped.length - 8}`));
+    if (r.skipped.length > 8) console.log(c.dim(t(`  … e mais ${r.skipped.length - 8}`, `  … and ${r.skipped.length - 8} more`)));
     console.log();
   }
   if (errors.length) {
-    console.log(c.yellow(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`));
+    console.log(c.yellow(t(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`,
+      `${pkgs(errors.length)} failed (network?). Run again: the ones that worked stay in the cache.`)));
     for (const e of errors.slice(0, 5)) console.log(c.dim(`  ${e.dep.name}@${e.dep.version}: ${e.error}`));
     console.log();
   }
-  console.log(c.dim("Aviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.\n"));
+  console.log(c.dim(DISCLAIMER() + "\n"));
 }
 
 const ICON = { ALTO: "🔴", "MÉDIO": "🟡", BAIXO: "🟢" } as const;
@@ -99,35 +112,39 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
 
   out.push(
     r.baseMode
-      ? `Analisei **${r.entries.length}** dependência(s) nova(s) ou alterada(s) por este PR (de ${r.totalInLock} no lockfile).`
-      : `Analisei **${r.entries.length}** dependência(s).`,
+      ? t(`Analisei **${r.entries.length}** dependência(s) nova(s) ou alterada(s) por este PR (de ${r.totalInLock} no lockfile).`,
+          `Analyzed **${r.entries.length}** ${r.entries.length === 1 ? "dependency" : "dependencies"} added or changed by this PR (out of ${r.totalInLock} in the lockfile).`)
+      : t(`Analisei **${r.entries.length}** dependência(s).`, `Analyzed **${r.entries.length}** ${r.entries.length === 1 ? "dependency" : "dependencies"}.`),
   );
-  if (allowed) out.push(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`);
+  if (allowed) out.push(t(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`, `${allowed} already approved in \`.npm-guard.json\`.`));
   out.push("");
 
-  if (!shown.length) out.push("✅ **Nenhuma dependência pede atenção.**", "");
+  if (!shown.length) out.push(t("✅ **Nenhuma dependência pede atenção.**", "✅ **No dependency needs attention.**"), "");
   else {
-    out.push(`**${shown.length} dependência(s) pedem atenção:**`, "", "| Risco | Pacote | Mudança | Motivos |", "|---|---|---|---|");
+    out.push(t(`**${shown.length} dependência(s) pedem atenção:**`, `**${deps(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:**`), "",
+      t("| Risco | Pacote | Mudança | Motivos |", "| Risk | Package | Change | Reasons |"), "|---|---|---|---|");
     for (const e of shown) {
       const rep = e.report!;
-      const change = e.status === "novo" ? "nova" : e.status === "atualizado" ? `atualizada de ${esc(e.prevVersion ?? "?")}` : "—";
+      const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : "—";
       const reasons = rep.signals.slice(0, 4).map((s) => esc(s.reason)).join("<br>") || "—";
-      const more = rep.signals.length > 4 ? `<br>… e mais ${rep.signals.length - 4}` : "";
-      out.push(`| ${ICON[rep.level]} ${rep.level} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`);
+      const more = rep.signals.length > 4 ? t(`<br>… e mais ${rep.signals.length - 4}`, `<br>… and ${rep.signals.length - 4} more`) : "";
+      out.push(`| ${ICON[rep.level]} ${L(rep.level)} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`);
     }
-    out.push("", "Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.", "");
+    out.push("", t("Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.",
+      "After reviewing, approve with `npm-guard allow package@version` and commit `.npm-guard.json`."), "");
   }
 
   if (r.skipped.length) {
-    out.push(`<details><summary>${r.skipped.length} dependência(s) <b>não analisada(s)</b></summary>`, "");
+    out.push(t(`<details><summary>${r.skipped.length} dependência(s) <b>não analisada(s)</b></summary>`, `<details><summary>${deps(r.skipped.length)} <b>not analyzed</b></summary>`), "");
     for (const s of r.skipped.slice(0, 20)) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${esc(s.reason)}`);
     out.push("", "</details>", "");
   }
   if (errors.length) {
-    out.push(`⚠️ ${errors.length} pacote(s) com erro de rede; rode o job de novo.`, "");
+    out.push(t(`⚠️ ${errors.length} pacote(s) com erro de rede; rode o job de novo.`, `⚠️ ${pkgs(errors.length)} failed with a network error; run the job again.`), "");
     for (const e of errors.slice(0, 5)) out.push(`- ${code(`${e.dep.name}@${e.dep.version}`)}: ${esc(e.error ?? "")}`);
     out.push("");
   }
-  out.push("<sub>Heurística, não garantia: pontuação alta pede revisão manual; baixa não prova que é seguro.</sub>");
+  out.push(t("<sub>Heurística, não garantia: pontuação alta pede revisão manual; baixa não prova que é seguro.</sub>",
+    "<sub>A heuristic, not a guarantee: a high score calls for manual review; a low one does not prove it is safe.</sub>"));
   return out.join("\n") + "\n";
 }

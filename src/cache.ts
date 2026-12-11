@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Report } from "./types.js";
+import { lang, type Lang } from "./i18n.js";
 
 /** Aumente quando regras ou pesos mudarem: invalida resultados antigos. */
 export const RULES_VERSION = 10;
@@ -10,6 +11,8 @@ const TTL_MS = 7 * 86_400_000;
 export interface CacheEntry { at: number; report: Report; diffedFrom?: string }
 export interface CacheData {
   rules: number;
+  /** Idioma dos textos guardados nos relatórios: noutro idioma, os relatórios são refeitos. */
+  lang?: Lang;
   reports: Record<string, CacheEntry>;
   /** Por lockfile: nome → versões vistas no último scan (base do diff automático). */
   snapshots: Record<string, Record<string, string[]>>;
@@ -21,9 +24,13 @@ const file = () => join(dir(), "cache.json");
 export function loadCache(): CacheData {
   try {
     const data = JSON.parse(readFileSync(file(), "utf8")) as CacheData;
-    if (data.rules === RULES_VERSION) return data;
+    if (data.rules === RULES_VERSION) {
+      // Os snapshots (base do diff) valem em qualquer idioma; os textos dos relatórios, não.
+      if (data.lang !== lang()) return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots: data.snapshots ?? {} };
+      return data;
+    }
   } catch { /* sem cache ou ilegível: começa do zero */ }
-  return { rules: RULES_VERSION, reports: {}, snapshots: {} };
+  return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots: {} };
 }
 
 export function saveCache(data: CacheData): void {

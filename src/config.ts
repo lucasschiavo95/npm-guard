@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { t } from "./i18n.js";
 
 export interface Config {
   /** nome → versões exatas já revisadas. Uma versão nova volta a ser analisada. */
@@ -15,7 +16,7 @@ export function loadConfig(dir: string): Config {
     const raw = JSON.parse(readFileSync(f, "utf8"));
     return { allow: raw.allow ?? {} };
   } catch {
-    throw new Error(`${f} não é um JSON válido.`);
+    throw new Error(t(`${f} não é um JSON válido.`, `${f} is not valid JSON.`));
   }
 }
 

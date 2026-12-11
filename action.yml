@@ -21,6 +21,9 @@ inputs:
   node-version:
     description: "Versão do Node usada para rodar o npm-guard."
     default: "22"
+  lang:
+    description: "Idioma do relatório e do comentário: pt ou en. Vazio: o do runner (inglês no GitHub)."
+    default: ""
 
 runs:
   using: "composite"
@@ -86,6 +89,7 @@ runs:
         MIN_LEVEL: ${{ inputs.min-level }}
         BASE_LOCK: ${{ steps.base.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        NPM_GUARD_LANG: ${{ inputs.lang }}
       run: |
         report="$RUNNER_TEMP/npm-guard-report.md"
         args=(scan "$LOCKFILE" --min "$MIN_LEVEL" --markdown)
@@ -99,7 +103,11 @@ runs:
         dir=$(dirname "$LOCKFILE")
         if [ "$dir" = "." ]; then cfg=".npm-guard.json"; else cfg="$dir/.npm-guard.json"; fi
         if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null && ! git diff --quiet "$BASE_SHA" HEAD -- "$cfg" 2>/dev/null; then
-          printf '\n> ⚠️ **Este PR altera o `.npm-guard.json`** (lista de dependências aprovadas). Revise essa mudança com atenção: dependências aprovadas ali não aparecem neste relatório.\n' >> "$report"
+          if [[ "$NPM_GUARD_LANG" == pt* ]]; then
+            printf '\n> ⚠️ **Este PR altera o `.npm-guard.json`** (lista de dependências aprovadas). Revise essa mudança com atenção: dependências aprovadas ali não aparecem neste relatório.\n' >> "$report"
+          else
+            printf '\n> ⚠️ **This PR changes `.npm-guard.json`** (the list of approved dependencies). Review that change carefully: dependencies approved there do not show up in this report.\n' >> "$report"
+          fi
         fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
