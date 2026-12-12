@@ -296,6 +296,7 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 - **Actions fixadas por SHA de commit**, não por tag.
 - **Gatilho `pull_request`**, nunca `pull_request_target`, que rodaria com permissão de escrita sobre código de terceiros.
 - A Action **nunca instala** as dependências do PR: só lê o lockfile e baixa os tarballs para análise.
+- **Um PR pode aprovar a si mesmo** editando o `.npm-guard.json`. A Action avisa no comentário quando isso acontece, mas o jeito de impedir é exigir revisão de quem cuida da segurança: um `CODEOWNERS` com `.npm-guard.json @sua-equipe` e a regra de branch "Require review from Code Owners".
 
 ## npm-guard e as alternativas
 
@@ -353,7 +354,8 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
 - **A regra de worm vê o jeito comum de publicar.** `worm-publish` pega `npm publish` (e equivalentes) junto com a busca de pacotes do mantenedor ou a troca do script de instalação. Um malware que publique chamando a API do registry direto (`PUT` no pacote), sem o CLI, não é pego por ela; os outros sinais (token, rede, script de instalação novo) continuam valendo.
-- **Dependências fora do registry npm** (git, URL, outros registries) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
+- **Dependências fora do registry npm** (git, URL, tarball solto) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
+- **Mirror do registry** (Artifactory, Nexus, Verdaccio, npmmirror): o pacote é analisado a partir do npm, desde que o lockfile traga o hash sha512, e esse hash tem de ser o publicado no npm (senão é risco alto). Pacote **privado** do mirror, que não está no npm, aparece na lista de não analisados. Se nada pôde ser analisado, o resultado avisa em vez de dizer que está tudo certo.
 - **Testado contra malware real, com ressalvas.** Rodou em 721 amostras do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset) (2024 a 2026), lidas só como texto, numa máquina isolada:
   - **bibliotecas legítimas comprometidas**, comparadas com a versão anterior, como num PR: **180 de 206 em ALTO** e 195 (95%) com alerta;
   - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **363 de 499 em ALTO** e 481 (96%) com alerta. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;

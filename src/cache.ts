@@ -24,11 +24,11 @@ const file = () => join(dir(), "cache.json");
 export function loadCache(): CacheData {
   try {
     const data = JSON.parse(readFileSync(file(), "utf8")) as CacheData;
-    if (data.rules === RULES_VERSION) {
-      // Os snapshots (base do diff) valem em qualquer idioma; os textos dos relatórios, não.
-      if (data.lang !== lang()) return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots: data.snapshots ?? {} };
-      return data;
-    }
+    if (data.rules === RULES_VERSION && data.lang === lang()) return data;
+    // Os snapshots (versões vistas em cada lockfile, base do diff) valem em qualquer idioma e com quaisquer
+    // regras; os relatórios, não. Sem isso, atualizar o npm-guard fazia o próximo scan perder o diff.
+    const snapshots = data.snapshots && typeof data.snapshots === "object" && !Array.isArray(data.snapshots) ? data.snapshots : {};
+    return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots };
   } catch { /* sem cache ou ilegível: começa do zero */ }
   return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots: {} };
 }
