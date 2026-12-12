@@ -244,3 +244,74 @@ test("scan --base com yarn.lock: só a atualização é analisada e comparada", 
   assert.ok(e.report.signals.some((s) => s.id === "new-network"));
   assert.ok(!e.report.signals.some((s) => s.id === "lock-mismatch"), "o hash do yarn.lock confere com o registry");
 });
+
+// pnpm 10+: um documento com o pnpm e as configDependencies, outro com as dependências do projeto.
+const PNPM_MULTI = `---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    configDependencies: {}
+    packageManagerDependencies:
+      pnpm:
+        specifier: 10.0.0
+        version: 10.0.0
+
+packages:
+
+  pnpm@10.0.0:
+    resolution: {integrity: ${SRI}}
+
+snapshots:
+
+  pnpm@10.0.0: {}
+
+---
+lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      left-pad:
+        specifier: ^1.3.0
+        version: 1.3.0
+      local-dep:
+        specifier: file:./packages/local
+        version: file:packages/local
+    devDependencies:
+      typescript:
+        specifier: ^5.0.0
+        version: 5.9.3
+
+packages:
+
+  left-pad@1.3.0:
+    resolution: {integrity: ${SRI}}
+
+  local-dep@file:packages/local:
+    resolution: {directory: packages/local, type: directory}
+
+  typescript@5.9.3:
+    resolution: {integrity: ${SRI}}
+
+snapshots:
+
+  left-pad@1.3.0: {}
+
+  local-dep@file:packages/local: {}
+
+  typescript@5.9.3: {}
+`;
+
+test("pnpm com mais de um documento YAML: lê todos (antes só o primeiro)", () => {
+  const r = parseLockfile(write(PNPM_MULTI));
+  const d = by(r);
+  assert.deepEqual(Object.keys(d).sort(), ["left-pad@1.3.0", "pnpm@10.0.0", "typescript@5.9.3"]);
+  assert.equal(d["left-pad@1.3.0"].dev, false);
+  assert.equal(d["typescript@5.9.3"].dev, true);
+  assert.equal(d["pnpm@10.0.0"].dev, false, "o próprio pnpm é instalado e executado");
+  assert.equal(r.lockfileVersion, 9);
+  assert.deepEqual(r.skipped, [], "pasta local do repositório não é dependência de fora");
+});

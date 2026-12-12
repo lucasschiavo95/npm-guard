@@ -2,6 +2,11 @@
 
 ## Não publicado
 
+- **Segurança:** `pnpm-lock.yaml` com mais de um documento YAML (o pnpm 10+ grava o próprio pnpm e as `configDependencies` num primeiro documento, separado por `---`) só tinha o primeiro documento lido. No lockfile do Vite, eram 17 de 1.217 pacotes: as dependências do projeto não eram analisadas, nem as que um PR adicionasse. Agora todos os documentos são lidos.
+- Dependência do pnpm que é uma pasta do próprio repositório (`file:./pacote`, `{directory: …}`) não aparece mais como "fora do registry": é código que está no PR, como o `link` do npm.
+- No modo `--base` (PR), a lista de dependências não analisadas mostra só as que o PR trouxe; as que já estavam na base (um patch do yarn, por exemplo) apareciam em todo PR.
+- Uma versão estável não compara mais o selo de provenance com uma canary/alpha anterior. Projetos que publicam as canary pelo CI e as estáveis de outro jeito (o `@typescript-eslint` 5.62.0) recebiam um `provenance-lost` falso.
+
 - **Segurança:** o construtor de funções alcançado sem escrever `Function` não contava como `eval`: `(function(){}).constructor("…")()`, `[].constructor.constructor("…")` e o `AsyncFunction` de `Object.getPrototypeOf(async function(){}).constructor`. Agora conta, também quando guardado num nome.
 - **Segurança:** bibliotecas de HTTP (`axios`, `node-fetch`, `got`, `request`, `superagent`, `needle`, `cross-fetch`, `isomorphic-fetch`, `phin`, `ky`, `socket.io-client`) não contavam como rede, e `axios.post(url, process.env)` não dava `env-exfil`. Agora contam como os módulos de rede do Node.
 - **Segurança:** script de instalação que roda `npx`, `bunx`, `pnpm dlx`, `yarn dlx`, `npm exec` ou `npm install` baixa e executa pacotes que não estão no lockfile e não foram analisados. Agora conta como script perigoso.

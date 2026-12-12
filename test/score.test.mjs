@@ -244,3 +244,12 @@ test("versão nova com provenance não pontua, mesmo com publicador novo", () =>
   assert.ok(!ids(r).includes("provenance-lost"));
   assert.ok(!ids(r).includes("new-publisher"));
 });
+
+test("versão estável não compara o provenance com uma canary/alpha anterior", () => {
+  const stable = (v) => ({ version: v, _npmUser: { name: "dono" }, dist: { tarball: "x" } });
+  const canary = { version: "1.1.1-alpha.9", _npmUser: { name: "GitHub Actions" }, dist: { tarball: "x", attestations: { provenance: {} } } };
+  const p = { name: "lib", "dist-tags": {}, versions: { "1.0.0": stable("1.0.0"), "1.1.1-alpha.9": canary, "1.1.1": stable("1.1.1") },
+    time: { created: "2020-01-01T00:00:00.000Z", "1.0.0": "2024-01-01T00:00:00.000Z", "1.1.1-alpha.9": "2024-02-01T00:00:00.000Z", "1.1.1": "2024-03-01T00:00:00.000Z" } };
+  const r = buildReport(base({ packument: p, version: "1.1.1", meta: { ...base().meta, ...stable("1.1.1") } }));
+  assert.ok(!ids(r).includes("provenance-lost"));
+});
