@@ -266,7 +266,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
 | The install script runs a file that downloads, decodes or runs commands | 30 |
 | The install script runs an unreadable file (binary, encrypted, too large or nested too deeply) | 25 |
-| JS file too large to analyze (new, or changed since the previous version) | 20 |
+| JS file too large for full analysis (over 5 MB; up to 50 MB, checked as text), new or changed | 20 |
 | `child_process` | 20 |
 | Install script that downloads or runs commands or packages (`curl`, `wget`, `sh`, `npx`…) | 20 |
 | Decodes base64 **and** executes, in the same file | 20 |

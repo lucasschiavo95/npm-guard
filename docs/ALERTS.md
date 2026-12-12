@@ -301,7 +301,7 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 - **Legitimate when:** generated code with huge chains. It is also a way to hide code from the analyzer.
 
 ### `skipped-file`
-**20 points.** A JS file too large to analyze (over 5 MB). In an update, it only scores if the file is new or changed.
+**20 points.** A JS file too large for full analysis (over 5 MB). Up to 50 MB it is checked as text, with the same rules, and whatever shows up there scores normally; above that, it is not read. In an update, it only scores if the file is new or changed.
 
 - **Legitimate when:** large bundles (`typescript`, `next`).
 - **What to do:** if the file is new and the install script runs it, be suspicious.

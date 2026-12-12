@@ -15,12 +15,18 @@ test("preserva o conteúdo dos arquivos", () => {
   assert.equal(f.content, "module.exports = 42;\n");
 });
 
-test("arquivo acima do limite não é lido, mas é informado em `skipped`", () => {
+test("arquivo acima de 5 MB vai só para a análise por texto e é informado em `skipped`", () => {
   const big = "x".repeat(5 * 1024 * 1024 + 10);
   const { files, skipped } = extractFiles(makeTgz({ "big.js": big, "ok.js": "1" }));
-  assert.deepEqual(files.map((f) => f.path), ["ok.js"]);
+  assert.deepEqual(files.map((f) => [f.path, !!f.textOnly]), [["big.js", true], ["ok.js", false]]);
   assert.deepEqual(skipped.map((s) => s.path), ["big.js"]);
   assert.match(skipped[0].hash, /^[0-9a-f]{64}$/);
+});
+
+test("arquivo acima de 50 MB não é lido nem como texto", () => {
+  const { files, skipped } = extractFiles(makeTgz({ "huge.js": "x".repeat(50 * 1024 * 1024 + 10), "ok.js": "1" }));
+  assert.deepEqual(files.map((f) => f.path), ["ok.js"]);
+  assert.deepEqual(skipped.map((s) => s.path), ["huge.js"]);
 });
 
 test("arquivos citados no script de instalação são lidos mesmo sem extensão .js", () => {

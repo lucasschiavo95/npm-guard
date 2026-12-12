@@ -301,7 +301,7 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 - **Legítimo quando:** código gerado com cadeias enormes. Também é um jeito de esconder código do analisador.
 
 ### `skipped-file`
-**20 pontos.** Arquivo JS grande demais para analisar (mais de 5 MB). Numa atualização, só pontua se o arquivo é novo ou mudou.
+**20 pontos.** Arquivo JS grande demais para a análise completa (mais de 5 MB). Até 50 MB ele é verificado como texto, com as mesmas regras, e o que aparecer ali pontua normalmente; acima disso, não é lido. Numa atualização, só pontua se o arquivo é novo ou mudou.
 
 - **Legítimo quando:** bundles grandes (`typescript`, `next`).
 - **O que fazer:** se o arquivo é novo e o script de instalação o executa, desconfie.

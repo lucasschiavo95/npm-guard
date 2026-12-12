@@ -359,6 +359,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
   const add = (rule: string, node: acorn.Node, detail?: string) =>
     findings.push({ rule, file: file.path, line: node.loc?.start.line, detail });
 
+  // Grande demais para a árvore (memória e tempo): só o texto. O sinal `skipped-file` diz que foi assim.
+  if (file.textOnly) return textFindings(file);
   const parsed = parse(file.content);
   if ("error" in parsed) {
     // Arquivo lido só porque o Node poderia carregá-lo (ex.: um .ts num `exports`): se nem é JavaScript, não roda.

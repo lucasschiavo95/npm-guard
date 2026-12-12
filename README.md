@@ -267,7 +267,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
 | O script de instalação executa um arquivo que baixa, decodifica ou executa comandos | 30 |
 | O script de instalação executa um arquivo ilegível (binário, cifrado, grande ou aninhado demais) | 25 |
-| Arquivo JS grande demais para analisar (novo ou alterado desde a versão anterior) | 20 |
+| Arquivo JS grande demais para a análise completa (acima de 5 MB; até 50 MB, verificado como texto), novo ou alterado | 20 |
 | `child_process` | 20 |
 | Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`…) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |

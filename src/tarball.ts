@@ -14,11 +14,15 @@ export interface SourceFile {
    * (são arquivos .ts, .d.ts, scripts de shell em `bin`…).
    */
   loose?: boolean;
+  /** Grande demais para a análise por AST (mais de 5 MB): verificado só como texto. */
+  textOnly?: boolean;
 }
 
 /** Arquivos JavaScript: os únicos lidos por padrão (além dos que os scripts de instalação executam). */
 export const JS_FILE = /\.(c|m)?js$/i;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+/** Acima de 5 MB, o arquivo é verificado só como texto, até este limite; acima dele, nem isso. */
+const MAX_TEXT_BYTES = 50 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
 export async function downloadTarball(url: string): Promise<Buffer> {
@@ -36,7 +40,7 @@ export function verifyIntegrity(buf: Buffer, integrity?: string): boolean | null
 
 export interface Extracted {
   files: SourceFile[];
-  /** Arquivos de código que não foram analisados por passarem do limite de tamanho. */
+  /** Arquivos de código acima do limite da análise por AST (os de até 50 MB também vêm em `files`, só como texto). */
   skipped: { path: string; size: number; hash: string }[];
 }
 
@@ -226,12 +230,14 @@ export function selectCode(all: Map<string, Buffer>, extra: Set<string>): Extrac
     const data = all.get(path)!;
     const loose = !strict.has(path);
     if (loose && looksBinary(data)) continue; // .wasm, imagens…: não é código que o Node execute como JavaScript
-    if (data.length > MAX_FILE_BYTES) {
+    const textOnly = data.length > MAX_FILE_BYTES;
+    if (textOnly) {
       skipped.push({ path, size: data.length, hash: createHash("sha256").update(data).digest("hex") });
-      continue;
+      // Um bundle grande não pode virar esconderijo: até 50 MB, os mesmos comportamentos são procurados no texto.
+      if (data.length > MAX_TEXT_BYTES) continue;
     }
     const content = data.toString("utf8");
-    files.push(loose ? { path, content, loose } : { path, content });
+    files.push({ path, content, ...(loose ? { loose } : {}), ...(textOnly ? { textOnly } : {}) });
     // Segue os require/import relativos que apontam para um arquivo que não seria lido (extensão não .js).
     for (const target of relativeRequires(path, content)) {
       if (!wanted.has(target) && all.has(target) && !NOT_CODE.test(target)) {

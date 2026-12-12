@@ -58,6 +58,11 @@ const reg = installFakeRegistry({
     "1.0.0": { files: { "index.js": `module.exports = (s) => " " + s;` } },
     "1.0.1": { files: { "index.js": `module.exports = (s) => " " + s;\n${DEEP}${PAYLOAD}` } },
   },
+  // Arquivo acima do limite da análise por AST (5 MB): o código malicioso no fim de um bundle enorme.
+  "big-bundle": {
+    "1.0.0": { files: { "index.js": `module.exports = (s) => " " + s;` } },
+    "1.0.1": { files: { "index.js": `${"var a=1;\n".repeat(600000)}${PAYLOAD}` } },
+  },
 });
 after(() => reg.restore());
 
@@ -66,4 +71,12 @@ test("de ponta a ponta: atualização que esconde exfiltração atrás de aninha
   assert.equal(r.level, "ALTO");
   const ids = r.signals.map((s) => s.id);
   for (const id of ["too-deep", "env-exfil", "new-network"]) assert.ok(ids.includes(id), `faltou ${id}: ${ids.join(", ")}`);
+});
+
+test("de ponta a ponta: exfiltração no fim de um arquivo de 6 MB dá ALTO (o texto é analisado)", async () => {
+  const r = await scanPackage("big-bundle@1.0.1", { diffAgainst: "1.0.0" });
+  assert.equal(r.level, "ALTO");
+  const ids = r.signals.map((s) => s.id);
+  for (const id of ["skipped-file", "env-exfil", "new-network"]) assert.ok(ids.includes(id), `faltou ${id}: ${ids.join(", ")}`);
+  assert.match(r.findings.find((f) => f.rule === "skipped-file").detail, /texto|text/);
 });

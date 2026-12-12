@@ -38,7 +38,9 @@ async function scanVersion(p: Packument, version: string) {
     }
   }
   for (const k of skipped) {
-    findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: t(`${(k.size / 1048576).toFixed(1)} MB, acima do limite de análise`, `${(k.size / 1048576).toFixed(1)} MB, above the analysis limit`) });
+    const mb = (k.size / 1048576).toFixed(1);
+    const how = files.some((f) => f.path === k.path) ? t("verificado só como texto", "checked as text only") : t("não verificado", "not checked");
+    findings.push({ rule: "skipped-file", file: k.path, hash: k.hash, detail: t(`${mb} MB, acima do limite da análise completa: ${how}`, `${mb} MB, above the full-analysis limit: ${how}`) });
     // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
     if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: t("grande demais para analisar", "too large to analyze") });
   }

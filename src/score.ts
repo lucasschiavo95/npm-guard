@@ -129,7 +129,7 @@ const SIGNALS = {
   "skipped-file": {
     points: 20,
     reason: (n: number, changed: number) =>
-      t(`${n} arquivo(s) JS grande(s) demais para analisar (conteúdo não verificado)`, `${n} JS file(s) too large to analyze (content not checked)`) +
+      t(`${n} arquivo(s) JS grande(s) demais para a análise completa (verificado só como texto até 50 MB)`, `${n} JS file(s) too large for full analysis (checked as text only up to 50 MB)`) +
       (changed ? t(`; ${changed} mudou desde a versão anterior`, `; ${changed} changed since the previous version`) : ""),
   },
   "env-exfil": {
