@@ -286,6 +286,17 @@ test("URL do lockfile: tarball de outro pacote ou de outra versão acusa", () =>
   ]) assert.equal(lockUrlMismatch(url, pub), true, url);
 });
 
+test("URL do lockfile: mirror só é aceito com sha512 no lockfile, e só no caminho do tarball publicado", () => {
+  const pub = "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz";
+  const sri = "sha512-" + "A".repeat(86) + "==";
+  const art = "https://artifactory.corp.example/api/npm/npm/lodash/-/lodash-4.17.21.tgz";
+  assert.equal(lockUrlMismatch(art, pub, sri), false);
+  assert.equal(lockUrlMismatch(art, pub), true, "sem integridade, nada garante o que o mirror entrega");
+  assert.equal(lockUrlMismatch(art, pub, "sha1-abc"), true);
+  assert.equal(lockUrlMismatch("https://artifactory.corp.example/api/npm/npm/evilpkg/-/evilpkg-1.0.0.tgz", pub, sri), true);
+  assert.equal(lockUrlMismatch("https://artifactory.corp.example/api/npm/npm/lodash/-/lodash-4.17.20.tgz", pub, sri), true);
+});
+
 test("scan: lockfile que aponta o pacote para o tarball de outro (sem integrity) dá ALTO e a allowlist não silencia", async () => {
   const reg = installFakeRegistry({
     lodash: { "4.17.21": { files: { "index.js": "module.exports = 1;" } } },

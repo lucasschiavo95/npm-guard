@@ -3,13 +3,17 @@ import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
-import { forgetPackument } from "./registry.js";
+import { forgetPackument, NotOnNpm } from "./registry.js";
 import { scanPackage } from "./scan.js";
-import { NEVER_BASELINE, TAMPER_SIGNALS } from "./score.js";
+import { NEVER_BASELINE, NEW_BEHAVIOR_IDS, TAMPER_SIGNALS } from "./score.js";
 import type { Report } from "./types.js";
 import { LIMITS } from "./summary.js";
+import { t } from "./i18n.js";
 
 export type Status = "primeiro-scan" | "novo" | "atualizado" | "igual";
+
+/** Sinais de comportamento novo: o `baseline` nunca os aceita sozinho. */
+const STRONG_NEW: ReadonlySet<string> = new Set([...NEW_BEHAVIOR_IDS, "new-install-script"]);
 
 export interface Entry {
   dep: LockDep;
@@ -19,6 +23,8 @@ export interface Entry {
   error?: string;
   fromCache: boolean;
   allowed: boolean;
+  /** Veio de um mirror e não está no npm: pacote privado, que não tem como ser analisado. */
+  private?: boolean;
 }
 
 export interface ScanResult {
@@ -127,7 +133,8 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
     const tampered = e.report.signals.some((s) => TAMPER_SIGNALS.has(s.id));
     e.allowed = isAllowed(cfg, e.dep.name, e.dep.version) && !tampered;
   } catch (err) {
-    e.error = (err as Error).message;
+    if (e.dep.mirror && err instanceof NotOnNpm) e.private = true;
+    else e.error = (err as Error).message;
   }
 }
 
@@ -173,10 +180,15 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   if (!baseMode) cache.snapshots[abs] = Object.fromEntries(toSnapshot(deps));
   saveCache(cache);
 
-  entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
+  // Pacote privado do mirror: não está no npm, então não foi analisado (fica na lista de não analisados).
+  const privates: SkippedDep[] = entries.filter((e) => e.private).map((e) => ({ name: e.dep.name, version: e.dep.version,
+    reason: t("pacote privado (está no mirror, não no registry npm)", "private package (on the mirror, not on the npm registry)"),
+    source: e.dep.resolved ?? "" }));
+  const analyzed = entries.filter((e) => !e.private);
+  analyzed.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
   // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
-  const skipped = baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped;
-  return { lockfile: abs, entries, skipped, totalInLock: all.length, baseMode, format: parsed.format,
+  const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped)];
+  return { lockfile: abs, entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,
     prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed };
 }
 
@@ -198,7 +210,9 @@ export async function baselineLockfile(lockPath: string, opts: LockScanOptions):
   const excluded: Entry[] = [];
   for (const e of result.entries) {
     if (!e.report || e.allowed || e.report.level === "BAIXO") continue;
-    const strong = e.report.signals.some((s) => NEVER_BASELINE.includes(s.id) || s.id.startsWith("new-"));
+    // Comportamento novo (new-network, new-install-script…) é sinal forte; new-package e new-publisher não:
+    // são metadados comuns em pacotes legítimos (o express troca de quem publica) e não dizem o que o código faz.
+    const strong = e.report.signals.some((s) => NEVER_BASELINE.includes(s.id) || STRONG_NEW.has(s.id));
     if (strong) excluded.push(e);
     else accepted.push({ name: e.dep.name, version: e.dep.version });
   }

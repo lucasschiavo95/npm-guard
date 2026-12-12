@@ -49,6 +49,9 @@ function compact(p: Packument): Packument {
   return { name: p.name, "dist-tags": p["dist-tags"] ?? {}, versions, time: p.time ?? {}, maintainers: p.maintainers };
 }
 
+/** O pacote, ou a versão, não está no registry npm (num lockfile de mirror: pacote privado). */
+export class NotOnNpm extends Error {}
+
 // Vários pacotes do lockfile compartilham o mesmo nome em versões diferentes:
 // guardamos a promessa para baixar cada packument uma única vez por execução.
 const packumentCache = new Map<string, Promise<Packument>>();
@@ -58,7 +61,7 @@ export function fetchPackument(name: string): Promise<Packument> {
   if (!p) {
     p = (async () => {
       const res = await fetchRetry(`${REGISTRY}/${name.replace(/\//g, "%2f")}`);
-      if (res.status === 404) throw new Error(t(`Pacote "${name}" não existe no npm.`, `Package "${name}" does not exist on npm.`));
+      if (res.status === 404) throw new NotOnNpm(t(`Pacote "${name}" não existe no npm.`, `Package "${name}" does not exist on npm.`));
       if (!res.ok) throw new Error(t(`Registry respondeu ${res.status} para ${name}`, `Registry answered ${res.status} for ${name}`));
       return compact((await res.json()) as Packument);
     })();

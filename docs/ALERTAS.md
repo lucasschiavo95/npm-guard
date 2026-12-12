@@ -41,14 +41,14 @@ Sinais de que o que vai ser instalado **não é** o que foi publicado. A allowli
 **50 pontos.** O hash (`integrity`) gravado no lockfile é diferente do publicado no registry para essa versão.
 
 - **Exemplo:** um PR troca o `integrity` de `lodash@4.17.21` no `package-lock.json` pelo hash de outro tarball.
-- **Legítimo quando:** quase nunca. Pode aparecer se o pacote foi despublicado e republicado.
+- **Legítimo quando:** quase nunca. Pode aparecer se o pacote foi despublicado e republicado. Com um mirror (Artifactory, Nexus…), também aparece quando um pacote **privado** tem o mesmo nome e versão de um pacote público do npm: confira se ninguém registrou o nome no npm para enganar o instalador (_dependency confusion_).
 - **O que fazer:** apague o trecho do lockfile e gere de novo (`npm install`). Num PR de outra pessoa, desconfie.
 
 ### `lock-url-mismatch`
 **50 pontos.** O lockfile manda baixar um tarball (`resolved`) diferente do publicado para essa versão.
 
 - **Exemplo:** `"resolved": "https://registry.npmjs.org/outro-pacote/-/outro-pacote-1.0.0.tgz"` na entrada do `lodash`. O npm-guard analisaria o `lodash` verdadeiro, mas o npm instalaria o outro.
-- **Legítimo quando:** quase nunca. Registries próprios aparecem como "fora do registry", não aqui.
+- **Legítimo quando:** quase nunca. A URL de um mirror do registry (Artifactory, Nexus…) é aceita quando o lockfile traz o hash sha512 e o caminho é o do tarball publicado.
 - **O que fazer:** igual ao `lock-mismatch`.
 
 ---

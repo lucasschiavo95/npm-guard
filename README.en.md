@@ -53,6 +53,24 @@ When a PR changes the lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.loc
 
 _Illustrative example based on one of the project's automated tests._
 
+### In the terminal
+
+```text
+$ npm-guard scan
+
+npm-guard scan  ./package-lock.json
+214 packages · 180 from cache · 12 approved · 31 metadata only (per-platform binaries)
+
+1 package needs attention:
+
+HIGH   100  widget@1.0.1  [updated from 1.0.0]
+        • Version 1.0.1 started using "network", which the previous one did not
+        • Version 1.0.1 started using "sensitive-path", which the previous one did not
+        • Reads all of process.env or secret variables and uses the network in the same file (possible exfiltration)
+        • References sensitive files (.ssh, .npmrc, .aws…)
+        approve after reviewing: npm-guard allow widget@1.0.1
+```
+
 ## What it does
 
 - 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), passwords, cookies and cards saved in the browser (and the key that decrypts them: Keychain, DPAPI), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key; `.bashrc` when it shows up in a new version), clipboard reads next to a wallet address, self-spreading malware (publishes to npm and looks up the maintainer's packages or injects an install script, like Shai-Hulud), a GitHub runner registered by the package, base64 + execution, obfuscation.
@@ -277,6 +295,7 @@ A security tool has to be more trustworthy than what it analyzes:
 - **Actions pinned by commit SHA**, not by tag.
 - **`pull_request` trigger**, never `pull_request_target`, which would run with write permission over third-party code.
 - The Action **never installs** the PR's dependencies: it only reads the lockfile and downloads the tarballs for analysis.
+- **A PR can approve itself** by editing `.npm-guard.json`. The Action warns in the comment when that happens, but the way to prevent it is to require review from whoever owns security: a `CODEOWNERS` file with `.npm-guard.json @your-team` and the branch rule "Require review from Code Owners".
 
 ## npm-guard and the alternatives
 
@@ -334,7 +353,8 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **`yarn.lock` does not tell devDependencies apart**: the format does not record it, so `--prod` is ignored (with a warning). Yarn 2+ also does not store the sha512 hash, so the lockfile integrity check does not apply there.
 - **Typosquatting by edit distance only**: it compares against the 5,000 most downloaded packages and ignores popular names shorter than 5 letters to avoid false positives. More creative imitations (`plain-crypto-js` vs `crypto-js`) are not caught by this rule.
 - **The worm rule sees the usual way of publishing.** `worm-publish` catches `npm publish` (and equivalents) together with a search for the maintainer's packages or a rewritten install script. Malware that publishes by calling the registry API directly (a `PUT` on the package), without the CLI, is not caught by it; the other signals (token, network, new install script) still apply.
-- **Dependencies outside the npm registry** (git, URL, other registries) are not analyzed. On a PR (`--base`), the ones that **started** coming from outside the registry alert as high risk; the ones already in the base are only listed.
+- **Dependencies outside the npm registry** (git, URL, loose tarball) are not analyzed. On a PR (`--base`), the ones that **started** coming from outside the registry alert as high risk; the ones already in the base are only listed.
+- **Registry mirrors** (Artifactory, Nexus, Verdaccio, npmmirror): the package is analyzed from npm, as long as the lockfile has the sha512 hash, and that hash must be the one published on npm (otherwise it is high risk). A **private** package on the mirror, not on npm, shows up in the not-analyzed list. If nothing could be analyzed, the result warns instead of saying all is well.
 - **Tested against real malware, with caveats.** It ran on 721 samples from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset) (2024 to 2026), read as text only, on an isolated machine:
   - **compromised legitimate libraries**, compared with the previous version, as in a PR: **180 of 206 HIGH** and 195 (95%) with an alert;
   - **packages made to attack**, scored as on the day they were found: **363 of 499 HIGH** and 481 (96%) with an alert. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;

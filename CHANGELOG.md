@@ -2,6 +2,11 @@
 
 ## Não publicado
 
+- **Mirror do registry** (Artifactory, Nexus, Verdaccio, npmmirror): um lockfile gerado com mirror fazia o npm-guard pular todas as dependências e dizer que estava tudo certo. Agora, com o hash sha512 no lockfile, o pacote é analisado a partir do npm e o hash tem de ser o publicado lá (`package-lock.json`, `yarn.lock` v1 e `bun.lock`; o `pnpm-lock.yaml` e o yarn 2+ já funcionavam). Pacote privado do mirror aparece entre os não analisados, sem erro.
+- Quando nenhuma dependência pôde ser analisada, o resultado avisa (⚠️) em vez de mostrar ✅.
+- **`baseline`**: deixava de fora pacotes cujo único sinal extra era ser novo (`new-package`) ou ter outro publicador (`new-publisher`), então o `scan --fail-on` logo depois do `baseline` ainda falhava. Agora só o comportamento novo (`new-<regra>`, `new-install-script`) fica de fora.
+- Atualizar o npm-guard não apaga mais as versões vistas em cada lockfile: o scan seguinte continua comparando com elas.
+- README em inglês com o exemplo de saída no terminal; na ajuda em inglês, o padrão do `--min` aparece como `medium`.
 - O progresso (`analisando 12/198`) só aparece num terminal. Com a saída redirecionada (`npm-guard scan | tee log`, `> arquivo`) ele virava uma linha enorme no log.
 
 ## 0.5.11

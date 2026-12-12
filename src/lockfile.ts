@@ -11,6 +11,11 @@ export interface LockDep {
   dev: boolean;
   /** Pacote de binário por plataforma (os/cpu): só os metadados são analisados. */
   platformSpecific: boolean;
+  /**
+   * Baixado de um mirror do registry (Artifactory, Nexus, Verdaccio…), não do registry npm: é analisado
+   * a partir do npm, e a integridade do lockfile tem de ser a publicada lá. Ausente no npm: pacote privado.
+   */
+  mirror?: boolean;
 }
 export interface SkippedDep {
   name: string;
@@ -33,6 +38,29 @@ const outside = (src: string) => t(`fora do registry npm (${src.slice(0, 70)})`,
 const REGISTRY_PREFIX = "https://registry.npmjs.org/";
 /** registry.yarnpkg.com é um espelho do registry do npm: mesmos tarballs, mesmos hashes. */
 const REGISTRY_HOSTS = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com)\//;
+
+/**
+ * Tarball de um mirror do registry: qualquer URL http(s) no formato do npm, `…/<nome>/-/<arquivo>-<versão>.tgz`
+ * (Artifactory, Nexus, Verdaccio, npmmirror…). Devolve o nome e o caminho `/<nome>/-/<arquivo>`, como no npm.
+ */
+export function mirrorTarball(url: string): { name: string; path: string } | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  let path: string;
+  try { path = decodeURIComponent(u.pathname); } catch { return null; }
+  const m = path.match(/\/((?:@[^/@]+\/)?[^/@]+)\/-\/([^/]+\.tgz)$/);
+  if (!m || !m[2].startsWith(m[1].split("/").pop()! + "-")) return null;
+  return { name: m[1], path: `/${m[1]}/-/${m[2]}` };
+}
+/**
+ * Um mirror só é aceito com integridade sha512 no lockfile: o gerenciador confere o que baixa com ela, e o
+ * npm-guard confere ela com a publicada no npm. Sem isso, nada garante que o mirror entrega o mesmo pacote.
+ */
+const viaMirror = (url: string, name: string, version: string, integrity?: string) => {
+  const m = mirrorTarball(url);
+  return !!m && m.name === name && m.path.endsWith(`-${version}.tgz`) && !!sha512(integrity);
+};
 
 /** Coleta as dependências sem repetir nome@versão (o mesmo pacote aparece em vários pontos da árvore). */
 class Collector {
@@ -92,8 +120,10 @@ function parseNpmLock(text: string): ParsedLock {
     if (v.inBundle || v.bundled) return c.skip(name, v.version, t("embutido no pacote pai", "bundled inside its parent package"));
     const resolved = v.resolved;
     if (!resolved) return c.skip(name, v.version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
-    if (!resolved.startsWith(REGISTRY_PREFIX)) return c.skip(name, v.version, outside(resolved), resolved);
-    c.add({ name, version: v.version, integrity: v.integrity, resolved, dev: v.dev === true, platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu) });
+    const mirror = !resolved.startsWith(REGISTRY_PREFIX);
+    if (mirror && !viaMirror(resolved, name, v.version, v.integrity)) return c.skip(name, v.version, outside(resolved), resolved);
+    c.add({ name, version: v.version, integrity: v.integrity, resolved, dev: v.dev === true,
+      platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu), ...(mirror ? { mirror } : {}) });
   };
 
   if (lock?.packages) {
@@ -211,15 +241,18 @@ function parseBunLock(text: string): ParsedLock | null {
     // Pasta do próprio repositório (workspace, link, file): código que está no PR.
     if (/^(workspace|link|file|root):/.test(spec)) continue;
     const registry = entry[1];
+    const integrity = entry.find((x): x is string => typeof x === "string" && x.startsWith("sha512-"));
     const fromRegistry = /^\d/.test(spec) && typeof registry === "string" && (registry === "" || /^https:\/\/registry\.npmjs\.org\/?$/.test(registry));
-    if (!fromRegistry) {
+    // Registry próprio (mirror): o bun grava só o endereço do registry, e confere o tarball com a integridade.
+    const mirror = !fromRegistry && /^\d/.test(spec) && typeof registry === "string" && /^https?:\/\/[^\s]+$/.test(registry) && !!integrity;
+    if (!fromRegistry && !mirror) {
       const source = /^\d/.test(spec) ? String(registry) : spec;
       c.skip(name, /^\d/.test(spec) ? spec : undefined, outside(source), source);
       continue;
     }
-    const integrity = entry.find((x): x is string => typeof x === "string" && x.startsWith("sha512-"));
     const meta = metaOf(entry);
-    c.add({ name, version: spec, integrity, dev: !prod.has(key), platformSpecific: meta.os !== undefined || meta.cpu !== undefined });
+    c.add({ name, version: spec, integrity, dev: !prod.has(key), platformSpecific: meta.os !== undefined || meta.cpu !== undefined,
+      ...(mirror ? { mirror } : {}) });
   }
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
 }
@@ -298,10 +331,16 @@ function parseYarnLock(text: string): ParsedLock {
       const resolved = b.fields.get("resolved") ?? "";
       const declared = splitSpec(firstSpec)[0];
       if (!resolved) { c.skip(declared, version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), ""); continue; }
-      if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, outside(resolved), resolved); continue; }
-      // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
+      const integrity = sha512(b.fields.get("integrity"));
+      if (!REGISTRY_HOSTS.test(resolved)) {
+        // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
+        const m = mirrorTarball(resolved);
+        if (!m || !viaMirror(resolved, m.name, version, integrity)) { c.skip(declared, version, outside(resolved), resolved); continue; }
+        c.add({ name: m.name, version, integrity, resolved, dev: false, platformSpecific: false, mirror: true });
+        continue;
+      }
       const path = resolved.replace(REGISTRY_HOSTS, "").split("/-/")[0];
-      c.add({ name: decodeURIComponent(path), version, integrity: sha512(b.fields.get("integrity")), resolved, dev: false, platformSpecific: false });
+      c.add({ name: decodeURIComponent(path), version, integrity, resolved, dev: false, platformSpecific: false });
     }
   }
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };

@@ -2,6 +2,7 @@ import { INSTALL_SCRIPTS, levelOf, type Finding, type Report, type Signal } from
 import { versionsByDate, type Packument, type VersionMeta } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
 import { EXFIL_ENDPOINT } from "./analyzer.js";
+import { mirrorTarball } from "./lockfile.js";
 import { t } from "./i18n.js";
 
 const DAY = 86_400_000;
@@ -231,9 +232,12 @@ function registryTarball(url: string): string | null {
  * apontar `lodash` para o tarball de outro pacote do registry (e apagar o `integrity`, que o npm não exige):
  * o npm-guard analisaria o lodash verdadeiro e o npm instalaria o outro.
  */
-export function lockUrlMismatch(lockResolved: string | undefined, published: string): boolean {
+export function lockUrlMismatch(lockResolved: string | undefined, published: string, lockIntegrity?: string): boolean {
   if (!lockResolved) return false;
-  const mine = registryTarball(lockResolved);
+  // Mirror (Artifactory, Nexus…): só com sha512 no lockfile, que o gerenciador confere no download e que é
+  // comparado com o publicado (lock-mismatch). O caminho depois do prefixo do mirror tem de ser o do tarball publicado.
+  const viaMirror = lockIntegrity?.startsWith("sha512-") ? mirrorTarball(lockResolved)?.path : undefined;
+  const mine = registryTarball(lockResolved) ?? viaMirror ?? null;
   return mine === null || mine !== registryTarball(published);
 }
 
@@ -311,7 +315,7 @@ export function buildReport(i: ScoreInput): Report {
   if (i.meta.deprecated) add("deprecated");
   if (i.integrityOk === false) add("integrity-mismatch");
   if (i.lockIntegrity && i.meta.dist.integrity && i.lockIntegrity !== i.meta.dist.integrity) add("lock-mismatch");
-  if (lockUrlMismatch(i.lockResolved, i.meta.dist.tarball)) add("lock-url-mismatch", i.lockResolved!.slice(0, 120));
+  if (lockUrlMismatch(i.lockResolved, i.meta.dist.tarball, i.lockIntegrity)) add("lock-url-mismatch", i.lockResolved!.slice(0, 120));
 
   // --- Análise estática ---
   if (fresh(rule("child_process"))) add("child_process");

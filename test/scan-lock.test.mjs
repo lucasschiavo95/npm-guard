@@ -184,3 +184,20 @@ test("--base: dependência não analisável que já estava na base não aparece 
   assert.deepEqual(res.skipped, []);
   assert.deepEqual(res.newUnanalyzed, []);
 });
+
+test("cache: regras novas (RULES_VERSION) descartam os relatórios, mas mantêm os snapshots do diff", async () => {
+  const { loadCache, RULES_VERSION } = await import("../dist/cache.js");
+  const prev = process.env.NPM_GUARD_CACHE_DIR;
+  process.env.NPM_GUARD_CACHE_DIR = mkdtempSync(join(tmpdir(), "ng-cache-regras-"));
+  try {
+    const snapshots = { "/proj/package-lock.json": { lodash: ["4.17.21"] } };
+    writeFileSync(join(process.env.NPM_GUARD_CACHE_DIR, "cache.json"), JSON.stringify({ rules: RULES_VERSION - 1, lang: "pt",
+      reports: { "x@1|": { at: Date.now(), report: {} } }, snapshots }));
+    const c = loadCache();
+    assert.equal(c.rules, RULES_VERSION);
+    assert.deepEqual(c.reports, {});
+    assert.deepEqual(c.snapshots, snapshots);
+  } finally {
+    process.env.NPM_GUARD_CACHE_DIR = prev;
+  }
+});

@@ -80,6 +80,9 @@ export const parseLevel = (s: string): number =>
 const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.",
   "Note: a heuristic, not a guarantee. A high score calls for manual review; a low one does not prove it is safe.");
 
+/** Fora do modo --base, nada analisado e algo pulado: um "tudo certo" ali seria falso (ex.: lockfile de registry próprio). */
+const nothingAnalyzed = (r: ScanResult) => !r.baseMode && r.entries.length === 0 && r.skipped.length > 0;
+
 export function printScan(r: ScanResult, minLevel: number): void {
   const { errors, cached, allowed, metaOnly, shown, injected } = summarize(r, minLevel);
 
@@ -106,7 +109,8 @@ export function printScan(r: ScanResult, minLevel: number): void {
     log(c.dim(one(t(`  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: ${allowCommand(r.lockfile, "pacote@versão")}`,
       `  Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, "package@version")}`))));
   }
-  if (!shown.length && !injected.length) log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
+  if (nothingAnalyzed(r)) log(`\n${c.yellow(t("⚠️  Nenhuma dependência foi analisada: veja abaixo por quê.", "⚠️  No dependency was analyzed: see below why."))}`);
+  else if (!shown.length && !injected.length) log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
   else if (!shown.length) log();
   else log(`\n${c.bold(t(`${shown.length} pacote(s) pedem atenção:`, `${pkgs(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:`))}\n`);
 
@@ -171,7 +175,8 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     out.push("", t(`Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código por um PR. Se for intencional, aprove com ${code(allowCommand(r.lockfile, "pacote@versão"))}.`,
       `Changing a package's source in the lockfile is a classic way to inject code through a PR. If it is intended, approve it with ${code(allowCommand(r.lockfile, "package@version"))}.`), "");
   }
-  if (!shown.length && !injected.length) out.push(t("✅ **Nenhuma dependência pede atenção.**", "✅ **No dependency needs attention.**"), "");
+  if (nothingAnalyzed(r)) out.push(t("⚠️ **Nenhuma dependência foi analisada**: veja abaixo por quê.", "⚠️ **No dependency was analyzed**: see below why."), "");
+  else if (!shown.length && !injected.length) out.push(t("✅ **Nenhuma dependência pede atenção.**", "✅ **No dependency needs attention.**"), "");
   else if (!shown.length) { /* só as de fora do registry, já listadas acima */ }
   else {
     out.push(t(`**${shown.length} dependência(s) pedem atenção:**`, `**${deps(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:**`), "",

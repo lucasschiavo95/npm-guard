@@ -1,4 +1,4 @@
-import { fetchPackument, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
+import { fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
 import { downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
 import { analyzeAll } from "./analyzer.js";
@@ -17,7 +17,7 @@ function isShellScript(path: string, content: string): boolean {
 
 async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
-  if (!meta) throw new Error(t(`Versão ${version} não encontrada em ${p.name}`, `Version ${version} not found in ${p.name}`));
+  if (!meta) throw new NotOnNpm(t(`Versão ${version} não encontrada em ${p.name}`, `Version ${version} not found in ${p.name}`));
   const buf = await downloadTarball(meta.dist.tarball);
   const all = readTarball(buf);
   const { scripts, files: installFiles } = installPlan(meta.scripts, all);
@@ -63,7 +63,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   const packument = await fetchPackument(name);
   const version = requested ?? packument["dist-tags"].latest;
   const meta = packument.versions[version];
-  if (!meta) throw new Error(t(`Versão ${version} não encontrada em ${name}`, `Version ${version} not found in ${name}`));
+  if (!meta) throw new NotOnNpm(t(`Versão ${version} não encontrada em ${name}`, `Version ${version} not found in ${name}`));
 
   if (opts.metadataOnly) {
     const weeklyDownloads = await fetchWeeklyDownloads(name);
