@@ -10,7 +10,7 @@ Correções achadas ao rodar em mais projetos reais e no pacote publicado em Win
   - `persistence`: a palavra `crontab` como nome de parâmetro (no `@sentry/node`) não conta mais; conta só o comando (`crontab -`, `/etc/cron`, `schtasks`, `launchctl`). Escrever em `.bashrc`/`.zshrc` (scripts de autocompletar de CLIs como `nx`) só alerta quando surge numa versão nova (`new-shell-rc`).
   - `secret-scanner` só pontua se o mesmo arquivo também usa a rede (o `@dotenvx/dotenvx` cita o Gitleaks e não envia nada).
   - `env-exfil`: ler `process.env[nome]` com nome montado em tempo de execução (o `getEnv` do axios para proxy) só conta como leitura em massa se o arquivo também tiver nomes de segredo (`..._TOKEN`, `..._SECRET`).
-- **Menos memória:** os metadados do registry são reduzidos aos campos usados logo ao chegar. Num lockfile com 2.895 pacotes o pico caiu de 2,5 GB para PICO_AQUI.
+- **Menos memória:** os metadados do registry são reduzidos aos campos usados logo ao chegar e saem da memória depois da última versão daquele pacote. Um lockfile com 2.895 pacotes (Strapi) chegava a 2,5 GB; agora roda com o Node limitado a 512 MB, com o mesmo resultado.
 - **CI:** o pacote publicado no npm é testado em Linux, Windows e macOS com Node 18, 20, 22 e 24 depois de cada publicação e toda semana (`npx`, instalação global, `scan`, `baseline`, `allow`, pnpm). Node 24 entrou na matriz de compatibilidade.
 
 ## 0.5.9
