@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+O cache local de análises é refeito; as versões vistas em cada lockfile (base do diff) são mantidas.
+
 - **Arquivos JS grandes**: acima de 5 MB, o arquivo não era lido, e um código malicioso no fim de um bundle enorme recebia só um alerta BAIXO. Agora, até 50 MB, ele é verificado como texto, com as mesmas regras (cerca de 0,2 s para 25 MB). Medido em 36 pacotes populares com arquivos assim: nenhuma mudança comparando com a versão anterior (como num PR); no primeiro scan, 8 sobem de nível por comportamentos que eles têm de fato (rede, `eval`, processos) e podem ser aceitos pelo `baseline`.
 - Na análise por texto, `obfuscation` exige um identificador `_0x…` inteiro, e `hidden-code` ignora espaços em linhas de comentário e em tabelas de documentação.
 
