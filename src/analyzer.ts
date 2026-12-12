@@ -259,6 +259,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
           if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (isFunctionCtor(callee, ctors)) add("eval", node, "Function() via .constructor");
           if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
+          // Reflect.get(process, "env"): o objeto inteiro, sem escrever process.env
+          if (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Reflect" &&
+              propName(callee) === "get" && node.arguments[0]?.type === "Identifier" && node.arguments[0].name === "process" &&
+              staticString(node.arguments[1]) === "env") add("env-bulk", node, 'Reflect.get(process, "env")');
           // Compilar código em tempo de execução por outras portas: m._compile(src), vm.runInThisContext…
           // Carregadores legítimos (jiti, pirates, babel/register) fazem isso; vale menos que eval.
           const method = callee.type === "MemberExpression" ? propName(callee) : null;

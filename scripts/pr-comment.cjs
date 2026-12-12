@@ -4,6 +4,7 @@
 const fs = require("fs");
 
 const MARKER = "<!-- npm-guard -->";
+const BOT = "github-actions[bot]";
 
 /** @returns {"skipped" | "updated" | "created"} */
 async function postComment({ github, context, file }) {
@@ -12,8 +13,9 @@ async function postComment({ github, context, file }) {
   const { owner, repo } = context.repo;
   const issue_number = context.payload.pull_request.number;
   const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
-  // Só o comentário do próprio bot: um humano que cite o marcador não tem o comentário sobrescrito.
-  const mine = comments.find((c) => c.user?.type === "Bot" && typeof c.body === "string" && c.body.includes(MARKER));
+  // Só o comentário que o próprio npm-guard escreveu (o bot do GitHub Actions, dono do GITHUB_TOKEN): um humano
+  // ou outro bot que cite o marcador não tem o comentário sobrescrito.
+  const mine = comments.find((c) => c.user?.type === "Bot" && c.user.login === BOT && typeof c.body === "string" && c.body.includes(MARKER));
   if (mine) {
     await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
     return "updated";
