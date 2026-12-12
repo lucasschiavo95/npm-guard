@@ -3,6 +3,7 @@
 ## Não publicado
 
 - **Lockfile adulterado em PR sem mudar a versão**: no modo PR (`--base`, usado pela Action), uma dependência com a mesma versão da base era considerada igual e não era analisada, mesmo que o PR trocasse o `resolved` dela pelo tarball de outro pacote do registry ou trocasse a integridade. Agora ela é analisada e aparece como "origem alterada no lockfile" (ALTO, `fail-on` reprova). Tirar o `resolved` ou a integridade, como o npm faz com `omit-lockfile-registry-resolved`, não conta. Em 5 atualizações reais de lockfile (npm/cli, Docusaurus, Vite, Prettier e React), nenhuma dependência a mais foi analisada.
+- **SARIF da troca de origem no lockfile**: o alerta apontava para a linha do nome do pacote, que o PR não muda, e o Code scanning só mostra no PR os alertas nas linhas do diff: a troca do `resolved` reprovava o job, mas não aparecia no check do Code scanning. Agora aponta para as linhas do `resolved` e da integridade. Também no pnpm (a entrada da seção `packages`, e não uma menção na seção `importers`) e no yarn berry (`nome@npm:versão`) a linha apontada é a certa.
 
 ## 0.5.16
 

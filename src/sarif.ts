@@ -21,7 +21,9 @@ export function lockLine(lines: string[], name: string, version: string): number
   const tries: ((l: string, i: number) => boolean)[] = [
     // package-lock v2/v3: a entrada certa é a que tem essa versão (o mesmo pacote pode aparecer em várias)
     (l, i) => l.includes(`node_modules/${name}"`) && lines.slice(i + 1, i + 4).some((n) => n.includes(`"version": "${version}"`)),
-    (l: string) => l.includes(`${name}@${version}`) || l.includes(`/${name}/${version}`), // pnpm, yarn com versão exata
+    // pnpm: a entrada `nome@versão:` da seção packages (antes de uma menção qualquer, como na seção importers)
+    (l: string) => l.trimStart().replace(/^['"]/, "").startsWith(`${name}@${version}`) && /['"]?:\s*$/.test(l) && /^\s/.test(l),
+    (l: string) => l.includes(`${name}@${version}`) || l.includes(`${name}@npm:${version}`) || l.includes(`/${name}/${version}`), // pnpm, yarn com versão exata
     (l: string) => l.includes(`node_modules/${name}"`), // package-lock v2/v3
     (l: string) => new RegExp(`^\\s*"?${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}@`).test(l), // yarn.lock
     (l: string) => l.includes(`"${name}"`), // package-lock v1
@@ -31,6 +33,23 @@ export function lockLine(lines: string[], name: string, version: string): number
     if (i !== -1) return i + 1;
   }
   return 1;
+}
+
+/**
+ * Linhas da origem da dependência (`resolved`, `integrity`; no pnpm e no yarn berry, `resolution` e `checksum`), a partir da linha da entrada: quando um PR troca só a
+ * origem, são as únicas linhas mudadas, e o Code scanning só mostra no PR os alertas em linhas do diff. Sem elas
+ * (lockfile sem `resolved`), a própria linha da entrada.
+ */
+export function sourceRegion(lines: string[], entryLine: number): { startLine: number; endLine?: number } {
+  const found: number[] = [];
+  for (let i = entryLine; i < Math.min(lines.length, entryLine + 40); i++) {
+    const l = lines[i];
+    if (i > entryLine - 1 && (/^\S/.test(l) || /^\s*"node_modules\//.test(l) || /^\s*$/.test(l))) break; // próxima entrada
+    if (/^\s*"?(resolved|integrity|resolution|checksum)"?\s*[:"\s]/.test(l)) found.push(i + 1);
+  }
+  if (!found.length) return { startLine: entryLine };
+  const startLine = found[0], endLine = found.at(-1)!;
+  return endLine > startLine ? { startLine, endLine } : { startLine };
 }
 
 export function renderSarif(r: ScanResult, version: string, cwd = process.cwd()): string {
@@ -52,7 +71,8 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
           text: `${rep.name}@${rep.version}${change}: ${t("risco", "risk")} ${rep.score}/100\n${reasons}\n` +
             t(`Depois de revisar: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`, `After reviewing: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`),
         },
-        locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: lockLine(lines, rep.name, rep.version) } } }],
+        locations: [{ physicalLocation: { artifactLocation: { uri }, region: e.status === "origem-alterada"
+          ? sourceRegion(lines, lockLine(lines, rep.name, rep.version)) : { startLine: lockLine(lines, rep.name, rep.version) } } }],
         partialFingerprints: { "npmGuardPackage/v1": `${rep.name}@${rep.version}` },
         properties: { score: rep.score, signals: rep.signals.map((s) => s.id) },
       };
@@ -70,7 +90,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
           `${id} now comes from outside the npm registry (${d.source || "no source URL"}) and cannot be analyzed.\n` +
           `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, id, cwd)}`),
       },
-      locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: lockLine(lines, d.name, d.version ?? "") } } }],
+      locations: [{ physicalLocation: { artifactLocation: { uri }, region: sourceRegion(lines, lockLine(lines, d.name, d.version ?? "")) } }],
       partialFingerprints: { "npmGuardPackage/v1": `${id}|${d.source ?? ""}` },
       properties: { score: 100, signals: ["outside-registry"] },
     });
