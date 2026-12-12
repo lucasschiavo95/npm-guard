@@ -40,6 +40,33 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
+      # Ponta a ponta contra o registry de verdade: as dependências do próprio npm-guard, no sistema de cada máquina.
+      - name: Scan real do próprio lockfile
+        run: node dist/cli.js scan package-lock.json --all
+
+  # A Action num runner Windows e num macOS (os passos dela rodam em bash; no Windows, o Git Bash).
+  action-os:
+    if: github.event_name == 'pull_request'
+    name: action (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./
+        with:
+          comment: "false"
+          lang: pt
+          sarif: npm-guard.sarif
+      - name: Conferir o SARIF
+        shell: bash
+        run: |
+          node -e "const s=JSON.parse(require('fs').readFileSync('npm-guard.sarif','utf8'));if(s.version!=='2.1.0'||!Array.isArray(s.runs))process.exit(1);console.log('SARIF ok:',s.runs[0].results.length,'resultado(s)')"
+          cat "$RUNNER_TEMP/npm-guard-report.md"
 
   # O próprio npm-guard analisando as dependências alteradas nos seus PRs.
   dependency-scan:
