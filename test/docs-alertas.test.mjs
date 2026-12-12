@@ -11,7 +11,8 @@ const DOCS = [
 ];
 
 for (const [file, word] of DOCS) {
-  const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  // No Windows, o checkout do git pode trazer as quebras de linha como \r\n.
+  const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
   for (const id of SIGNAL_IDS) {
     test(`${file}: documenta ${id} com ${signalPoints(id)} ${word}`, () => {
       const at = text.indexOf("### `" + id + "`\n");
