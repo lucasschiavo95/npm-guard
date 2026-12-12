@@ -56,7 +56,7 @@ function parse(code: string): Parsed {
  */
 const TEXT_RULES: [rule: string, re: RegExp][] = [
   ["child_process", /\bchild_process\b/],
-  ["network", /(\brequire\s*\(|\bimport\s*\(|\bfrom)\s*['"`](node:)?(net|http|https|http2|dns|dgram|tls|undici|ws)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
+  ["network", /(\brequire\s*\(|\bimport\s*\(|\bgetBuiltinModule\s*\(|\bfrom)\s*['"`](node:)?(net|http|https|http2|dns|dgram|tls|undici|ws)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
   ["eval", /\beval\s*\(|\bnew\s+Function\s*\(|\bnew\s+module\.constructor\b/],
   ["code-load", /\.(_compile|runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+vm\.Script\b/],
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
@@ -96,7 +96,16 @@ function textFindings(file: SourceFile): Finding[] {
 function staticString(node: acorn.AnyNode | null | undefined): string | null {
   if (!node) return null;
   if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  if (node.type === "TemplateLiteral" && node.expressions.length === 0) return node.quasis[0].value.cooked ?? null;
+  if (node.type === "TemplateLiteral") {
+    // `child_${"process"}`: as partes fixas e as expressões de texto conhecido.
+    let out = node.quasis[0].value.cooked ?? null;
+    for (let i = 0; out !== null && i < node.expressions.length; i++) {
+      const e = staticString(node.expressions[i]);
+      const q = node.quasis[i + 1].value.cooked;
+      out = e === null || q == null ? null : out + e + q;
+    }
+    return out;
+  }
   if (node.type === "BinaryExpression" && node.operator === "+") {
     const l = staticString(node.left);
     const r = l === null ? null : staticString(node.right);
@@ -133,6 +142,59 @@ function isRequireRef(callee: acorn.AnyNode): boolean {
     (callee.object.type === "Identifier" || callee.object.type === "MemberExpression");
 }
 
+/** Nome de quem é chamado: `f()` → "f", `a.b.f()` → "f". */
+function calleeName(callee: acorn.AnyNode): string | null {
+  return callee.type === "Identifier" ? callee.name : callee.type === "MemberExpression" ? propName(callee) : null;
+}
+
+/** `process.getBuiltinModule` (Node 22.3+): carrega um módulo do Node sem passar por `require`. */
+const isGetBuiltin = (n: acorn.AnyNode) => n.type === "MemberExpression" && propName(n) === "getBuiltinModule";
+/** `createRequire(import.meta.url)`: devolve um `require` comum, inclusive em módulos ES. */
+const isCreateRequire = (n: acorn.AnyNode) =>
+  n.type === "CallExpression" && /^createRequire(FromPath)?$/.test(calleeName(n.callee) ?? "");
+
+/** Uma referência a algo que carrega módulos: `require` e afins, ou um nome que recebeu um deles. */
+function isLoader(n: acorn.AnyNode, aliases: Set<string>): boolean {
+  if (n.type === "SequenceExpression") return isLoader(n.expressions[n.expressions.length - 1], aliases);
+  return isRequireRef(n) || isGetBuiltin(n) || isCreateRequire(n) || (n.type === "Identifier" && aliases.has(n.name));
+}
+
+/** Nomes que guardam um carregador: `const r = require`, `const load = createRequire(import.meta.url)`… */
+function loaderAliases(ast: acorn.Node): Set<string> {
+  const aliases = new Set<string>();
+  // Repete até estabilizar: `const a = require; const b = a;` em qualquer ordem no arquivo.
+  for (let size = -1; size !== aliases.size; ) {
+    size = aliases.size;
+    walk.simple(ast, {
+      VariableDeclarator(n) {
+        const d = n as acorn.VariableDeclarator;
+        if (d.id.type === "Identifier" && d.init && isLoader(d.init, aliases)) aliases.add(d.id.name);
+      },
+      AssignmentExpression(n) {
+        const a = n as acorn.AssignmentExpression;
+        if (a.left.type === "Identifier" && isLoader(a.right, aliases)) aliases.add(a.left.name);
+      },
+    });
+  }
+  return aliases;
+}
+
+/** O módulo pedido numa chamada a um carregador: `require(x)`, `r(x)`, `require.call(null, x)`, `require.apply(null, [x])`. */
+function loadedModule(node: acorn.CallExpression, aliases: Set<string>): string | null | undefined {
+  const callee = node.callee as acorn.AnyNode;
+  if (isLoader(callee, aliases)) return staticString(node.arguments[0] as acorn.AnyNode);
+  if (callee.type === "MemberExpression" && isLoader(callee.object, aliases)) {
+    if (propName(callee) === "call") return staticString(node.arguments[1] as acorn.AnyNode);
+    const list = node.arguments[1];
+    if (propName(callee) === "apply" && list?.type === "ArrayExpression") return staticString(list.elements[0] as acorn.AnyNode);
+  }
+  return undefined;
+}
+
+/** Ligações internas do Node (`process.binding("spawn_sync")`) que fazem o mesmo que child_process e net. */
+const BINDING_EXEC = new Set(["spawn_sync", "process_wrap"]);
+const BINDING_NET = new Set(["tcp_wrap", "udp_wrap", "cares_wrap", "tls_wrap", "pipe_wrap"]);
+
 export function analyzeFile(file: SourceFile): Finding[] {
   const findings: Finding[] = [];
   const add = (rule: string, node: acorn.Node, detail?: string) =>
@@ -147,6 +209,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return findings.concat(textFindings(file));
   }
   const ast = parsed.ast;
+  let aliases: Set<string>;
+  try {
+    aliases = loaderAliases(ast);
+  } catch (e) {
+    if (!tooDeep(e)) throw e;
+    return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
+  }
 
   const checkModule = (m: string | null, node: acorn.Node) => {
     if (!m) return;
@@ -161,7 +230,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
       switch (node.type) {
         case "CallExpression": {
           const callee = node.callee;
-          if (isRequireRef(callee)) checkModule(staticString(node.arguments[0]), node);
+          const loaded = loadedModule(node, aliases);
+          if (loaded) checkModule(loaded, node);
+          if (callee.type === "MemberExpression" && /^(binding|_linkedBinding)$/.test(propName(callee) ?? "")) {
+            const b = staticString(node.arguments[0]);
+            if (b && BINDING_EXEC.has(b)) add("child_process", node, `process.binding("${b}")`);
+            if (b && BINDING_NET.has(b)) add("network", node, `process.binding("${b}")`);
+          }
           if (isGlobalRef(callee, "eval")) add("eval", node);
           if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
@@ -203,6 +278,12 @@ export function analyzeFile(file: SourceFile): Finding[] {
           if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
               propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
           if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
+          // new Worker(código, { eval: true }): a thread nova executa o texto como JavaScript.
+          if (calleeName(node.callee) === "Worker") {
+            const opts = node.arguments[1];
+            if (opts?.type === "ObjectExpression" && opts.properties.some((pr) => pr.type === "Property" && staticKey(pr.key) === "eval" &&
+                pr.value.type === "Literal" && pr.value.value === true)) add("eval", node, "new Worker({ eval: true })");
+          }
           break;
         case "VariableDeclarator": // const { env } = process
           if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
@@ -210,8 +291,11 @@ export function analyzeFile(file: SourceFile): Finding[] {
             add("env-bulk", node, "const { env } = process");
           break;
         case "MemberExpression": {
-          const isProcessEnv =
-            node.object.type === "Identifier" && node.object.name === "process" && propName(node) === "env";
+          // process.env, e também globalThis.process.env / global.process.env
+          const obj = node.object;
+          const isProcess = (obj.type === "Identifier" && obj.name === "process") ||
+            (obj.type === "MemberExpression" && obj.object.type === "Identifier" && GLOBALS.has(obj.object.name) && propName(obj) === "process");
+          const isProcessEnv = isProcess && propName(node) === "env";
           if (!isProcessEnv) break;
           const parent = ancestors[ancestors.length - 2];
           const readsKey = parent?.type === "MemberExpression" && parent.object === node;

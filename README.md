@@ -155,7 +155,7 @@ Depois disso, `npm-guard scan` e a GitHub Action só alertam sobre o que for **n
 npm-guard allow tsx@4.23.15 esbuild@0.28.2
 ```
 
-Grava as versões exatas em `.npm-guard.json`, ao lado do lockfile. **Versione esse arquivo no Git**, para a aprovação valer em qualquer máquina e no CI.
+Grava as versões exatas em `.npm-guard.json`, ao lado do lockfile. **Versione esse arquivo no Git**, para a aprovação valer em qualquer máquina e no CI. Rode na pasta do lockfile, ou indique o lockfile com `--lockfile app/package-lock.json`.
 
 O formato é `{ "allow": { "pacote": ["1.2.3"] } }`. A aprovação vale só para a versão exata: uma versão nova do mesmo pacote volta a ser analisada.
 
@@ -247,7 +247,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 |---|---|
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis ou código ofuscado | 30 cada |
-| Versão saiu **sem o selo de provenance** que a anterior da mesma linha tinha | 30 |
+| Versão saiu **sem o selo de provenance** que a anterior da mesma linha (ou, na primeira de uma major nova, a anterior) tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |

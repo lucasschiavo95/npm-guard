@@ -2,6 +2,13 @@
 
 ## Não publicado
 
+- **Segurança:** `child_process` e módulos de rede carregados sem escrever `require("…")` passavam sem alerta: `process.getBuiltinModule("child_process")` (Node 22.3+), `createRequire(import.meta.url)("child_process")`, `require` guardado com outro nome (`const r = require`), `require.call`/`require.apply`, template com texto fixo (`` `child_${"process"}` ``) e `process.binding("spawn_sync")`. Agora contam como `require`.
+- `new Worker(código, { eval: true })` conta como `eval`, e `globalThis.process.env` como `process.env`.
+- **Segurança:** a primeira versão de uma major nova não era comparada com nenhuma anterior para o selo de provenance: bastava publicar uma `2.0.0` com a conta roubada para não haver alerta. Agora ela compara com a versão anterior, de qualquer linha.
+- Um relatório comparado com outra versão (num PR que atualizou o pacote) era reaproveitado do cache quando a mesma versão aparecia como dependência nova noutro projeto, sem os comportamentos que as duas versões tinham em comum.
+- `npm-guard allow --lockfile <arquivo>` grava o `.npm-guard.json` ao lado do lockfile, onde o `scan` o lê. Antes, rodado da raiz com o lockfile numa subpasta, gravava na pasta atual e a aprovação não valia. Os comandos sugeridos nos relatórios já trazem o `--lockfile` quando preciso.
+- Action: avisa no relatório quando o PR altera `.npmrc`, `.yarnrc` ou `.yarnrc.yml`, que podem trocar o registry de onde os pacotes são baixados.
+
 ## 0.5.1
 Versão de correções de segurança: quem usa a 0.5.0 deve atualizar. Corrige formas de esconder código da análise (tarball montado à mão, arquivos sem extensão `.js`, `binding.gyp`, dependências embutidas, URL trocada no lockfile) e a injeção de sequências de controle no terminal.
 

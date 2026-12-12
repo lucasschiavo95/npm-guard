@@ -232,6 +232,12 @@ test("linha antiga mantida à mão (0.x sem provenance) não acusa perda de prov
   assert.ok(!ids(r).includes("new-publisher"));
 });
 
+test("primeira versão de uma major nova sem provenance compara com a linha anterior", () => {
+  const r = buildReport(withHistory({ version: "2.0.0", _npmUser: { name: "intruso" }, dist: { tarball: "x" } }));
+  assert.ok(ids(r).includes("provenance-lost"));
+  assert.ok(ids(r).includes("new-publisher"));
+});
+
 test("versão nova com provenance não pontua, mesmo com publicador novo", () => {
   const cur = { version: "1.2.0", _npmUser: { name: "outro-bot" }, dist: { tarball: "x", attestations: { provenance: {} } } };
   const r = buildReport(withHistory(cur));

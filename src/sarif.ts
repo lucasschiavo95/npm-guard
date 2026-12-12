@@ -4,6 +4,7 @@ import type { ScanResult } from "./scan-lock.js";
 import type { Level } from "./types.js";
 import { summarize } from "./summary.js";
 import { t } from "./i18n.js";
+import { allowCommand } from "./report.js";
 
 /**
  * SARIF 2.1.0 para o code scanning do GitHub (aba Security): um alerta por dependência que pede
@@ -49,7 +50,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
         level: rule.level,
         message: {
           text: `${rep.name}@${rep.version}${change}: ${t("risco", "risk")} ${rep.score}/100\n${reasons}\n` +
-            t(`Depois de revisar: npm-guard allow ${rep.name}@${rep.version}`, `After reviewing: npm-guard allow ${rep.name}@${rep.version}`),
+            t(`Depois de revisar: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`, `After reviewing: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`),
         },
         locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: lockLine(lines, rep.name, rep.version) } } }],
         partialFingerprints: { "npmGuardPackage/v1": `${rep.name}@${rep.version}` },
@@ -65,9 +66,9 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
       level: RULES.ALTO.level,
       message: {
         text: t(`${id} passou a vir de fora do registry npm (${d.source || "sem URL de origem"}) e não pode ser analisada.\n` +
-          `Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: npm-guard allow ${id}`,
+          `Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: ${allowCommand(r.lockfile, id, cwd)}`,
           `${id} now comes from outside the npm registry (${d.source || "no source URL"}) and cannot be analyzed.\n` +
-          `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: npm-guard allow ${id}`),
+          `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, id, cwd)}`),
       },
       locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: lockLine(lines, d.name, d.version ?? "") } } }],
       partialFingerprints: { "npmGuardPackage/v1": `${id}|${d.source ?? ""}` },

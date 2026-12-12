@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { scanPackage } from "./scan.js";
@@ -160,13 +161,15 @@ program
   .command(t("allow <pacote@versao...>", "allow <package@version...>"))
   .description(t("Marca versões exatas como revisadas em .npm-guard.json (o alerta volta se a versão mudar)",
     "Marks exact versions as reviewed in .npm-guard.json (the alert comes back if the version changes)"))
-  .action((specs: string[]) => {
+  .option(t("--lockfile <arquivo>", "--lockfile <file>"), t("grava no .npm-guard.json ao lado deste lockfile (padrão: na pasta atual)",
+    "writes to the .npm-guard.json next to this lockfile (default: in the current folder)"))
+  .action((specs: string[], o: { lockfile?: string }) => {
     const parsed = specs.map((s) => {
       const { name, version } = parseSpec(s);
       if (!version) { console.error(t(`Informe a versão exata: ${s}@1.2.3`, `Give the exact version: ${s}@1.2.3`)); process.exit(2); }
       return { name, version };
     });
-    const f = addAllow(process.cwd(), parsed);
+    const f = addAllow(o.lockfile ? dirname(resolve(o.lockfile)) : process.cwd(), parsed);
     console.log(`${t("Aprovado em", "Approved in")} ${f}: ${parsed.map((p) => `${p.name}@${p.version}`).join(", ")}`);
   });
 

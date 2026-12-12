@@ -172,8 +172,8 @@ const hasProvenance = (m?: VersionMeta) => !!m?.dist?.attestations;
 /**
  * Quem publica e como: um ataque com conta roubada costuma sair do computador do atacante, sem o selo
  * de provenance que as versões anteriores (publicadas pelo CI) tinham, ou por uma conta que nunca
- * tinha publicado o pacote. Compara só com versões da mesma linha principal (1.x com 1.x): uma
- * linha antiga mantida à mão, sem provenance, não é alarme.
+ * tinha publicado o pacote. Compara com versões da mesma linha principal (1.x com 1.x): uma
+ * linha antiga mantida à mão, sem provenance, não é alarme. A primeira de uma linha nova compara com a anterior.
  */
 export function publishSignals(p: Packument, version: string, meta: VersionMeta): Signal[] {
   const out: Signal[] = [];
@@ -182,7 +182,10 @@ export function publishSignals(p: Packument, version: string, meta: VersionMeta)
   if (i === -1) return out;
   const earlier = ordered.slice(0, i);
   const sameLine = earlier.filter((v) => major(v) === major(version));
-  const prev = sameLine.length ? p.versions[sameLine[sameLine.length - 1]] : undefined;
+  // A primeira versão de uma linha nova (2.0.0 depois da 1.x) compara com a anterior de qualquer linha: senão
+  // bastava publicar uma major nova, com a conta roubada, para fugir da comparação.
+  const before = sameLine.length ? sameLine : earlier;
+  const prev = before.length ? p.versions[before[before.length - 1]] : undefined;
   const signed = hasProvenance(meta);
 
   if (!signed && prev && hasProvenance(prev)) out.push(signal("provenance-lost", version, prev.version));
