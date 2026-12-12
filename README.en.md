@@ -311,7 +311,7 @@ npm run coverage  # the same, measuring coverage (Node 22.8+); CI requires 90% o
 
 It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are over 400 tests, covering:
 
-- **Real attacks**: reproductions of 9 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
+- **Real attacks**: 9 reproductions of 7 known incidents (Shai-Hulud in three variants), run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 
   | Incident | What gives it away |
   |---|---|
@@ -359,8 +359,8 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
   - **compromised legitimate libraries**, compared with the previous version, as in a PR: **180 of 206 HIGH** and 195 (95%) with an alert;
   - **packages made to attack**, scored as on the day they were found: **363 of 499 HIGH** and 481 (96%) with an alert. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;
   - **it does not catch a backdoor added to a library that already used the network**, as in `xrpl` and `@solana/web3.js`, which started sending private keys to a new domain;
-  - the dataset was built mostly with GuardDog, another detection tool, so the numbers may favor tools that look for similar patterns. The 9 attacks in the automated tests are rebuilt from public reports.
-- **Tested on real projects.** It ran on 14 projects (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia and the Vite repository), 20,112 packages across the four lockfile formats, with no errors; the wallet, worm, persistence, secret-scanning and browser-password rules flagged no legitimate package, and the data-collection and hidden-code rules fired on none of 3,000 legitimate packages.
+  - the dataset was built mostly with GuardDog, another detection tool, so the numbers may favor tools that look for similar patterns. The 9 attack reproductions in the automated tests are rebuilt from public reports.
+- **Tested on real projects.** It ran on 24 projects (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia, Astro, React, Prettier, Docusaurus, Ghost, Hono, Express, ESLint, opencode, npm/cli and the Vite repository), over 35,000 packages across the four lockfile formats, with no errors and memory capped at 1 GB, and on 5 simulated PRs (the current lockfile compared with one from months earlier, in React, Strapi, Prettier, opencode and npm/cli). The false positives found in these tests were fixed; the wallet, worm, persistence, secret-scanning and browser-password rules flagged no legitimate package, and the data-collection and hidden-code rules fired on none of 3,000 legitimate packages.
 
 ## Roadmap
 

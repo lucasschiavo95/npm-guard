@@ -312,7 +312,7 @@ npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+); o CI exige 90% da
 
 Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São mais de 400 testes, cobrindo:
 
-- **Ataques reais**: reproduções de 9 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
+- **Ataques reais**: 9 reproduções de 7 incidentes conhecidos (o Shai-Hulud em três variantes), passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 
   | Incidente | O que denuncia |
   |---|---|
@@ -360,8 +360,8 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
   - **bibliotecas legítimas comprometidas**, comparadas com a versão anterior, como num PR: **180 de 206 em ALTO** e 195 (95%) com alerta;
   - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **363 de 499 em ALTO** e 481 (96%) com alerta. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;
   - **não pega um backdoor acrescentado a uma biblioteca que já usava rede**, como no `xrpl` e no `@solana/web3.js`, que passaram a mandar chaves privadas para um domínio novo;
-  - o acervo foi montado principalmente com o GuardDog, outra ferramenta de detecção, então os números podem favorecer quem procura padrões parecidos. Os 9 ataques dos testes automáticos são reconstruídos a partir dos relatórios públicos.
-- **Testado em projetos reais.** Rodou em 14 projetos (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia e o repositório do Vite), 20.112 pacotes nos quatro formatos de lockfile, sem nenhum erro; as regras de carteiras, worm, persistência, varredura de segredos e senhas do navegador não acusaram nenhum pacote legítimo, e as de serviço de coleta e código escondido não dispararam em nenhum de 3.000 pacotes legítimos.
+  - o acervo foi montado principalmente com o GuardDog, outra ferramenta de detecção, então os números podem favorecer quem procura padrões parecidos. As 9 reproduções de ataques dos testes automáticos são reconstruídas a partir dos relatórios públicos.
+- **Testado em projetos reais.** Rodou em 24 projetos (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia, Astro, React, Prettier, Docusaurus, Ghost, Hono, Express, ESLint, opencode, npm/cli e o repositório do Vite), mais de 35 mil pacotes nos quatro formatos de lockfile, sem nenhum erro e com memória limitada a 1 GB, e em 5 PRs simulados (o lockfile atual comparado com o de meses antes, em React, Strapi, Prettier, opencode e npm/cli). Os falsos positivos encontrados nesses testes foram corrigidos; as regras de carteiras, worm, persistência, varredura de segredos e senhas do navegador não acusaram nenhum pacote legítimo, e as de serviço de coleta e código escondido não dispararam em nenhum de 3.000 pacotes legítimos.
 
 ## Roadmap
 
