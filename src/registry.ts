@@ -68,6 +68,11 @@ export function fetchPackument(name: string): Promise<Packument> {
   return p;
 }
 
+/** Libera o packument de um nome que não vai mais ser usado: num lockfile grande, guardar todos passa de 1 GB. */
+export function forgetPackument(name: string): void {
+  packumentCache.delete(name);
+}
+
 export async function fetchWeeklyDownloads(name: string): Promise<number | null> {
   try {
     const res = await fetchRetry(`${DOWNLOADS}/${name}`, 2);
