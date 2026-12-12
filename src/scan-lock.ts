@@ -3,6 +3,7 @@ import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
+import { forgetPackument } from "./registry.js";
 import { scanPackage } from "./scan.js";
 import { NEVER_BASELINE, TAMPER_SIGNALS } from "./score.js";
 import type { Report } from "./types.js";
@@ -154,9 +155,16 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   const all = classify(deps, snapshot);
   const entries = baseMode ? all.filter((e) => e.status !== "igual") : all;
 
+  // Quantas entradas ainda usam cada nome: depois da última, o packument sai da memória.
+  const pending = new Map<string, number>();
+  for (const e of entries) pending.set(e.dep.name, (pending.get(e.dep.name) ?? 0) + 1);
+
   let done = 0;
   await mapLimit(entries, opts.concurrency, async (e) => {
     await scanEntry(e, cache, cfg, opts.useCache);
+    const left = pending.get(e.dep.name)! - 1;
+    pending.set(e.dep.name, left);
+    if (left === 0) forgetPackument(e.dep.name);
     opts.onProgress?.(++done, entries.length);
   });
 

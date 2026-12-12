@@ -63,8 +63,8 @@ const SIGNALS = {
   },
   persistence: {
     points: 25,
-    reason: () => t("Mexe com inicialização do sistema (cron, LaunchAgents, systemd, chave Run, .bashrc…): pode se instalar para rodar de novo",
-      "Touches system startup (cron, LaunchAgents, systemd, Run key, .bashrc…): may install itself to run again"),
+    reason: () => t("Mexe com inicialização do sistema (cron, LaunchAgents, systemd, chave Run…): pode se instalar para rodar de novo",
+      "Touches system startup (cron, LaunchAgents, systemd, Run key…): may install itself to run again"),
   },
   "clipboard-hijack": {
     points: 35,
@@ -88,7 +88,8 @@ const SIGNALS = {
   },
   "secret-scanner": {
     points: 25,
-    reason: () => t("Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks)", "Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks)"),
+    reason: () => t("Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks) e rede no mesmo arquivo",
+      "Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) and the network in the same file"),
   },
   obfuscation: { points: 25, reason: () => t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)") },
   "encoded-blob": {
@@ -124,7 +125,7 @@ const SIGNALS = {
 } as const;
 
 /** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
-const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "browser-credentials", "wallet-path", "persistence", "npm-publish", "obfuscation"] as const;
+const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "browser-credentials", "wallet-path", "persistence", "shell-rc", "npm-publish", "obfuscation"] as const;
 const NEW_BEHAVIOR_POINTS = 30;
 const newBehaviorReason = (version: string, r: string) =>
   t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
@@ -322,7 +323,8 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh((f) => together(f, "clipboard", ["crypto-address"]))) add("clipboard-hijack");
   if (fresh((f) => together(f, "npm-publish", ["maintainer-enum", "install-hook-inject"]))) add("worm-publish");
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
-  if (fresh(rule("secret-scanner"))) add("secret-scanner");
+  // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
+  if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);
   if (chains && !(prev && mixedChains(prev))) add("wallet-addresses", chains);
   // base64 + eval, ou base64 passado direto a exec/spawn: o padrão clássico de dropper.

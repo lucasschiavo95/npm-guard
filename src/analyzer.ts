@@ -44,15 +44,21 @@ const isWalletPath = (s: string) => s.length < 300 && !/^[a-z][a-z0-9+.-]*:\/\//
  * autostart, Startup do Windows), a chave Run do registro e os arquivos de inicialização do shell.
  */
 const PERSISTENCE: RegExp[] = [
-  /(^|[;&|(]\s*)crontab(\s+-|\s*$)|\/etc\/cron|\/var\/spool\/cron/,
+  // crontab como comando (`crontab -`, `| crontab`), não a palavra solta (o @sentry/node a usa como nome de parâmetro).
+  /(^|[;&|(]\s*)crontab\s+-|\|\s*crontab\b|\/etc\/cron|\/var\/spool\/cron/,
   /\bschtasks(\.exe)?\s+\/create\b|\blaunchctl\s+(load|bootstrap|submit)\b|\bsystemctl\s+(--user\s+)?enable\b/i,
   /(^|[\/\\])(Library[\/\\])?Launch(Agents|Daemons)([\/\\]|$)/,
   /(^|[\/\\])(etc[\/\\]systemd[\/\\]system|\.config[\/\\]systemd[\/\\]user|\.config[\/\\]autostart)([\/\\]|$)/,
   /CurrentVersion\\+Run(Once)?\b|Start Menu[\/\\]+Programs[\/\\]+Startup/i,
-  // Inicialização do shell: um caminho, não prosa ("Install completion to ~/.bashrc") nem um comando que imprime a linha.
-  // ".profile" sozinho é nome de propriedade (o webpack tem um); só conta como caminho (~/.profile, /home/x/.profile).
-  /^[^\s]*([\/\\~]|^)\.(bashrc|bash_profile|zshrc|zprofile)$|^[^\s]*[\/\\~]\.profile$/,
 ];
+/**
+ * Arquivos de inicialização do shell: um caminho, não prosa ("Install completion to ~/.bashrc") nem um comando que
+ * imprime a linha. ".profile" sozinho é nome de propriedade (o webpack tem um). CLIs gravam o completion ali
+ * (nx, cf), então sozinho não pontua: só quando surge numa versão nova (`new-shell-rc`).
+ */
+const SHELL_RC = /^[^\s]*([\/\\~]|^)\.(bashrc|bash_profile|zshrc|zprofile)$|^[^\s]*[\/\\~]\.profile$/;
+/** Agendadores chamados direto: spawn("crontab", ["-"]), execFile("schtasks", ["/create", …]). */
+const SCHEDULERS = /(^|[\/\\])(crontab|schtasks(\.exe)?|launchctl)$/;
 const isPersistence = (s: string) => s.length < 300 && !/^https?:\/\//i.test(s) && PERSISTENCE.some((r) => r.test(s));
 
 /**
@@ -130,6 +136,8 @@ const LONG_ENCODED = /^[A-Za-z0-9+/=]{200,}$|^[0-9a-fA-F]{200,}$/;
 const OBFUSCATED_IDENT = /^_0x[0-9a-f]{3,}$/i;
 const SAFE_ENV = new Set(["NODE_ENV", "DEBUG", "CI", "TERM", "NO_COLOR", "FORCE_COLOR", "PATH", "HOME", "PWD", "LANG", "TZ", "NODE_DEBUG"]);
 const SECRET_ENV = /(TOKEN|SECRET|KEY|PASS|AUTH|CRED|NPM_|AWS_|GITHUB|SSH)/i;
+/** Um nome de variável de segredo escrito como texto: "NPM_TOKEN", 'GITHUB_TOKEN', `AWS_SECRET_ACCESS_KEY`. */
+const SECRET_NAME_LITERAL = /["'`][A-Z][A-Z0-9_]*(TOKEN|SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_KEY|PRIVATE_KEY|CREDENTIALS?)[A-Z0-9_]*["'`]/;
 
 function entropy(s: string): number {
   const freq = new Map<string, number>();
@@ -197,7 +205,7 @@ function textFindings(file: SourceFile): Finding[] {
   }
   // Strings: a primeira de cada tipo basta.
   const strings: [rule: string, test: (x: string) => boolean][] = [
-    ["sensitive-path", isSensitivePath], ["browser-credentials", isBrowserCredential], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
+    ["sensitive-path", isSensitivePath], ["browser-credentials", isBrowserCredential], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["shell-rc", (x) => x.length < 300 && SHELL_RC.test(x)], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
     ["npm-publish", (x) => PUBLISH_CMD.test(x)], ["maintainer-enum", (x) => MAINTAINER_ENUM.test(x)],
     ["github-backdoor", (x) => GITHUB_BACKDOOR.test(x) && !API_ROUTE.test(x)], ["secret-scanner", (x) => SECRET_SCANNER.test(x)],
   ];
@@ -358,6 +366,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
   }
 
+  const secretNames = SECRET_NAME_LITERAL.test(file.content);
   const checkModule = (m: string | null, node: acorn.Node) => {
     if (!m) return;
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
@@ -372,6 +381,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (isBrowserCredential(s)) add("browser-credentials", node, s.slice(0, 80));
     if (isWalletPath(s)) add("wallet-path", node, s.slice(0, 80));
     if (isPersistence(s)) add("persistence", node, s.slice(0, 80));
+    if (s.length < 300 && SHELL_RC.test(s)) add("shell-rc", node, s.slice(0, 80));
     if (CLIPBOARD_CMD.test(s)) add("clipboard", node, s.slice(0, 80));
     if (s.length < 2000) {
       if (PUBLISH_CMD.test(s)) add("npm-publish", node, s.slice(0, 80));
@@ -401,6 +411,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
           // navigator.clipboard.readText() / .read(): lê a área de transferência (no navegador ou no Electron).
           if (callee.type === "MemberExpression" && /^read(Text)?$/.test(propName(callee) ?? "") &&
               callee.object.type === "MemberExpression" && propName(callee.object) === "clipboard") add("clipboard", node, "clipboard.readText()");
+          if (EXEC_FNS.test(calleeName(callee) ?? "") && SCHEDULERS.test(staticString(node.arguments[0]) ?? ""))
+            add("persistence", node, `${staticString(node.arguments[0])} (${calleeName(callee)})`);
           // spawn("npm", ["publish"]), execa("pnpm", ["publish", …])
           if (EXEC_FNS.test(calleeName(callee) ?? "") && PKG_MANAGERS.test(staticString(node.arguments[0]) ?? "")) {
             const args = node.arguments[1];
@@ -486,7 +498,9 @@ export function analyzeFile(file: SourceFile): Finding[] {
             add("env-bulk", node, t("process.env (objeto inteiro)", "process.env (whole object)"));
           } else {
             const key = propName(parent) ?? undefined;
-            if (key === undefined) add("env-bulk", node, t("process.env[dinâmico]", "process.env[dynamic]"));
+            // process.env[nome]: ler uma variável escolhida em tempo de execução é comum (o axios lê HTTP_PROXY e NO_PROXY
+            // assim). Só conta como leitura de segredos se o arquivo também cita um nome de segredo ("NPM_TOKEN"…).
+            if (key === undefined) add(secretNames ? "env-bulk" : "env-access", node, t("process.env[dinâmico]", "process.env[dynamic]"));
             else if (SECRET_ENV.test(key)) add("env-bulk", node, `process.env.${key}`);
             else if (!SAFE_ENV.has(key)) add("env-access", node, `process.env.${key}`);
           }

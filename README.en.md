@@ -55,7 +55,7 @@ _Illustrative example based on one of the project's automated tests._
 
 ## What it does
 
-- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), passwords, cookies and cards saved in the browser (and the key that decrypts them: Keychain, DPAPI), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key, `.bashrc`), clipboard reads next to a wallet address, self-spreading malware (publishes to npm and looks up the maintainer's packages or injects an install script, like Shai-Hulud), a GitHub runner registered by the package, base64 + execution, obfuscation.
+- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), passwords, cookies and cards saved in the browser (and the key that decrypts them: Keychain, DPAPI), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key; `.bashrc` when it shows up in a new version), clipboard reads next to a wallet address, self-spreading malware (publishes to npm and looks up the maintainer's packages or injects an install script, like Shai-Hulud), a GitHub runner registered by the package, base64 + execution, obfuscation.
 - 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one.
 - 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9, including the multi-document files of pnpm 10+), `yarn.lock` (yarn 1 and yarn 2+) and `bun.lock` (Bun 1.2+), analyzes everything in parallel and shows only what deserves attention.
 - ⚡ **Local cache**: the second run takes a fraction of a second.
@@ -173,7 +173,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.9
+      - uses: lucasschiavo95/npm-guard@v0.5.10
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.9
+      - uses: lucasschiavo95/npm-guard@v0.5.10
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -229,7 +229,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 |---|---|
 | Tarball or lockfile hash, or the tarball URL in the lockfile, differs from the registry | 50 |
 | Publishes to npm **and** looks up the maintainer's packages or injects an install script, in the same file (self-spreading malware, like Shai-Hulud) | 50 |
-| New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `npm publish` or obfuscated code | 30 each |
+| New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `.bashrc`/`.zshrc`, `npm publish` or obfuscated code | 30 each |
 | Registers the machine as a GitHub Actions runner or creates a workflow with `toJSON(secrets)` | 40 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
 | Passwords, cookies or cards saved in the browser (`Login Data`, `logins.json`, `key4.db`…) or the key that decrypts them (Keychain, DPAPI, Linux keyring) | 30 |
@@ -238,9 +238,9 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Name close to a popular package | 30 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
 | Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
-| Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key, `.bashrc`/`.zshrc` | 25 |
+| Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key (`.bashrc`/`.zshrc` only count when they show up in a new version) | 25 |
 | Wallet addresses for more than one cryptocurrency in the same file | 25 |
-| Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) | 25 |
+| Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) **and** the network, in the same file | 25 |
 | Obfuscated identifiers (`_0x…` style) | 25 |
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
 | The install script runs a file that downloads, decodes or runs commands | 30 |
@@ -287,9 +287,9 @@ npm test          # builds and runs the tests
 npm run coverage  # the same, measuring coverage (Node 22.8+); CI requires 90% of lines
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 214 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are over 400 tests, covering:
 
-- **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
+- **Real attacks**: reproductions of 9 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 
   | Incident | What gives it away |
   |---|---|
@@ -298,6 +298,8 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
   | coa / rc (2021) | new `preinstall` + obfuscated code |
   | nx "s1ngularity" (2025) | new `postinstall` + reads `~/.ssh`/`.npmrc` + sends `process.env` over the network |
   | Shai-Hulud (2025) | `postinstall` runs a file too large to analyze |
+  | Shai-Hulud, the spreading part (2025) | publishes to npm and looks up the maintainer's packages + TruffleHog + workflow with `toJSON(secrets)` |
+  | Shai-Hulud 2.0 (2025) | new `preinstall` + registers the machine as a GitHub runner + no longer has the earlier provenance |
   | chalk / debug (2025) | new version gained obfuscated code |
   | axios / plain-crypto-js (2026) | axios without the provenance earlier versions had + new dependency with an obfuscated dropper |
 
@@ -305,11 +307,15 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 - **Tarballs built to deceive**: the tar reader follows the rules of the tar npm uses to install (file types, zero blocks, base-256 sizes, PAX headers, bad checksums); code in a file without a `.js` extension loaded through `main`, `bin`, `exports` or `require` is analyzed.
 - **Hidden install scripts**: a script that only exists in the `package.json` inside the tarball, a `binding.gyp` that runs commands (npm runs `node-gyp` on its own) and scripts of bundled dependencies (`bundleDependencies`).
 - **Unreadable files**: code hidden after thousands of nested parentheses (which overflows the parser's stack) or written in syntax the parser does not read (Flow, JSX) is still analyzed, as text.
-- **Scoring, typosquatting, tarball and lockfile** (v1, v2 and v3).
+- **Data theft and self-spreading malware**: browser passwords, crypto wallets, clipboard address swaps, persistence, npm publishing and GitHub runners, each rule with cases that must alert and legitimate cases measured in real projects (axios, @sentry/node, dotenvx, nx, webpack, @octokit, puppeteer, playwright).
+- **Scoring, typosquatting, tarball and lockfile** (`package-lock.json` v1, v2 and v3, `pnpm-lock.yaml`, classic and Berry `yarn.lock`, `bun.lock`).
 - **End-to-end `scan`**: version diff, `--base`, allowlist, tampered lockfile, cache and one failing package not taking down the rest.
 - **Odd inputs**: a hand-edited allowlist, packages named `constructor` or `toString`, a binary `bun.lockb`, a registry that never answers, a PR with hundreds of alerts and the script that comments on the PR.
 - **Precision and `baseline`**: prose and URLs are not "sensitive files", an update that keeps the same behavior does not alert, one that starts reading `~/.ssh` alerts HIGH, and `baseline` accepts build tools but not packages with strong signals.
 - **PR comment safety**: nothing from the lockfile becomes a link, image, mention or HTML.
+- **Docs and dependencies**: every signal must be explained in [docs/ALERTS.md](docs/ALERTS.md) with the right points, and no dependency may require a newer Node than npm-guard promises.
+
+CI runs everything on Linux, Windows and macOS, with Node 18 to 24, including a real scan and the GitHub Action itself. After every publish, and once a week, another workflow installs the package from npm on all three systems and four Node versions and tests every command.
 
 > The fixtures are **synthetic and inert**: they are never executed, only read by the parser, and use `.invalid` hosts. There is no real malware in the repository. The incidents above are reproductions of the patterns described in public reports, not the original packages (npm has removed them).
 
@@ -317,15 +323,16 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 
 npm-guard is a **heuristic**: a high score calls for manual review; a low score **does not prove** the package is safe.
 
-- **False positives on the first scan.** With no previous version to compare, build tools show up as risky. On two real projects (a Next.js app with 875 packages and a Node API with 561), the first scan showed **24 and 19 alerts**, all from well-known, legitimate libraries. Run `npm-guard baseline` after reviewing: from then on only what **changes** alerts again.
+- **False positives on the first scan.** With no previous version to compare, build tools show up as risky. On projects freshly created with the official generators, the first scan showed **4 alerts on Vite** (198 packages), **5 on Next.js** (440) and **21 on Expo** (457), all from well-known, legitimate libraries (compilers, SDKs that read a token and call their own API). Run `npm-guard baseline` after reviewing: from then on only what **changes** alerts again.
 - **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals.
 - **It does not tell intent apart.** It sees behavior. A compromised version of a legitimate library shows the same signals as the original; the **diff** is what helps.
 - **The diff is per package, not per file.** In a new version, a behavior the package already had in some file (network, `child_process`…) does not score again when it shows up in a new file. That avoids alarms on every build-tool update, but a library that already runs processes can gain another one without an alert; signals combined in the same file (`env-exfil`, `decode-exec`) and the publishing signals still apply.
 - **JavaScript only**: `.js`, `.cjs` and `.mjs` files, the files install scripts run, and the ones Node can load as JavaScript (`main`, `bin`, `exports` and `require` with a fixed string, any extension). A `require` whose name is built at runtime is not followed. Binaries and WASM are not inspected, and per-platform binary packages (`@esbuild/*`) only get their metadata analyzed.
 - **`yarn.lock` does not tell devDependencies apart**: the format does not record it, so `--prod` is ignored (with a warning). Yarn 2+ also does not store the sha512 hash, so the lockfile integrity check does not apply there.
 - **Typosquatting by edit distance only**: it compares against the 5,000 most downloaded packages and ignores popular names shorter than 5 letters to avoid false positives. More creative imitations (`plain-crypto-js` vs `crypto-js`) are not caught by this rule.
+- **The worm rule sees the usual way of publishing.** `worm-publish` catches `npm publish` (and equivalents) together with a search for the maintainer's packages or a rewritten install script. Malware that publishes by calling the registry API directly (a `PUT` on the package), without the CLI, is not caught by it; the other signals (token, network, new install script) still apply.
 - **Dependencies outside the npm registry** (git, URL, other registries) are not analyzed. On a PR (`--base`), the ones that **started** coming from outside the registry alert as high risk; the ones already in the base are only listed.
-- **Validated against reproductions, not the original packages.** The 7 real attacks in the tests are rebuilt from public reports, because npm has removed the malicious packages. On a real project with 1,092 popular packages, the new publishing and runtime-compilation signals did not change the level of any legitimate package.
+- **Validated against reproductions, not the original packages.** The 9 real attacks in the tests are rebuilt from public reports, because npm has removed the malicious packages. It also ran on 14 real projects (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia and the Vite repository), 20,112 packages across the four lockfile formats, with no errors; the wallet, worm, persistence, secret-scanning and browser-password rules flagged no legitimate package.
 
 ## Roadmap
 
