@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.12
 
 - **Mirror do registry** (Artifactory, Nexus, Verdaccio, npmmirror): um lockfile gerado com mirror fazia o npm-guard pular todas as dependências e dizer que estava tudo certo. Agora, com o hash sha512 no lockfile, o pacote é analisado a partir do npm e o hash tem de ser o publicado lá (`package-lock.json`, `yarn.lock` v1 e `bun.lock`; o `pnpm-lock.yaml` e o yarn 2+ já funcionavam). Pacote privado do mirror aparece entre os não analisados, sem erro.
 - Quando nenhuma dependência pôde ser analisada, o resultado avisa (⚠️) em vez de mostrar ✅.
