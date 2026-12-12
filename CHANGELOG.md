@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+## 0.5.7
+Regras novas para três comportamentos comuns em malware de npm: roubo de carteiras de criptomoedas, troca de endereço na área de transferência e persistência no sistema. O cache local de análises é refeito.
+
+- **Carteiras de criptomoedas** (`wallet-path`, 30 pontos; 30 a mais quando surge numa versão nova): caminhos dos dados de extensões de carteira do navegador (MetaMask, Phantom, Coinbase Wallet, Trust, Binance, TronLink, Ronin, Rabby), da pasta `Local Extension Settings` e de carteiras de desktop (Exodus, Electrum, Atomic, Jaxx, Coinomi, Guarda, keystore do Ethereum, chave do Solana). Um link para a loja de extensões não conta.
+- **Persistência** (`persistence`, 25 pontos; 30 a mais quando surge numa versão nova): `crontab`, `schtasks /create`, `launchctl load`, `systemctl enable`, pastas LaunchAgents/LaunchDaemons, systemd e autostart, chave Run do registro do Windows, pasta Startup e os arquivos de inicialização do shell (`.bashrc`, `.zshrc`, `.profile`…). Script de instalação que roda `crontab`, `schtasks` ou `launchctl` também conta como perigoso.
+- **Troca de endereço de pagamento** (`clipboard-hijack`, 35 pontos): o mesmo arquivo lê a área de transferência (`navigator.clipboard.readText`, `pbpaste`, `xclip -o`, `Get-Clipboard`, `clipboardy`) e tem um endereço de carteira embutido.
+- **Endereços de várias criptomoedas** (`wallet-addresses`, 25 pontos): o mesmo arquivo tem endereços embutidos de mais de uma rede (BTC, ETH, TRON, LTC, DOGE), como o código que trocou destinos de pagamento no `chalk`/`debug` em 2025. Endereços em Base58 só contam com checksum válido. Bibliotecas de web3, com endereços de contrato de uma rede só, não pontuam.
+- As partes fixas de um template literal agora são verificadas como as outras strings: `` `${os.homedir()}/.ssh/id_rsa` `` não escapava da regra de caminhos sensíveis.
+
 ## 0.5.6
 Suporte ao `bun.lock`. A 0.5.5 não chegou ao npm: a release foi criada antes da troca de versão no `package.json`. A partir desta versão, a publicação usa a versão da tag, e isso não acontece mais.
 

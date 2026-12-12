@@ -55,7 +55,7 @@ _Illustrative example based on one of the project's automated tests._
 
 ## What it does
 
-- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), base64 + execution, obfuscation.
+- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key, `.bashrc`), clipboard reads next to a wallet address, base64 + execution, obfuscation.
 - 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one.
 - 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9, including the multi-document files of pnpm 10+), `yarn.lock` (yarn 1 and yarn 2+) and `bun.lock` (Bun 1.2+), analyzes everything in parallel and shows only what deserves attention.
 - ⚡ **Local cache**: the second run takes a fraction of a second.
@@ -173,7 +173,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.6
+      - uses: lucasschiavo95/npm-guard@v0.5.7
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.6
+      - uses: lucasschiavo95/npm-guard@v0.5.7
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -228,11 +228,15 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Signal | Points |
 |---|---|
 | Tarball or lockfile hash, or the tarball URL in the lockfile, differs from the registry | 50 |
-| New version started using network, `child_process`, sensitive paths or obfuscated code | 30 each |
+| New version started using network, `child_process`, sensitive paths, wallet data, persistence or obfuscated code | 30 each |
+| Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
+| Reference to cryptocurrency wallet data (browser extensions, Exodus, Electrum, Ethereum keystore…) | 30 |
 | Version published **without the provenance badge** the previous one in the same line (or, for the first of a new major, the previous one) had | 30 |
 | Name close to a popular package | 30 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
 | Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
+| Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key, `.bashrc`/`.zshrc` | 25 |
+| Wallet addresses for more than one cryptocurrency in the same file | 25 |
 | Obfuscated identifiers (`_0x…` style) | 25 |
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
 | The install script runs a file that downloads, decodes or runs commands | 30 |
@@ -326,7 +330,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - [x] Output in English
 - [x] Typosquatting list with the ~5 thousand most downloaded packages
 - [x] Publish to npm
-- [ ] More detection rules (crypto wallet access, clipboard, persistence)
+- [x] Rules for crypto wallets, clipboard and persistence
 
 ## Structure
 

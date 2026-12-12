@@ -51,6 +51,26 @@ const SIGNALS = {
   },
   "code-load": { points: 10, reason: () => t("Compila e executa código em tempo de execução (vm / module._compile)", "Compiles and runs code at runtime (vm / module._compile)") },
   "sensitive-path": { points: 25, reason: () => t("Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)", "References sensitive files (.ssh, .npmrc, .aws…)") },
+  "wallet-path": {
+    points: 30,
+    reason: () => t("Referencia dados de carteiras de criptomoedas (extensões de navegador, Exodus, Electrum, keystore…)",
+      "References cryptocurrency wallet data (browser extensions, Exodus, Electrum, keystore…)"),
+  },
+  persistence: {
+    points: 25,
+    reason: () => t("Mexe com inicialização do sistema (cron, LaunchAgents, systemd, chave Run, .bashrc…): pode se instalar para rodar de novo",
+      "Touches system startup (cron, LaunchAgents, systemd, Run key, .bashrc…): may install itself to run again"),
+  },
+  "clipboard-hijack": {
+    points: 35,
+    reason: () => t("Lê a área de transferência e tem endereço de carteira embutido no mesmo arquivo (troca de endereço de pagamento?)",
+      "Reads the clipboard and has a hardcoded wallet address in the same file (payment address swap?)"),
+  },
+  "wallet-addresses": {
+    points: 25,
+    reason: (chains: string) => t(`Endereços de carteira de várias criptomoedas no mesmo arquivo (${chains})`,
+      `Wallet addresses for several cryptocurrencies in the same file (${chains})`),
+  },
   obfuscation: { points: 25, reason: () => t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)") },
   "encoded-blob": {
     points: 10,
@@ -85,7 +105,7 @@ const SIGNALS = {
 } as const;
 
 /** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
-const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "obfuscation"] as const;
+const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "wallet-path", "persistence", "obfuscation"] as const;
 const NEW_BEHAVIOR_POINTS = 30;
 const newBehaviorReason = (version: string, r: string) =>
   t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
@@ -127,10 +147,21 @@ const together = (f: Finding[], a: string, b: string[]) => {
   return f.some((x) => b.includes(x.rule) && files.has(x.file));
 };
 const count = (f: Finding[], rule: string) => f.filter((x) => x.rule === rule).length;
+/** Criptomoedas dos endereços embutidos, no arquivo que tem mais de uma. */
+function mixedChains(f: Finding[]): string | null {
+  const byFile = new Map<string | undefined, Set<string>>();
+  for (const x of f) {
+    if (x.rule !== "crypto-address") continue;
+    const chain = x.detail?.split(":")[0] ?? "";
+    byFile.set(x.file, (byFile.get(x.file) ?? new Set()).add(chain));
+  }
+  for (const chains of byFile.values()) if (chains.size >= 2) return [...chains].sort().join(", ");
+  return null;
+}
 
 // Palavras inteiras: sem o \b, "rsync", "npm run sync" e "func" contavam como `nc` (netcat).
 // npx/dlx/npm install na instalação baixam e executam pacotes que não estão no lockfile (nem foram analisados).
-const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc|npx|bunx)\b|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
+const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc|npx|bunx|crontab|schtasks|launchctl)\b|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
 /** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
  *  `node -e "try{require('./postinstall')}catch(e){}"` (core-js) é só um jeito de rodar um arquivo. */
 const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;
@@ -245,6 +276,8 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("eval"))) add("eval", count(cur, "eval"));
   if (!has(cur, "eval") && fresh(rule("code-load"))) add("code-load");
   if (fresh(rule("sensitive-path"))) add("sensitive-path");
+  if (fresh(rule("wallet-path"))) add("wallet-path");
+  if (fresh(rule("persistence"))) add("persistence");
   if (fresh(rule("obfuscation"))) add("obfuscation");
   else if (!has(cur, "obfuscation") && fresh(rule("encoded-blob"))) add("encoded-blob");
   // Aninhamento fundo demais para o parser: o arquivo foi lido só como texto (o que o texto mostra pontua à parte).
@@ -263,6 +296,9 @@ export function buildReport(i: ScoreInput): Report {
   }
 
   if (fresh((f) => together(f, "env-bulk", ["network"]))) add("env-exfil");
+  if (fresh((f) => together(f, "clipboard", ["crypto-address"]))) add("clipboard-hijack");
+  const chains = mixedChains(cur);
+  if (chains && !(prev && mixedChains(prev))) add("wallet-addresses", chains);
   // base64 + eval, ou base64 passado direto a exec/spawn: o padrão clássico de dropper.
   // base64 e child_process só convivendo no mesmo arquivo é comum em ferramentas legítimas (typescript, esbuild…): vale menos.
   if (fresh((f) => together(f, "base64-decode", ["eval", "decode-exec-direct"]))) add("decode-exec");

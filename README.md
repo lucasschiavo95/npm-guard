@@ -73,7 +73,7 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 
 ## O que ele faz
 
-- 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), base64 + execução, ofuscação.
+- 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), dados de carteiras de criptomoedas, persistência (cron, LaunchAgents, systemd, chave Run, `.bashrc`), leitura da área de transferência junto de endereço de carteira, base64 + execução, ofuscação.
 - 🔀 **Diff entre versões**: o sinal mais forte contra ataques de supply chain é um pacote que **passa a fazer algo novo** numa atualização. O npm-guard compara cada versão com a anterior.
 - 📦 **Projeto inteiro de uma vez**: lê `package-lock.json` (v1, v2 e v3), `pnpm-lock.yaml` (v5, v6 e v9, inclusive com vários documentos, do pnpm 10+), `yarn.lock` (yarn 1 e yarn 2+) e `bun.lock` (Bun 1.2+), analisa tudo em paralelo e mostra só o que merece atenção.
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
@@ -191,7 +191,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.6
+      - uses: lucasschiavo95/npm-guard@v0.5.7
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -224,7 +224,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.6
+      - uses: lucasschiavo95/npm-guard@v0.5.7
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -247,11 +247,15 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Sinal | Pontos |
 |---|---|
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
-| Versão nova passou a usar rede, `child_process`, caminhos sensíveis ou código ofuscado | 30 cada |
+| Versão nova passou a usar rede, `child_process`, caminhos sensíveis, dados de carteiras, persistência ou código ofuscado | 30 cada |
+| Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
+| Referência a dados de carteiras de criptomoedas (extensões de navegador, Exodus, Electrum, keystore do Ethereum…) | 30 |
 | Versão saiu **sem o selo de provenance** que a anterior da mesma linha (ou, na primeira de uma major nova, a anterior) tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
+| Persistência: cron, `schtasks`, LaunchAgents, systemd, chave Run do registro, `.bashrc`/`.zshrc` | 25 |
+| Endereços de carteira de mais de uma criptomoeda no mesmo arquivo | 25 |
 | Identificadores ofuscados (estilo `_0x…`) | 25 |
 | Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
 | O script de instalação executa um arquivo que baixa, decodifica ou executa comandos | 30 |
@@ -345,7 +349,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - [x] Lista de typosquatting com os ~5 mil pacotes mais baixados
 - [x] Publicação no npm
 - [x] Saída da ferramenta também em inglês
-- [ ] Mais regras de detecção (acesso a carteiras de criptomoedas, _clipboard_, persistência)
+- [x] Regras para carteiras de criptomoedas, área de transferência e persistência
 
 ## Estrutura
 
