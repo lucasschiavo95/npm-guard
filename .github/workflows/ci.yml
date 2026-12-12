@@ -64,7 +64,9 @@ jobs:
           sarif: npm-guard.sarif
       - name: Conferir o SARIF
         shell: bash
-        run: node -e "const s=require('./npm-guard.sarif');if(s.version!=='2.1.0'||!Array.isArray(s.runs))process.exit(1);console.log('SARIF ok:',s.runs[0].results.length,'resultado(s)')"
+        run: |
+          node -e "const s=JSON.parse(require('fs').readFileSync('npm-guard.sarif','utf8'));if(s.version!=='2.1.0'||!Array.isArray(s.runs))process.exit(1);console.log('SARIF ok:',s.runs[0].results.length,'resultado(s)')"
+          cat "$RUNNER_TEMP/npm-guard-report.md"
 
   # O próprio npm-guard analisando as dependências alteradas nos seus PRs.
   dependency-scan:
