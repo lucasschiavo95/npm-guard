@@ -37,7 +37,7 @@ npm-guard looks at what a package **does**: it downloads the published code, rea
 
 ### On a pull request
 
-When a PR changes the lockfile (`package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`), the Action analyzes **only the new or updated dependencies** and comments the result:
+When a PR changes the lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`), the Action analyzes **only the new or updated dependencies** and comments the result:
 
 > ### 🛡️ npm-guard
 >
@@ -57,7 +57,7 @@ _Illustrative example based on one of the project's automated tests._
 
 - 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), base64 + execution, obfuscation.
 - 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one.
-- 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9) and `yarn.lock` (yarn 1 and yarn 2+), analyzes everything in parallel and shows only what deserves attention.
+- 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9, including the multi-document files of pnpm 10+), `yarn.lock` (yarn 1 and yarn 2+) and `bun.lock` (Bun 1.2+), analyzes everything in parallel and shows only what deserves attention.
 - ⚡ **Local cache**: the second run takes a fraction of a second.
 - ✅ **Exact-version allowlist**: review once, approve. Bump the version and the alert comes back.
 - 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
@@ -100,7 +100,7 @@ Without `npm link`, run it directly: `node dist/cli.js check express`.
 
 ### Whole project
 
-Inside a project that has a `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` (the first one found, in that order; or pass the path: `npm-guard scan pnpm-lock.yaml`):
+Inside a project that has a `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` (the first one found, in that order; or pass the path: `npm-guard scan pnpm-lock.yaml`):
 
 ```bash
 npm-guard scan
@@ -162,6 +162,7 @@ on:
       - package-lock.json
       - pnpm-lock.yaml
       - yarn.lock
+      - bun.lock
 
 permissions:
   contents: read
@@ -172,14 +173,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.4
+      - uses: lucasschiavo95/npm-guard@v0.5.6
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
 
 | Input | Default | What it does |
 |---|---|---|
-| `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`, relative to the repository root |
+| `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, relative to the repository root |
 | `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medium` or `high` |
 | `min-level` | `medio` | Minimum level shown in the report (`low`, `medium` or `high`) |
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
@@ -204,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.4
+      - uses: lucasschiavo95/npm-guard@v0.5.6
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -298,7 +299,7 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 - **Unreadable files**: code hidden after thousands of nested parentheses (which overflows the parser's stack) or written in syntax the parser does not read (Flow, JSX) is still analyzed, as text.
 - **Scoring, typosquatting, tarball and lockfile** (v1, v2 and v3).
 - **End-to-end `scan`**: version diff, `--base`, allowlist, tampered lockfile, cache and one failing package not taking down the rest.
-- **Odd inputs**: a hand-edited allowlist, packages named `constructor` or `toString`, `bun.lock`, a registry that never answers, a PR with hundreds of alerts and the script that comments on the PR.
+- **Odd inputs**: a hand-edited allowlist, packages named `constructor` or `toString`, a binary `bun.lockb`, a registry that never answers, a PR with hundreds of alerts and the script that comments on the PR.
 - **Precision and `baseline`**: prose and URLs are not "sensitive files", an update that keeps the same behavior does not alert, one that starts reading `~/.ssh` alerts HIGH, and `baseline` accepts build tools but not packages with strong signals.
 - **PR comment safety**: nothing from the lockfile becomes a link, image, mention or HTML.
 
@@ -321,6 +322,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 ## Roadmap
 
 - [x] `pnpm-lock.yaml` and `yarn.lock` support
+- [x] `bun.lock` support (not the binary `bun.lockb`: generate the text file with `bun install --save-text-lockfile`)
 - [x] Output in English
 - [x] Typosquatting list with the ~5 thousand most downloaded packages
 - [x] Publish to npm
@@ -336,7 +338,7 @@ src/
   scan.ts           one package: metadata → tarball → analysis → score
   install.ts        what installing runs: scripts, binding.gyp, bundled dependencies
   scan-lock.ts      whole lockfile: parallelism, cache, diff, allowlist, baseline
-  lockfile.ts       package-lock.json, pnpm-lock.yaml and yarn.lock reader
+  lockfile.ts       package-lock.json, pnpm-lock.yaml, yarn.lock and bun.lock reader
   registry.ts       registry.npmjs.org and api.npmjs.org
   tarball.ts        download, hash check and a minimal tar/gzip reader
   analyzer.ts       AST detection rules

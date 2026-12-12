@@ -315,3 +315,78 @@ test("pnpm com mais de um documento YAML: lê todos (antes só o primeiro)", () 
   assert.equal(r.lockfileVersion, 9);
   assert.deepEqual(r.skipped, [], "pasta local do repositório não é dependência de fora");
 });
+
+// bun.lock gerado pelo Bun 1.3 (cortado): JSON com vírgulas sobrando, alias, versão aninhada (debug/ms),
+// workspace, tarball por URL, plataforma e devDependencies.
+const BUN_LOCK = `{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "app",
+      "dependencies": {
+        "esbuild-linux": "0.25.4",
+        "isarray": "https://example.invalid/isarray-2.0.5.tgz",
+        "local": "workspace:*",
+        "lodash-alias": "npm:lodash@4.17.21",
+        "ms": "^2.1.3",
+      },
+      "devDependencies": {
+        "debug": "4.3.4",
+        "is-number": "7.0.0",
+      },
+    },
+    "packages/local": { "name": "local", "version": "1.0.0", },
+  },
+  "packages": {
+    "@esbuild/linux-x64": ["@esbuild/linux-x64@0.25.4", "", { "os": "linux", "cpu": "x64" }, "${SRI}"],
+
+    "debug": ["debug@4.3.4", "", { "dependencies": { "ms": "2.1.2" } }, "${SRI}"],
+
+    "esbuild-linux": ["esbuild-linux@0.25.4", "", { "optionalDependencies": { "@esbuild/linux-x64": "0.25.4" } }, "${SRI}"],
+
+    "is-number": ["is-number@7.0.0", "", {}, "${SRI}"],
+
+    "isarray": ["isarray@https://example.invalid/isarray-2.0.5.tgz", {}, "${SRI}"],
+
+    "local": ["local@workspace:packages/local"],
+
+    "lodash-alias": ["lodash@4.17.21", "", {}, "${SRI}"],
+
+    "ms": ["ms@2.1.3", "", {}, "${SRI}"],
+
+    "debug/ms": ["ms@2.1.2", "", {}, "${SRI}"],
+  }
+}
+`;
+
+test("bun.lock: alias pelo nome real, versão aninhada, dev, plataforma, workspace ignorado e URL pulada", () => {
+  const r = parseLockfile(write(BUN_LOCK, "bun.lock"));
+  assert.equal(r.format, "bun");
+  assert.equal(r.knowsDev, true);
+  const d = by(r);
+  assert.deepEqual(Object.keys(d).sort(), ["@esbuild/linux-x64@0.25.4", "debug@4.3.4", "esbuild-linux@0.25.4", "is-number@7.0.0", "lodash@4.17.21", "ms@2.1.2", "ms@2.1.3"]);
+  assert.equal(d["ms@2.1.3"].dev, false);
+  assert.equal(d["lodash@4.17.21"].dev, false, "alias: o pacote baixado é o lodash");
+  assert.equal(d["ms@2.1.2"].dev, true, "o ms que só o debug (dev) usa");
+  assert.equal(d["debug@4.3.4"].dev, true);
+  assert.equal(d["@esbuild/linux-x64@0.25.4"].dev, false, "alcançado pela optionalDependency de produção");
+  assert.equal(d["@esbuild/linux-x64@0.25.4"].platformSpecific, true);
+  assert.equal(d["ms@2.1.3"].integrity, SRI);
+  assert.deepEqual(r.skipped.map((s) => s.name), ["isarray"]);
+});
+
+test("bun.lock com outro nome (a cópia da base que a Action salva) é reconhecido pelo conteúdo", () => {
+  assert.equal(parseLockfile(write(BUN_LOCK, "npm-guard-base-bun.lock")).format, "bun");
+});
+
+test("scan --base com bun.lock: a atualização é analisada e comparada", async () => {
+  const bunLock = (v) => `{ "lockfileVersion": 1, "workspaces": { "": { "dependencies": { "widget": "^1.0.0", }, }, },
+    "packages": { "widget": ["widget@${v}", "", {}, "${reg.integrity("widget", v)}"], }, }`;
+  const res = await scanLockfile(write(bunLock("1.0.1"), "bun.lock"), { concurrency: 2, useCache: false, prodOnly: true, baseLock: write(bunLock("1.0.0"), "base") });
+  assert.equal(res.format, "bun");
+  assert.equal(res.entries.length, 1);
+  assert.equal(res.entries[0].prevVersion, "1.0.0");
+  assert.equal(res.entries[0].report.level, "ALTO");
+  assert.ok(!res.entries[0].report.signals.some((s) => s.id === "lock-mismatch"));
+});
