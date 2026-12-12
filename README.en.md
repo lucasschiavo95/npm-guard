@@ -231,6 +231,9 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Publishes to npm **and** looks up the maintainer's packages or injects an install script, in the same file (self-spreading malware, like Shai-Hulud) | 50 |
 | New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `.bashrc`/`.zshrc`, `npm publish` or obfuscated code | 30 each |
 | Registers the machine as a GitHub Actions runner or creates a workflow with `toJSON(secrets)` | 40 |
+| References a data collection service (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, Discord webhook), in the code or in the install script | 40 |
+| Code hidden after 150+ spaces on the same line (off screen in the editor and in the diff) | 40 |
+| A new version added an install script (the previous one had none) | 30 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
 | Passwords, cookies or cards saved in the browser (`Login Data`, `logins.json`, `key4.db`…) or the key that decrypts them (Keychain, DPAPI, Linux keyring) | 30 |
 | Reference to cryptocurrency wallet data (browser extensions, Exodus, Electrum, Ethereum keystore…) | 30 |
@@ -332,7 +335,12 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **Typosquatting by edit distance only**: it compares against the 5,000 most downloaded packages and ignores popular names shorter than 5 letters to avoid false positives. More creative imitations (`plain-crypto-js` vs `crypto-js`) are not caught by this rule.
 - **The worm rule sees the usual way of publishing.** `worm-publish` catches `npm publish` (and equivalents) together with a search for the maintainer's packages or a rewritten install script. Malware that publishes by calling the registry API directly (a `PUT` on the package), without the CLI, is not caught by it; the other signals (token, network, new install script) still apply.
 - **Dependencies outside the npm registry** (git, URL, other registries) are not analyzed. On a PR (`--base`), the ones that **started** coming from outside the registry alert as high risk; the ones already in the base are only listed.
-- **Validated against reproductions, not the original packages.** The 9 real attacks in the tests are rebuilt from public reports, because npm has removed the malicious packages. It also ran on 14 real projects (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia and the Vite repository), 20,112 packages across the four lockfile formats, with no errors; the wallet, worm, persistence, secret-scanning and browser-password rules flagged no legitimate package.
+- **Tested against real malware, with caveats.** It ran on 721 samples from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset) (2024 to 2026), read as text only, on an isolated machine:
+  - **compromised legitimate libraries**, compared with the previous version, as in a PR: **180 of 206 HIGH** and 195 (95%) with an alert;
+  - **packages made to attack**, scored as on the day they were found: **363 of 499 HIGH** and 481 (96%) with an alert. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;
+  - **it does not catch a backdoor added to a library that already used the network**, as in `xrpl` and `@solana/web3.js`, which started sending private keys to a new domain;
+  - the dataset was built mostly with GuardDog, another detection tool, so the numbers may favor tools that look for similar patterns. The 9 attacks in the automated tests are rebuilt from public reports.
+- **Tested on real projects.** It ran on 14 projects (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia and the Vite repository), 20,112 packages across the four lockfile formats, with no errors; the wallet, worm, persistence, secret-scanning and browser-password rules flagged no legitimate package, and the data-collection and hidden-code rules fired on none of 3,000 legitimate packages.
 
 ## Roadmap
 

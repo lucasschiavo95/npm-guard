@@ -98,6 +98,15 @@ const GITHUB_BACKDOOR = /\/actions\/runners\/registration-token\b|\bconfig\.(sh|
 const API_ROUTE = /\/\{[a-z_]+\}\//;
 // Ferramentas que vasculham o disco atrás de segredos (o Shai-Hulud baixava o TruffleHog).
 const SECRET_SCANNER = /\b(trufflehog|gitleaks)\b/i;
+/**
+ * Serviços de coleta usados para receber dados roubados ou confirmar que o código rodou: os de teste de segurança
+ * (Burp Collaborator, interactsh, oast.*), os de inspecionar requisições (webhook.site, requestbin, pipedream) e
+ * webhooks do Discord com id. Nas amostras reais de malware do npm, o pacote manda o nome da máquina, o usuário e a
+ * pasta para um deles; nos 3.000 pacotes legítimos testados, nenhum os cita.
+ */
+export const EXFIL_ENDPOINT = /\b(?:oastify\.com|burpcollaborator\.net|oast\.(?:fun|me|pro|live|site|online)|interact\.sh|interactsh\.com|webhook\.site|requestbin\.(?:net|com)|pipedream\.net|canarytokens\.com|dnslog\.cn|ceye\.io)\b|discord(?:app)?\.com\/api\/webhooks\/\d{6,}/i;
+/** Um trecho de código depois de 150 espaços na mesma linha: fica fora da tela no editor e no diff do GitHub. */
+const HIDDEN_GAP = /\S[ \t]{150,}\S/;
 const EXEC_FNS = /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|execa|execaSync|execaCommand|execaCommandSync)$/;
 const PKG_MANAGERS = /(^|[\/\\])(npm|pnpm|yarn|bun)(\.cmd|\.exe)?$/;
 const INSTALL_HOOKS = new Set(["preinstall", "install", "postinstall"]);
@@ -208,6 +217,7 @@ function textFindings(file: SourceFile): Finding[] {
     ["sensitive-path", isSensitivePath], ["browser-credentials", isBrowserCredential], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["shell-rc", (x) => x.length < 300 && SHELL_RC.test(x)], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
     ["npm-publish", (x) => PUBLISH_CMD.test(x)], ["maintainer-enum", (x) => MAINTAINER_ENUM.test(x)],
     ["github-backdoor", (x) => GITHUB_BACKDOOR.test(x) && !API_ROUTE.test(x)], ["secret-scanner", (x) => SECRET_SCANNER.test(x)],
+    ["exfil-endpoint", (x) => EXFIL_ENDPOINT.test(x)],
   ];
   const seen = new Set<string>();
   for (const m of s.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){1,299})\1/g)) {
@@ -215,6 +225,8 @@ function textFindings(file: SourceFile): Finding[] {
   }
   const clip = s.search(/\bclipboard\s*\.\s*read(Text)?\s*\(|\brequire\s*\(\s*['"`]clipboardy['"`]|\bfrom\s*['"`]clipboardy['"`]/);
   if (clip !== -1 && !seen.has("clipboard")) add("clipboard", clip, asText);
+  const gap = s.search(HIDDEN_GAP);
+  if (gap !== -1) add("hidden-code", gap, asText);
   const hook = s.search(/\.scripts\s*(\.\s*|\[\s*["'`])(pre|post)?install["'`]?\s*\]?\s*=[^=]/);
   if (hook !== -1) add("install-hook-inject", hook, asText);
   const chains = new Set<string>();
@@ -367,6 +379,9 @@ export function analyzeFile(file: SourceFile): Finding[] {
   }
 
   const secretNames = SECRET_NAME_LITERAL.test(file.content);
+  // Só procura instruções escondidas se a linha longa existe: o caso comum não paga nada.
+  const gapInFile = HIDDEN_GAP.test(file.content);
+  let hidden = false;
   const checkModule = (m: string | null, node: acorn.Node) => {
     if (!m) return;
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
@@ -389,6 +404,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
       // Uma rota com {placeholder} é a lista de endpoints de um cliente da API (o @octokit tem todas), não uma chamada.
       if (GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s)) add("github-backdoor", node, s.slice(0, 80));
       if (SECRET_SCANNER.test(s)) add("secret-scanner", node, s.slice(0, 80));
+      if (EXFIL_ENDPOINT.test(s)) add("exfil-endpoint", node, s.slice(0, 80));
     }
     const chain = s.length <= 90 ? cryptoAddress(s) : null;
     if (chain && !chains.has(chain)) { chains.add(chain); add("crypto-address", node, `${chain}: ${s}`); }
@@ -398,6 +414,12 @@ export function analyzeFile(file: SourceFile): Finding[] {
     walk.fullAncestor(ast, (n, _state, ancestorNodes) => {
       const node = n as acorn.AnyNode;
       const ancestors = ancestorNodes as acorn.AnyNode[];
+      // Uma instrução que começa depois de 150 espaços na mesma linha (o ataque ao @react-native-aria, em 2025,
+      // escondeu assim o código no fim de uma linha legítima). Espaços dentro de um texto não contam: é a instrução que conta.
+      if (gapInFile && !hidden && /(Statement|Declaration)$/.test(node.type) && node.type !== "BlockStatement") {
+        const lineStart = file.content.lastIndexOf("\n", node.start - 1) + 1;
+        if (/\S[ \t]{150,}$/.test(file.content.slice(lineStart, node.start))) { hidden = true; add("hidden-code", node, t("instrução depois de 150+ espaços na mesma linha", "statement after 150+ spaces on the same line")); }
+      }
       switch (node.type) {
         case "CallExpression": {
           const callee = node.callee;

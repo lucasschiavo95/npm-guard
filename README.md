@@ -250,6 +250,9 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Publica no npm **e** busca os pacotes do mantenedor ou injeta script de instalação, no mesmo arquivo (malware que se espalha, como o Shai-Hulud) | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, `npm publish` ou código ofuscado | 30 cada |
 | Registra a máquina como runner do GitHub Actions ou cria workflow com `toJSON(secrets)` | 40 |
+| Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord), no código ou no script de instalação | 40 |
+| Código escondido depois de 150+ espaços na mesma linha (fora da tela no editor e no diff) | 40 |
+| Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
 | Senhas, cookies ou cartões salvos no navegador (`Login Data`, `logins.json`, `key4.db`…) ou a chave que os decifra (Keychain, DPAPI, chaveiro do Linux) | 30 |
 | Referência a dados de carteiras de criptomoedas (extensões de navegador, Exodus, Electrum, keystore do Ethereum…) | 30 |
@@ -351,7 +354,12 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
 - **A regra de worm vê o jeito comum de publicar.** `worm-publish` pega `npm publish` (e equivalentes) junto com a busca de pacotes do mantenedor ou a troca do script de instalação. Um malware que publique chamando a API do registry direto (`PUT` no pacote), sem o CLI, não é pego por ela; os outros sinais (token, rede, script de instalação novo) continuam valendo.
 - **Dependências fora do registry npm** (git, URL, outros registries) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
-- **Validado contra reproduções, não contra os pacotes originais.** Os 9 ataques reais dos testes são reconstruídos a partir dos relatórios públicos, porque o npm já removeu os pacotes maliciosos. Também rodou em 14 projetos reais (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia e o repositório do Vite), 20.112 pacotes nos quatro formatos de lockfile, sem nenhum erro; as regras de carteiras, worm, persistência, varredura de segredos e senhas do navegador não acusaram nenhum pacote legítimo.
+- **Testado contra malware real, com ressalvas.** Rodou em 721 amostras do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset) (2024 a 2026), lidas só como texto, numa máquina isolada:
+  - **bibliotecas legítimas comprometidas**, comparadas com a versão anterior, como num PR: **180 de 206 em ALTO** e 195 (95%) com alerta;
+  - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **363 de 499 em ALTO** e 481 (96%) com alerta. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;
+  - **não pega um backdoor acrescentado a uma biblioteca que já usava rede**, como no `xrpl` e no `@solana/web3.js`, que passaram a mandar chaves privadas para um domínio novo;
+  - o acervo foi montado principalmente com o GuardDog, outra ferramenta de detecção, então os números podem favorecer quem procura padrões parecidos. Os 9 ataques dos testes automáticos são reconstruídos a partir dos relatórios públicos.
+- **Testado em projetos reais.** Rodou em 14 projetos (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia e o repositório do Vite), 20.112 pacotes nos quatro formatos de lockfile, sem nenhum erro; as regras de carteiras, worm, persistência, varredura de segredos e senhas do navegador não acusaram nenhum pacote legítimo, e as de serviço de coleta e código escondido não dispararam em nenhum de 3.000 pacotes legítimos.
 
 ## Roadmap
 

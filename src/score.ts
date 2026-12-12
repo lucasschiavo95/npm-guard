@@ -1,6 +1,7 @@
 import { INSTALL_SCRIPTS, levelOf, type Finding, type Report, type Signal } from "./types.js";
 import { versionsByDate, type Packument, type VersionMeta } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
+import { EXFIL_ENDPOINT } from "./analyzer.js";
 import { t } from "./i18n.js";
 
 const DAY = 86_400_000;
@@ -19,6 +20,11 @@ const SIGNALS = {
   "install-script-dangerous": {
     points: 20,
     reason: (body: string) => t(`Script de instalação baixa/executa comandos ou pacotes: "${body}"`, `Install script downloads/runs commands or packages: "${body}"`),
+  },
+  "new-install-script": {
+    points: 30,
+    reason: (version: string) => t(`Versão ${version} passou a ter script de instalação, o que a anterior não tinha`,
+      `Version ${version} added an install script, which the previous one did not have`),
   },
   "provenance-lost": {
     points: 30,
@@ -90,6 +96,16 @@ const SIGNALS = {
     points: 25,
     reason: () => t("Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks) e rede no mesmo arquivo",
       "Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) and the network in the same file"),
+  },
+  "exfil-endpoint": {
+    points: 40,
+    reason: () => t("Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord…)",
+      "References a data collection service (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, Discord webhook…)"),
+  },
+  "hidden-code": {
+    points: 40,
+    reason: () => t("Código escondido depois de 150+ espaços na mesma linha (fica fora da tela no editor e no diff)",
+      "Code hidden after 150+ spaces on the same line (off screen in the editor and in the diff)"),
   },
   obfuscation: { points: 25, reason: () => t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)") },
   "encoded-blob": {
@@ -278,12 +294,16 @@ export function buildReport(i: ScoreInput): Report {
   if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", i.weeklyDownloads);
   if (!i.meta.repository) add("no-repo");
 
+  let scriptExfil = false; // o próprio script de instalação manda dados para um serviço de coleta
   const installScripts = INSTALL_SCRIPTS.filter((k) => i.meta.scripts?.[k]);
   if (installScripts.length) {
     const body = installScripts.map((k) => i.meta.scripts![k]).join(" ");
     const prevBody = i.prevMeta ? INSTALL_SCRIPTS.map((k) => i.prevMeta!.scripts?.[k] ?? "").filter(Boolean).join(" ") : null;
     if (prevBody !== body) add("install-script", installScripts.join(", "));
+    // A anterior não tinha nenhum: o jeito mais comum de uma versão comprometida rodar código (Toptal, vant, is, Shai-Hulud).
+    if (prevBody === "") add("new-install-script", i.version);
     if (dangerousInstallScript(body)) add("install-script-dangerous", body.slice(0, 80));
+    scriptExfil = EXFIL_ENDPOINT.test(body) && !(prevBody && EXFIL_ENDPOINT.test(prevBody));
   }
 
   s.push(...publishSignals(i.packument, i.version, i.meta));
@@ -323,6 +343,8 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh((f) => together(f, "clipboard", ["crypto-address"]))) add("clipboard-hijack");
   if (fresh((f) => together(f, "npm-publish", ["maintainer-enum", "install-hook-inject"]))) add("worm-publish");
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
+  if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
+  if (fresh(rule("hidden-code"))) add("hidden-code");
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);
