@@ -2,6 +2,7 @@ import * as acorn from "acorn";
 import * as walk from "acorn-walk";
 import type { Finding } from "./types.js";
 import type { SourceFile } from "./tarball.js";
+import { createHash } from "node:crypto";
 import { t } from "./i18n.js";
 
 const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
@@ -19,6 +20,71 @@ const SENSITIVE_PATHS: RegExp[] = [
   /(^|[\/\\])(wallet\.dat|Login Data)$/,
 ];
 const isSensitivePath = (s: string) => s.length < 300 && SENSITIVE_PATHS.some((r) => r.test(s));
+
+/**
+ * Carteiras de criptomoedas: pastas de carteiras de desktop e os dados de extensões de carteira no navegador.
+ * Ladrões de carteira procuram exatamente estes caminhos; uma biblioteca comum não tem por que citá-los.
+ * Os IDs são das extensões MetaMask, Phantom, Coinbase Wallet, Trust Wallet, Binance Wallet, TronLink, Ronin e Rabby.
+ * Uma URL (a loja do Chrome, a documentação) não conta: só um caminho ou o ID sozinho.
+ */
+const WALLET_EXTENSIONS = "nkbihfbeogaeaoehlefnkodbefgpgknn|bfnaelmomeimhlpmgjnjophhpkkoljpa|hnfanknocfeofbddgcijnmhnfnkdnaad|" +
+  "egjidjbpglichdcondbcbdnbeeppgdph|fhbohimaelbohpjbbldcngcnapndodjp|ibnejdfjmmkpcnlpebklmnkoeoihofec|fnjhmkhhmkbjkkabndcnnogagogbneec|" +
+  "acmacodkjbdgmoleebolmdjonilkdbch";
+const WALLET_PATHS: RegExp[] = [
+  new RegExp(`^(${WALLET_EXTENSIONS})$|(^|[\\/\\\\_])(${WALLET_EXTENSIONS})([\\/\\\\_]|$)`),
+  /(^|[\/\\])Local Extension Settings([\/\\]|$)/,
+  /(^|[\/\\])(exodus\.wallet|\.?electrum[\/\\]wallets|\.?[Ee]thereum[\/\\]keystore|atomic[\/\\]Local Storage|com\.liberty\.jaxx|Coinomi[\/\\]Coinomi|Guarda[\/\\]Local Storage)([\/\\]|$)/,
+  /(^|[\/\\])\.?config[\/\\]solana[\/\\]id\.json$/,
+];
+const isWalletPath = (s: string) => s.length < 300 && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s) && WALLET_PATHS.some((r) => r.test(s));
+
+/**
+ * Persistência: o código se instala para rodar de novo depois (no login, no boot, de tempos em tempos).
+ * Agendadores (cron, schtasks, launchctl, systemctl enable), pastas de inicialização (LaunchAgents, systemd,
+ * autostart, Startup do Windows), a chave Run do registro e os arquivos de inicialização do shell.
+ */
+const PERSISTENCE: RegExp[] = [
+  /(^|[;&|(]\s*)crontab(\s+-|\s*$)|\/etc\/cron|\/var\/spool\/cron/,
+  /\bschtasks(\.exe)?\s+\/create\b|\blaunchctl\s+(load|bootstrap|submit)\b|\bsystemctl\s+(--user\s+)?enable\b/i,
+  /(^|[\/\\])(Library[\/\\])?Launch(Agents|Daemons)([\/\\]|$)/,
+  /(^|[\/\\])(etc[\/\\]systemd[\/\\]system|\.config[\/\\]systemd[\/\\]user|\.config[\/\\]autostart)([\/\\]|$)/,
+  /CurrentVersion\\+Run(Once)?\b|Start Menu[\/\\]+Programs[\/\\]+Startup/i,
+  // Inicialização do shell: um caminho, não prosa ("Install completion to ~/.bashrc") nem um comando que imprime a linha.
+  // ".profile" sozinho é nome de propriedade (o webpack tem um); só conta como caminho (~/.profile, /home/x/.profile).
+  /^[^\s]*([\/\\~]|^)\.(bashrc|bash_profile|zshrc|zprofile)$|^[^\s]*[\/\\~]\.profile$/,
+];
+const isPersistence = (s: string) => s.length < 300 && !/^https?:\/\//i.test(s) && PERSISTENCE.some((r) => r.test(s));
+
+/** Comandos que leem a área de transferência (macOS, Linux, Windows). */
+const CLIPBOARD_CMD = /\bpbpaste\b|\bxclip\b[^"'`]*\s-o(ut)?\b|\bxsel\b[^"'`]*\s(-o|--output)\b|\bwl-paste\b|\bGet-Clipboard\b/;
+const CLIPBOARD_MODULES = new Set(["clipboardy", "copy-paste", "node-clipboardy", "@napi-rs/clipboard", "clipboard-event"]);
+
+/** Endereço de carteira escrito no código. A criptomoeda vai no resultado: endereços de mais de uma rede no mesmo
+ *  arquivo, ou um endereço junto da leitura da área de transferência, é o padrão de quem troca o destino de pagamentos. */
+const ETH_ADDR = /^0x[0-9a-fA-F]{40}$/;
+const BECH32 = /^(bc1|ltc1)[02-9ac-hj-np-z]{25,87}$/;
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{25,35}$/;
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+/** Base58Check: o checksum confere (evita confundir um texto aleatório com endereço). Devolve o byte de versão. */
+function base58Version(s: string): number | null {
+  let n = 0n;
+  for (const c of s) n = n * 58n + BigInt(B58.indexOf(c));
+  const bytes: number[] = [];
+  for (; n > 0n; n >>= 8n) bytes.unshift(Number(n & 255n));
+  for (const c of s) { if (c !== "1") break; bytes.unshift(0); }
+  if (bytes.length !== 25) return null;
+  const body = Uint8Array.from(bytes.slice(0, 21));
+  const sum = createHash("sha256").update(createHash("sha256").update(body).digest()).digest();
+  for (let i = 0; i < 4; i++) if (sum[i] !== bytes[21 + i]) return null;
+  return bytes[0];
+}
+function cryptoAddress(s: string): string | null {
+  if (ETH_ADDR.test(s)) return "eth";
+  if (BECH32.test(s)) return s.startsWith("bc1") ? "btc" : "ltc";
+  if (!BASE58.test(s)) return null;
+  const v = base58Version(s);
+  return v === 0 || v === 5 ? "btc" : v === 0x41 ? "trx" : v === 0x30 || v === 0x32 ? "ltc" : v === 0x1e ? "doge" : null;
+}
 const LONG_ENCODED = /^[A-Za-z0-9+/=]{200,}$|^[0-9a-fA-F]{200,}$/;
 const OBFUSCATED_IDENT = /^_0x[0-9a-f]{3,}$/i;
 const SAFE_ENV = new Set(["NODE_ENV", "DEBUG", "CI", "TERM", "NO_COLOR", "FORCE_COLOR", "PATH", "HOME", "PWD", "LANG", "TZ", "NODE_DEBUG"]);
@@ -88,8 +154,20 @@ function textFindings(file: SourceFile): Finding[] {
     const key = m[1];
     if (!key || SECRET_ENV.test(key)) { add("env-bulk", m.index, `process.env${key ? "." + key : ""} (${asText})`); break; }
   }
+  // Strings: a primeira de cada tipo basta.
+  const strings: [rule: string, test: (x: string) => boolean][] = [
+    ["sensitive-path", isSensitivePath], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
+  ];
+  const seen = new Set<string>();
   for (const m of s.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){1,299})\1/g)) {
-    if (isSensitivePath(m[2])) { add("sensitive-path", m.index, m[2].slice(0, 80)); break; }
+    for (const [rule, test] of strings) if (!seen.has(rule) && test(m[2])) { seen.add(rule); add(rule, m.index, m[2].slice(0, 80)); }
+  }
+  const clip = s.search(/\bclipboard\s*\.\s*read(Text)?\s*\(|\brequire\s*\(\s*['"`]clipboardy['"`]|\bfrom\s*['"`]clipboardy['"`]/);
+  if (clip !== -1 && !seen.has("clipboard")) add("clipboard", clip, asText);
+  const chains = new Set<string>();
+  for (const m of s.matchAll(/["'`]([0-9A-Za-z]{25,90})["'`]/g)) {
+    const c = cryptoAddress(m[1]);
+    if (c && !chains.has(c)) { chains.add(c); add("crypto-address", m.index, `${c}: ${m[1]}`); }
   }
   return out;
 }
@@ -239,6 +317,17 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (!m) return;
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
     if (NETWORK_MODULES.has(m)) add("network", node, m);
+    if (CLIPBOARD_MODULES.has(m)) add("clipboard", node, m);
+  };
+  // Um endereço por criptomoeda e por arquivo basta: bibliotecas de web3 têm centenas de endereços de contrato.
+  const chains = new Set<string>();
+  const checkString = (s: string, node: acorn.Node) => {
+    if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
+    if (isWalletPath(s)) add("wallet-path", node, s.slice(0, 80));
+    if (isPersistence(s)) add("persistence", node, s.slice(0, 80));
+    if (CLIPBOARD_CMD.test(s)) add("clipboard", node, s.slice(0, 80));
+    const chain = s.length <= 90 ? cryptoAddress(s) : null;
+    if (chain && !chains.has(chain)) { chains.add(chain); add("crypto-address", node, `${chain}: ${s}`); }
   };
 
   try {
@@ -255,6 +344,9 @@ export function analyzeFile(file: SourceFile): Finding[] {
             if (b && BINDING_EXEC.has(b)) add("child_process", node, `process.binding("${b}")`);
             if (b && BINDING_NET.has(b)) add("network", node, `process.binding("${b}")`);
           }
+          // navigator.clipboard.readText() / .read(): lê a área de transferência (no navegador ou no Electron).
+          if (callee.type === "MemberExpression" && /^read(Text)?$/.test(propName(callee) ?? "") &&
+              callee.object.type === "MemberExpression" && propName(callee.object) === "clipboard") add("clipboard", node, "clipboard.readText()");
           if (isGlobalRef(callee, "eval")) add("eval", node);
           if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (isFunctionCtor(callee, ctors)) add("eval", node, "Function() via .constructor");
@@ -333,13 +425,19 @@ export function analyzeFile(file: SourceFile): Finding[] {
           }
           break;
         }
+        case "TemplateElement": {
+          // `${os.homedir()}/.ssh/id_rsa`: as partes fixas de um template também são caminhos.
+          const s = node.value.cooked;
+          if (s) checkString(s, node);
+          break;
+        }
         case "Identifier":
           if (OBFUSCATED_IDENT.test(node.name)) add("obfuscation", node, node.name);
           break;
         case "Literal":
           if (typeof node.value === "string") {
             const s = node.value;
-            if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
+            checkString(s, node);
             if (LONG_ENCODED.test(s)) add("encoded-blob", node, `${s.length} chars`);
             else if (s.length > 300 && entropy(s) > 5.2) add("encoded-blob", node, t(`entropia alta (${s.length} chars)`, `high entropy (${s.length} chars)`));
           }
