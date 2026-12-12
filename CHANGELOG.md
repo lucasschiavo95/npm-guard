@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **`typosquat` em pacote com escopo**: o nome sem o escopo era comparado com os pacotes populares aceitando uma letra a mais ou a menos, e isso pegava outras palavras: `@rspack/resolver` × `resolve` (ALTO no Docusaurus), `@storybook/preact` × `react`, `@prettier/sync` × `async`. Agora, com escopo, só conta troca ou inversão de letras (`@meu-time/lodahs` × `lodash` continua pego); a imitação de escopo (`@type/node` × `@types/node`) não muda. Em 1.560 nomes com escopo de 6 projetos reais, de 10 acusados (todos legítimos) para nenhum. O cache local de análises é refeito.
+
 ## 0.5.15
 
 - **`package-lock.json` sem `resolved`** (npm com `omit-lockfile-registry-resolved`, como no repositório do próprio npm): essas dependências eram puladas como "sem URL de origem". O npm as instala do registry configurado, então agora são analisadas a partir do npm; fora do npm, aparecem como pacote privado. No lockfile do npm/cli, de 252 para 782 pacotes analisados.

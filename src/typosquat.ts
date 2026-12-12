@@ -69,7 +69,11 @@ export function findLookalike(name: string): string | null {
     if (p.startsWith("@")) continue;
     if (scope && i >= TOP_FOR_SCOPED) break; // "@acme/parser" × "parse5" seria só coincidência
     const d = distance(bare, p, 2);
-    if (((p.length >= 5 && d === 1) || (!scope && p.length >= 7 && d === 2)) && !versionedFork(bare, p)) return p;
+    // Com escopo, só troca ou inversão de letras ("@meu-time/lodahs"): uma letra a mais ou a menos quase sempre
+    // é outra palavra ("@rspack/resolver" × "resolve", "@storybook/preact" × "react", "@prettier/sync" × "async").
+    // O número no fim do popular trocado por uma letra também é outra palavra ("@simple-dom/parser" × "parse5").
+    const oneEdit = d === 1 && (!scope || (bare.length === p.length && !(/\d$/.test(p) && bare.slice(0, -1) === p.slice(0, -1))));
+    if (((p.length >= 5 && oneEdit) || (!scope && p.length >= 7 && d === 2)) && !versionedFork(bare, p)) return p;
   }
   return null;
 }

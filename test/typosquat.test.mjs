@@ -45,3 +45,12 @@ test("fork com número de versão no nome não é typosquat; erro de digitação
   assert.equal(findLookalike("lodahs"), "lodash");
   assert.equal(findLookalike("expres"), "express");
 });
+
+test("pacote com escopo: letra a mais ou a menos no nome é outra palavra, não erro de digitação", () => {
+  // Medido em 1.560 nomes com escopo de 6 projetos reais: estes eram os únicos acusados, todos legítimos.
+  for (const n of ["@rspack/resolver", "@argos-ci/browser", "@types/nprogress", "@eslint/json", "@size-limit/file",
+    "@prettier/sync", "@secretlint/resolver", "@simple-dom/parser", "@storybook/preact", "@testing-library/preact"])
+    assert.equal(findLookalike(n), null, n);
+  assert.equal(findLookalike("@meu-time/lodahs"), "lodash", "troca de letras continua pega");
+  assert.equal(findLookalike("@x/expresz"), "express", "letra trocada continua pega");
+});
