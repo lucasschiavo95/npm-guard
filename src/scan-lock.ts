@@ -88,6 +88,19 @@ function toSnapshot(list: LockDep[]): Snapshot {
 }
 
 /** Classifica cada dependência em relação ao estado anterior (o lockfile base ou o último scan). */
+/**
+ * Com qual versão já vista comparar: a anterior mais próxima da mesma linha principal (3.4.18 para a 3.4.19,
+ * mesmo com a 4.1.17 também no lockfile), senão a anterior mais próxima de qualquer linha, senão (versão mais
+ * velha que todas) a mais próxima acima. Comparar com outra linha principal mostra diferenças que não são da
+ * atualização e esconde as que são: uma 3.x que passa a usar rede não alertaria contra uma 4.x que já usa.
+ */
+export function closestPrevious(seen: readonly string[], version: string): string | undefined {
+  const sorted = [...seen].sort(compareVersions);
+  const below = sorted.filter((v) => compareVersions(v, version) < 0);
+  const major = (v: string) => v.split(".")[0];
+  return below.filter((v) => major(v) === major(version)).at(-1) ?? below.at(-1) ?? sorted.find((v) => compareVersions(v, version) > 0);
+}
+
 export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry[] {
   return deps.map((dep) => {
     let status: Status = "primeiro-scan";
@@ -98,7 +111,7 @@ export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry
       else if (seen.includes(dep.version)) status = "igual";
       else {
         status = "atualizado";
-        prevVersion = [...seen].sort(compareVersions).at(-1);
+        prevVersion = closestPrevious(seen, dep.version);
       }
     }
     return { dep, status, prevVersion, fromCache: false, allowed: false };

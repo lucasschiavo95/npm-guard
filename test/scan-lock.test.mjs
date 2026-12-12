@@ -201,3 +201,17 @@ test("cache: regras novas (RULES_VERSION) descartam os relatórios, mas mantêm 
     process.env.NPM_GUARD_CACHE_DIR = prev;
   }
 });
+
+test("versão de referência do diff: a anterior mais próxima da mesma linha principal", async () => {
+  const { closestPrevious, classify } = await import("../dist/scan-lock.js");
+  // Base com duas linhas (3.x e 4.x): a 3.4.19 é comparada com a 3.4.18, não com a 4.1.17.
+  assert.equal(closestPrevious(["3.4.18", "4.1.17"], "3.4.19"), "3.4.18");
+  assert.equal(closestPrevious(["3.4.18", "4.1.17"], "4.3.5"), "4.1.17");
+  assert.equal(closestPrevious(["1.9.0", "3.0.0"], "2.0.0"), "1.9.0", "linha nova: a anterior mais próxima");
+  assert.equal(closestPrevious(["2.0.0", "3.0.0"], "1.5.0"), "2.0.0", "mais velha que todas: a mais próxima acima");
+  assert.equal(closestPrevious(["1.0.0", "1.0.0-beta.2"], "1.0.1"), "1.0.0");
+  const [e] = classify([{ name: "tailwindcss", version: "3.4.19", dev: false, platformSpecific: false }],
+    new Map([["tailwindcss", ["3.4.18", "4.1.17"]]]));
+  assert.equal(e.status, "atualizado");
+  assert.equal(e.prevVersion, "3.4.18");
+});
