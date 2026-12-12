@@ -228,7 +228,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 |---|---|
 | Tarball or lockfile hash, or the tarball URL in the lockfile, differs from the registry | 50 |
 | New version started using network, `child_process`, sensitive paths or obfuscated code | 30 each |
-| Version published **without the provenance badge** the previous one in the same line had | 30 |
+| Version published **without the provenance badge** the previous one in the same line (or, for the first of a new major, the previous one) had | 30 |
 | Name close to a popular package | 30 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
 | Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |

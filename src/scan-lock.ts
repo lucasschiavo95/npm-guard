@@ -104,8 +104,10 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
   const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
   const hit = cache.reports[key];
   const fresh = hit && Date.now() - hit.at < cacheTtlMs;
-  // Um pacote atualizado precisa do diff; só reaproveita o cache se ele já foi comparado com a mesma versão.
-  const usable = useCache && fresh && (e.status !== "atualizado" || hit.diffedFrom === e.prevVersion);
+  // Um pacote atualizado precisa do diff com a MESMA versão; um pacote novo precisa do relatório sem diff (um
+  // relatório comparado com outra versão esconde o que as duas têm em comum, como child_process).
+  const diffedFrom = e.status === "atualizado" ? e.prevVersion : undefined;
+  const usable = useCache && fresh && hit.diffedFrom === diffedFrom;
   try {
     if (usable) {
       e.report = hit.report;
@@ -118,7 +120,7 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
         diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
       });
       e.report.findings = e.report.findings.slice(0, LIMITS.storedFindings);
-      cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom: e.status === "atualizado" ? e.prevVersion : undefined };
+      cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom };
     }
     // Aprovar não silencia divergência de integridade: isso nunca é "comportamento esperado".
     const tampered = e.report.signals.some((s) => TAMPER_SIGNALS.has(s.id));

@@ -247,7 +247,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 |---|---|
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis ou código ofuscado | 30 cada |
-| Versão saiu **sem o selo de provenance** que a anterior da mesma linha tinha | 30 |
+| Versão saiu **sem o selo de provenance** que a anterior da mesma linha (ou, na primeira de uma major nova, a anterior) tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |

@@ -114,6 +114,25 @@ runs:
             printf '\n> ⚠️ **This PR changes `.npm-guard.json`** (the list of approved dependencies). Review that change carefully: dependencies approved there do not show up in this report.\n' >> "$report"
           fi
         fi
+        # .npmrc, .yarnrc e .yarnrc.yml escolhem o registry: um PR que aponta para outro registry (e tira o
+        # `integrity` do lockfile, que o npm não exige) instala pacotes que não são os analisados aqui.
+        if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null; then
+          rcs=()
+          for d in . "$dir"; do
+            for f in .npmrc .yarnrc .yarnrc.yml; do
+              p="$d/$f"; p="${p#./}"
+              if ! git diff --quiet "$BASE_SHA" HEAD -- "$p" 2>/dev/null; then rcs+=("\`$p\`"); fi
+            done
+          done
+          if [ ${#rcs[@]} -gt 0 ]; then
+            list=$(printf '%s\n' "${rcs[@]}" | sort -u | paste -sd ',' - | sed 's/,/, /g')
+            if [[ "$NPM_GUARD_LANG" == pt* ]]; then
+              printf '\n> ⚠️ **Este PR altera a configuração do gerenciador de pacotes** (%s), que pode trocar o registry de onde os pacotes são baixados. O npm-guard analisa os pacotes do registry público: revise essa mudança com atenção.\n' "$list" >> "$report"
+            else
+              printf '\n> ⚠️ **This PR changes the package manager configuration** (%s), which can change the registry packages are downloaded from. npm-guard analyzes the packages in the public registry: review that change carefully.\n' "$list" >> "$report"
+            fi
+          fi
+        fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         cat "$report" >> "$GITHUB_STEP_SUMMARY"
