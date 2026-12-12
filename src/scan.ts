@@ -7,7 +7,7 @@ import type { Finding, Report } from "./types.js";
 import { t } from "./i18n.js";
 
 /** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
-const SHELL_DANGEROUS = /(\bcurl\b|\bwget\b|\/dev\/tcp|base64\s+(-d|--decode)|\bnc\s+-|powershell|\|\s*(sh|bash)\b|\beval\b)/i;
+const SHELL_DANGEROUS = /(\bcurl\b|\bwget\b|\/dev\/tcp|base64\s+(-d|--decode)|\bnc\s+-|powershell|\|\s*(sh|bash)\b|\beval\b|\b(npx|bunx)\s|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add)\b)/i;
 
 /** `.sh`/`.bash`, ou shebang de shell (`#!/bin/sh`, `#!/usr/bin/env bash`…), em texto sem bytes de controle. */
 function isShellScript(path: string, content: string): boolean {

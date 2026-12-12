@@ -350,3 +350,10 @@ test("terminal: NO_COLOR e saída redirecionada desligam as cores; FORCE_COLOR l
     for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   }
 });
+
+test("script de instalação que baixa e executa pacote fora do lockfile (npx, dlx, npm install) é perigoso", () => {
+  for (const s of ["npx evil-pkg", "npx -y evil@latest", "pnpm dlx evil", "yarn dlx evil", "bunx evil", "npm exec evil", "cd sub && npm install", "npm i -g evil"])
+    assert.equal(dangerousInstallScript(s), true, s);
+  for (const s of ["node install.js", "npm run build", "node-gyp rebuild", "prebuild-install || node-gyp rebuild", "npm run postinstall:fix"])
+    assert.equal(dangerousInstallScript(s), false, s);
+});

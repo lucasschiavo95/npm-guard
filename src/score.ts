@@ -18,7 +18,7 @@ const SIGNALS = {
   "install-script": { points: 25, reason: (keys: string) => t(`Script de instalação: ${keys}`, `Install script: ${keys}`) },
   "install-script-dangerous": {
     points: 20,
-    reason: (body: string) => t(`Script de instalação baixa/executa comandos: "${body}"`, `Install script downloads/runs commands: "${body}"`),
+    reason: (body: string) => t(`Script de instalação baixa/executa comandos ou pacotes: "${body}"`, `Install script downloads/runs commands or packages: "${body}"`),
   },
   "provenance-lost": {
     points: 30,
@@ -129,7 +129,8 @@ const together = (f: Finding[], a: string, b: string[]) => {
 const count = (f: Finding[], rule: string) => f.filter((x) => x.rule === rule).length;
 
 // Palavras inteiras: sem o \b, "rsync", "npm run sync" e "func" contavam como `nc` (netcat).
-const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
+// npx/dlx/npm install na instalação baixam e executam pacotes que não estão no lockfile (nem foram analisados).
+const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc|npx|bunx)\b|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
 /** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
  *  `node -e "try{require('./postinstall')}catch(e){}"` (core-js) é só um jeito de rodar um arquivo. */
 const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;

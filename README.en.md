@@ -238,7 +238,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | The install script runs an unreadable file (binary, encrypted, too large or nested too deeply) | 25 |
 | JS file too large to analyze (new, or changed since the previous version) | 20 |
 | `child_process` | 20 |
-| Install script that downloads or runs commands (`curl`, `wget`, `sh`…) | 20 |
+| Install script that downloads or runs commands or packages (`curl`, `wget`, `sh`, `npx`…) | 20 |
 | Decodes base64 **and** executes, in the same file | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Published by an account that never published the package before (no provenance) | 15 |
