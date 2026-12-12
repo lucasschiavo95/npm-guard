@@ -55,6 +55,25 @@ const PERSISTENCE: RegExp[] = [
 ];
 const isPersistence = (s: string) => s.length < 300 && !/^https?:\/\//i.test(s) && PERSISTENCE.some((r) => r.test(s));
 
+/**
+ * Malware que se espalha sozinho (Shai-Hulud, 2025): com o token do npm da vítima, lista os pacotes dela,
+ * injeta um script de instalação e republica cada um; com o token do GitHub, registra a máquina como runner
+ * ou cria um workflow que despeja todos os segredos.
+ */
+// `npm publish` como comando (não prosa: "Run npm publish to release" não conta).
+const PUBLISH_CMD = /(^|&&|\|\||;|\()\s*(npm|pnpm|bun|yarn(\s+npm)?)\s+publish\b/;
+// A busca do registry pelos pacotes de um mantenedor: é como o worm acha o que republicar. (O `whoami` sozinho
+// não entra: ferramentas de release, como lerna e semantic-release, conferem o token com ele antes de publicar.)
+const MAINTAINER_ENUM = /\/-\/v1\/search\?[^"'`]*maintainer:|^maintainer:$/;
+// Runner auto-hospedado registrado pelo próprio pacote, ou workflow que imprime todos os segredos.
+const GITHUB_BACKDOOR = /\/actions\/runners\/registration-token\b|\bconfig\.(sh|cmd)\s+(--unattended\s+)?--(url|token)\b|\btoJSON\(\s*secrets\s*\)/;
+const API_ROUTE = /\/\{[a-z_]+\}\//;
+// Ferramentas que vasculham o disco atrás de segredos (o Shai-Hulud baixava o TruffleHog).
+const SECRET_SCANNER = /\b(trufflehog|gitleaks)\b/i;
+const EXEC_FNS = /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|execa|execaSync|execaCommand|execaCommandSync)$/;
+const PKG_MANAGERS = /(^|[\/\\])(npm|pnpm|yarn|bun)(\.cmd|\.exe)?$/;
+const INSTALL_HOOKS = new Set(["preinstall", "install", "postinstall"]);
+
 /** Comandos que leem a área de transferência (macOS, Linux, Windows). */
 const CLIPBOARD_CMD = /\bpbpaste\b|\bxclip\b[^"'`]*\s-o(ut)?\b|\bxsel\b[^"'`]*\s(-o|--output)\b|\bwl-paste\b|\bGet-Clipboard\b/;
 const CLIPBOARD_MODULES = new Set(["clipboardy", "copy-paste", "node-clipboardy", "@napi-rs/clipboard", "clipboard-event"]);
@@ -157,6 +176,8 @@ function textFindings(file: SourceFile): Finding[] {
   // Strings: a primeira de cada tipo basta.
   const strings: [rule: string, test: (x: string) => boolean][] = [
     ["sensitive-path", isSensitivePath], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
+    ["npm-publish", (x) => PUBLISH_CMD.test(x)], ["maintainer-enum", (x) => MAINTAINER_ENUM.test(x)],
+    ["github-backdoor", (x) => GITHUB_BACKDOOR.test(x) && !API_ROUTE.test(x)], ["secret-scanner", (x) => SECRET_SCANNER.test(x)],
   ];
   const seen = new Set<string>();
   for (const m of s.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){1,299})\1/g)) {
@@ -164,6 +185,8 @@ function textFindings(file: SourceFile): Finding[] {
   }
   const clip = s.search(/\bclipboard\s*\.\s*read(Text)?\s*\(|\brequire\s*\(\s*['"`]clipboardy['"`]|\bfrom\s*['"`]clipboardy['"`]/);
   if (clip !== -1 && !seen.has("clipboard")) add("clipboard", clip, asText);
+  const hook = s.search(/\.scripts\s*(\.\s*|\[\s*["'`])(pre|post)?install["'`]?\s*\]?\s*=[^=]/);
+  if (hook !== -1) add("install-hook-inject", hook, asText);
   const chains = new Set<string>();
   for (const m of s.matchAll(/["'`]([0-9A-Za-z]{25,90})["'`]/g)) {
     const c = cryptoAddress(m[1]);
@@ -326,6 +349,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (isWalletPath(s)) add("wallet-path", node, s.slice(0, 80));
     if (isPersistence(s)) add("persistence", node, s.slice(0, 80));
     if (CLIPBOARD_CMD.test(s)) add("clipboard", node, s.slice(0, 80));
+    if (s.length < 2000) {
+      if (PUBLISH_CMD.test(s)) add("npm-publish", node, s.slice(0, 80));
+      if (MAINTAINER_ENUM.test(s)) add("maintainer-enum", node, s.slice(0, 80));
+      // Uma rota com {placeholder} é a lista de endpoints de um cliente da API (o @octokit tem todas), não uma chamada.
+      if (GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s)) add("github-backdoor", node, s.slice(0, 80));
+      if (SECRET_SCANNER.test(s)) add("secret-scanner", node, s.slice(0, 80));
+    }
     const chain = s.length <= 90 ? cryptoAddress(s) : null;
     if (chain && !chains.has(chain)) { chains.add(chain); add("crypto-address", node, `${chain}: ${s}`); }
   };
@@ -347,6 +377,12 @@ export function analyzeFile(file: SourceFile): Finding[] {
           // navigator.clipboard.readText() / .read(): lê a área de transferência (no navegador ou no Electron).
           if (callee.type === "MemberExpression" && /^read(Text)?$/.test(propName(callee) ?? "") &&
               callee.object.type === "MemberExpression" && propName(callee.object) === "clipboard") add("clipboard", node, "clipboard.readText()");
+          // spawn("npm", ["publish"]), execa("pnpm", ["publish", …])
+          if (EXEC_FNS.test(calleeName(callee) ?? "") && PKG_MANAGERS.test(staticString(node.arguments[0]) ?? "")) {
+            const args = node.arguments[1];
+            if (args?.type === "ArrayExpression" && args.elements.some((el) => el && el.type !== "SpreadElement" && staticString(el) === "publish"))
+              add("npm-publish", node, `${staticString(node.arguments[0])} publish`);
+          }
           if (isGlobalRef(callee, "eval")) add("eval", node);
           if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (isFunctionCtor(callee, ctors)) add("eval", node, "Function() via .constructor");
@@ -401,6 +437,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
                 pr.value.type === "Literal" && pr.value.value === true)) add("eval", node, "new Worker({ eval: true })");
           }
           break;
+        case "AssignmentExpression": {
+          // pkg.scripts.postinstall = "node bundle.js": o pacote reescreve o package.json de outro para instalar a si mesmo.
+          const l = node.left;
+          if (l.type === "MemberExpression" && INSTALL_HOOKS.has(propName(l) ?? "") && l.object.type === "MemberExpression" &&
+              propName(l.object) === "scripts") add("install-hook-inject", node, `scripts.${propName(l)} =`);
+          break;
+        }
         case "VariableDeclarator": // const { env } = process
           if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
               node.id.properties.some((pr) => pr.type === "Property" && staticKey(pr.key) === "env"))

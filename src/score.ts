@@ -71,6 +71,20 @@ const SIGNALS = {
     reason: (chains: string) => t(`Endereços de carteira de várias criptomoedas no mesmo arquivo (${chains})`,
       `Wallet addresses for several cryptocurrencies in the same file (${chains})`),
   },
+  "worm-publish": {
+    points: 50,
+    reason: () => t("Publica pacotes no npm e, no mesmo arquivo, descobre os pacotes do dono do token ou injeta script de instalação (malware que se espalha, como o Shai-Hulud)",
+      "Publishes npm packages and, in the same file, looks up the token owner's packages or injects an install script (self-spreading malware, like Shai-Hulud)"),
+  },
+  "github-backdoor": {
+    points: 40,
+    reason: () => t("Registra a máquina como runner do GitHub Actions ou cria workflow que despeja todos os segredos (toJSON(secrets))",
+      "Registers the machine as a GitHub Actions runner or creates a workflow that dumps every secret (toJSON(secrets))"),
+  },
+  "secret-scanner": {
+    points: 25,
+    reason: () => t("Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks)", "Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks)"),
+  },
   obfuscation: { points: 25, reason: () => t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)") },
   "encoded-blob": {
     points: 10,
@@ -105,7 +119,7 @@ const SIGNALS = {
 } as const;
 
 /** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
-const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "wallet-path", "persistence", "obfuscation"] as const;
+const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "wallet-path", "persistence", "npm-publish", "obfuscation"] as const;
 const NEW_BEHAVIOR_POINTS = 30;
 const newBehaviorReason = (version: string, r: string) =>
   t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
@@ -161,7 +175,7 @@ function mixedChains(f: Finding[]): string | null {
 
 // Palavras inteiras: sem o \b, "rsync", "npm run sync" e "func" contavam como `nc` (netcat).
 // npx/dlx/npm install na instalação baixam e executam pacotes que não estão no lockfile (nem foram analisados).
-const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc|npx|bunx|crontab|schtasks|launchctl)\b|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
+const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc|npx|bunx|crontab|schtasks|launchctl)\b|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add|publish)\b|\b(trufflehog|gitleaks)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
 /** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
  *  `node -e "try{require('./postinstall')}catch(e){}"` (core-js) é só um jeito de rodar um arquivo. */
 const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;
@@ -297,6 +311,9 @@ export function buildReport(i: ScoreInput): Report {
 
   if (fresh((f) => together(f, "env-bulk", ["network"]))) add("env-exfil");
   if (fresh((f) => together(f, "clipboard", ["crypto-address"]))) add("clipboard-hijack");
+  if (fresh((f) => together(f, "npm-publish", ["maintainer-enum", "install-hook-inject"]))) add("worm-publish");
+  if (fresh(rule("github-backdoor"))) add("github-backdoor");
+  if (fresh(rule("secret-scanner"))) add("secret-scanner");
   const chains = mixedChains(cur);
   if (chains && !(prev && mixedChains(prev))) add("wallet-addresses", chains);
   // base64 + eval, ou base64 passado direto a exec/spawn: o padrão clássico de dropper.

@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+## 0.5.8
+Regras para malware que se espalha sozinho, no padrão do Shai-Hulud (2025): com o token do npm da vítima, ele busca os pacotes que ela mantém, injeta um script de instalação em cada um e republica. O cache local de análises é refeito.
+
+- **`worm-publish`** (50 pontos, ALTO sozinho): o mesmo arquivo publica no npm (`npm publish`, `pnpm publish`, `yarn npm publish`, ou `spawn`/`execa` do gerenciador com `publish`) **e** busca os pacotes de um mantenedor no registry (`/-/v1/search?text=maintainer:`) ou reescreve o script de instalação de um `package.json` (`pkg.scripts.postinstall = …`). Ferramentas de release (semantic-release, release-it, lerna, changesets, np) publicam, mas não fazem nenhuma das duas coisas, e não pontuam.
+- **`new-npm-publish`** (30 pontos): versão nova que passa a publicar pacotes, o que a anterior não fazia.
+- **`github-backdoor`** (40 pontos): registra a máquina como runner auto-hospedado do GitHub Actions (`/actions/runners/registration-token`, `config.sh --url`/`--token`), como no Shai-Hulud 2.0, ou monta um workflow com `toJSON(secrets)`, que imprime todos os segredos do repositório. A lista de rotas de um cliente da API (`POST /repos/{owner}/{repo}/…`, do `@octokit`) não conta.
+- **`secret-scanner`** (25 pontos): usa o TruffleHog ou o Gitleaks, ferramentas que vasculham o disco atrás de segredos.
+- Script de instalação que roda `npm publish`, `trufflehog` ou `gitleaks` conta como perigoso.
+
 ## 0.5.7
 Regras novas para três comportamentos comuns em malware de npm: roubo de carteiras de criptomoedas, troca de endereço na área de transferência e persistência no sistema. O cache local de análises é refeito.
 
