@@ -1,0 +1,104 @@
+# Testa o pacote como o usuário recebe: instalado do npm, em Windows, macOS e Linux, em cada versão do Node
+# suportada. Roda depois de cada publicação, uma vez por semana e quando este arquivo muda num PR.
+name: Pacote publicado
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão a testar (vazio: latest)"
+        default: ""
+  workflow_run:
+    workflows: ["Publish to npm"]
+    types: [completed]
+  schedule:
+    - cron: "17 9 * * 1"
+  pull_request:
+    paths: [".github/workflows/pacote-publicado.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [18, 20, 22, 24]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PKG: "@lucasschiavo95/npm-guard@${{ inputs.version || 'latest' }}"
+      NPM_GUARD_LANG: pt
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Projeto de exemplo
+        run: |
+          mkdir -p "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app"
+          echo '{"name":"app","version":"1.0.0","private":true,"dependencies":{"express":"^4.21.0","lodash":"^4.17.21","axios":"^1.7.0"},"devDependencies":{"typescript":"^5.6.0"}}' > package.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: npx --version
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          got="$(npx -y "$PKG" --version)"
+          want="$(npm view "$PKG" version)"
+          echo "npx: $got / npm: $want"
+          test "$got" = "$want"
+
+      - name: check
+        working-directory: ${{ runner.temp }}/app
+        run: npx -y "$PKG" check lodash express@4.21.2
+
+      - name: scan (npm)
+        working-directory: ${{ runner.temp }}/app
+        run: npx -y "$PKG" scan
+
+      - name: scan --json e --sarif
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npx -y "$PKG" scan --json > out.json
+          npx -y "$PKG" scan --sarif out.sarif > /dev/null
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('out.json','utf8'));const s=JSON.parse(fs.readFileSync('out.sarif','utf8'));const errs=j.entries.filter(e=>e.error);console.log(j.entries.length,'analisados,',errs.length,'erros; SARIF',s.version);if(!j.entries.length||errs.length||s.version!=='2.1.0')process.exit(1)"
+
+      - name: baseline e scan limpo
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npx -y "$PKG" baseline
+          npx -y "$PKG" scan --fail-on medio
+
+      - name: allow
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npx -y "$PKG" allow lodash@4.17.21
+          node -e "const c=JSON.parse(require('fs').readFileSync('.npm-guard.json','utf8'));if(!c.allow.lodash?.includes('4.17.21'))process.exit(1)"
+
+      - name: scan (pnpm)
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          npx -y pnpm@9 import > /dev/null
+          npx -y "$PKG" scan pnpm-lock.yaml --json > pnpm.json
+          node -e "const j=JSON.parse(require('fs').readFileSync('pnpm.json','utf8'));console.log('pnpm:',j.format,j.entries.length,'analisados');if(j.format!=='pnpm'||!j.entries.length)process.exit(1)"
+
+      - name: instalação global (bash)
+        run: |
+          npm install -g "$PKG"
+          npm-guard --version
+
+      - name: instalação global (PowerShell)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: npm-guard --version
+
+      - name: instalação global (cmd)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: npm-guard --version
