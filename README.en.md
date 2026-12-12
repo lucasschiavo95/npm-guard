@@ -278,7 +278,7 @@ npm test          # builds and runs the tests
 npm run coverage  # the same, measuring coverage (Node 22.8+); CI requires 90% of lines
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 207 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are 214 tests, covering:
 
 - **Real attacks**: reproductions of 7 known incidents, run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 
@@ -294,6 +294,7 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 
 - **Analyzer**: fixtures with attack patterns described in public incident reports (reading `~/.npmrc` and `~/.ssh`, `process.env` sent in a request, base64 + `eval`, obfuscation, `curl | sh`) and benign fixtures, to make sure they raise no alarm.
 - **Tarballs built to deceive**: the tar reader follows the rules of the tar npm uses to install (file types, zero blocks, base-256 sizes, PAX headers, bad checksums); code in a file without a `.js` extension loaded through `main`, `bin`, `exports` or `require` is analyzed.
+- **Hidden install scripts**: a script that only exists in the `package.json` inside the tarball, a `binding.gyp` that runs commands (npm runs `node-gyp` on its own) and scripts of bundled dependencies (`bundleDependencies`).
 - **Unreadable files**: code hidden after thousands of nested parentheses (which overflows the parser's stack) or written in syntax the parser does not read (Flow, JSX) is still analyzed, as text.
 - **Scoring, typosquatting, tarball and lockfile** (v1, v2 and v3).
 - **End-to-end `scan`**: version diff, `--base`, allowlist, tampered lockfile, cache and one failing package not taking down the rest.
@@ -333,6 +334,7 @@ examples/           example workflow to copy
 src/
   cli.ts            commands and flags (commander)
   scan.ts           one package: metadata → tarball → analysis → score
+  install.ts        what installing runs: scripts, binding.gyp, bundled dependencies
   scan-lock.ts      whole lockfile: parallelism, cache, diff, allowlist, baseline
   lockfile.ts       package-lock.json, pnpm-lock.yaml and yarn.lock reader
   registry.ts       registry.npmjs.org and api.npmjs.org
