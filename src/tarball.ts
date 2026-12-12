@@ -130,6 +130,11 @@ function decompress(tgz: Buffer): Buffer {
  * instalação executam): um "postinstall": "node setup.dat" roda mesmo sem extensão .js.
  */
 export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extracted {
+  return selectCode(readTarball(tgz), extra);
+}
+
+/** Todo arquivo comum do pacote, pelo caminho instalado (sem a pasta raiz). Repetido no tar: vale o último. */
+export function readTarball(tgz: Buffer): Map<string, Buffer> {
   const tar = decompress(tgz);
   /** Todo arquivo comum do pacote, pelo caminho instalado. Repetido no tar: vale o último, como no disco. */
   const all = new Map<string, Buffer>();
@@ -198,7 +203,7 @@ export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extra
     if (parts.length < 2) continue;
     all.set(parts.slice(1).join("/"), data);
   }
-  return selectCode(all, extra);
+  return all;
 }
 
 /**
@@ -207,10 +212,11 @@ export function extractFiles(tgz: Buffer, extra: Set<string> = new Set()): Extra
  * `"main": "payload.dat"`, por um `bin` sem extensão (o caso comum: "bin/cli") ou por
  * `require("./payload.dat")` num index.js inocente. Entram também os arquivos que a instalação executa.
  */
-function selectCode(all: Map<string, Buffer>, extra: Set<string>): Extracted {
+export function selectCode(all: Map<string, Buffer>, extra: Set<string>): Extracted {
   const wanted = new Set([...all.keys()].filter((p) => JS_FILE.test(p) || extra.has(p)));
   const strict = new Set(wanted);
-  for (const p of entryPoints(all.get("package.json"))) if (all.has(p) && !NOT_CODE.test(p)) wanted.add(p);
+  for (const dir of packageDirs(all))
+    for (const p of entryPoints(all.get(`${dir}package.json`), dir)) if (all.has(p) && !NOT_CODE.test(p)) wanted.add(p);
 
   const files: SourceFile[] = [];
   const skipped: Extracted["skipped"] = [];
@@ -244,7 +250,7 @@ const NOT_CODE = /\.(json|node|d\.[cm]?ts)$/i;
 const looksBinary = (b: Buffer) => /[\x00-\x08\x0e-\x1a\x1c-\x1f]/.test(b.toString("latin1", 0, 4096));
 
 /** Caminho relativo à raiz do pacote ("./bin/cli" → "bin/cli"); null se sair da pasta do pacote. */
-function packagePath(from: string, spec: string): string | null {
+export function packagePath(from: string, spec: string): string | null {
   const out: string[] = [];
   for (const part of posix.join(posix.dirname(from), spec).split("/")) {
     if (part === "" || part === ".") continue;
@@ -255,7 +261,20 @@ function packagePath(from: string, spec: string): string | null {
 }
 
 /** `main`, `bin` e `exports` do package.json do próprio tarball (o que o Node lê ao carregar o pacote). */
-function entryPoints(pkgJson: Buffer | undefined): string[] {
+/**
+ * Pastas de pacote dentro do tarball: a raiz ("") e cada dependência embutida (bundleDependencies), em
+ * node_modules/…/. O npm instala as embutidas junto com o pai e executa os scripts de instalação delas.
+ */
+export function packageDirs(all: Map<string, Buffer>): string[] {
+  const dirs = [""];
+  for (const p of all.keys()) {
+    const m = /^(.*(?:^|\/)node_modules\/(?:@[^/]+\/)?[^/@][^/]*\/)package\.json$/.exec(p);
+    if (m) dirs.push(m[1]);
+  }
+  return dirs;
+}
+
+function entryPoints(pkgJson: Buffer | undefined, dir = ""): string[] {
   if (!pkgJson) return [];
   let pkg: { main?: unknown; bin?: unknown; exports?: unknown };
   try {
@@ -266,7 +285,7 @@ function entryPoints(pkgJson: Buffer | undefined): string[] {
   const out: string[] = [];
   const add = (v: unknown) => {
     if (typeof v === "string" && !v.includes("*")) {
-      const p = packagePath("package.json", v);
+      const p = packagePath(`${dir}package.json`, v);
       if (p) out.push(p);
     }
   };

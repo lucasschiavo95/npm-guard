@@ -1,8 +1,9 @@
 import { fetchPackument, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
-import { downloadTarball, extractFiles, filesInScripts, JS_FILE, verifyIntegrity } from "./tarball.js";
+import { downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
+import { installPlan } from "./install.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
-import { INSTALL_SCRIPTS, type Finding, type Report } from "./types.js";
+import type { Finding, Report } from "./types.js";
 import { t } from "./i18n.js";
 
 /** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
@@ -18,9 +19,9 @@ async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
   if (!meta) throw new Error(t(`Versão ${version} não encontrada em ${p.name}`, `Version ${version} not found in ${p.name}`));
   const buf = await downloadTarball(meta.dist.tarball);
-  const installBodies = INSTALL_SCRIPTS.map((k) => meta.scripts?.[k]).filter((x): x is string => !!x);
-  const installFiles = filesInScripts(installBodies);
-  const { files, skipped } = extractFiles(buf, installFiles);
+  const all = readTarball(buf);
+  const { scripts, files: installFiles } = installPlan(meta.scripts, all);
+  const { files, skipped } = selectCode(all, installFiles);
   const byPath = new Map(files.map((f) => [f.path, f.content]));
   const findings: Finding[] = [];
   for (const f of analyzeAll(files)) {
@@ -41,7 +42,7 @@ async function scanVersion(p: Packument, version: string) {
     // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
     if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: t("grande demais para analisar", "too large to analyze") });
   }
-  return { meta, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
+  return { meta: { ...meta, scripts: { ...meta.scripts, ...scripts } }, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }
 
 export interface ScanOptions {
@@ -79,8 +80,9 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   let comparedWith: string | undefined;
   const prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
   if (prev && packument.versions[prev]) {
-    prevFindings = (await scanVersion(packument, prev)).findings;
-    prevMeta = { scripts: packument.versions[prev].scripts };
+    const before = await scanVersion(packument, prev);
+    prevFindings = before.findings;
+    prevMeta = { scripts: before.meta.scripts };
     comparedWith = prev;
   }
 
