@@ -28,4 +28,7 @@ test("o comando de aprovação sugerido leva --lockfile quando o lockfile não e
   const cwd = process.cwd();
   assert.equal(allowCommand(join(cwd, "package-lock.json"), "a@1.0.0"), "npm-guard allow a@1.0.0");
   assert.equal(allowCommand(join(cwd, "app", "package-lock.json"), "a@1.0.0"), "npm-guard allow a@1.0.0 --lockfile app/package-lock.json");
+  const { dirname, resolve } = await import("node:path");
+  const outside = resolve(dirname(cwd), "outro", "package-lock.json");
+  assert.equal(allowCommand(outside, "a@1.0.0"), `npm-guard allow a@1.0.0 --lockfile ${outside.split("\\").join("/")}`, "fora da pasta atual: caminho absoluto");
 });

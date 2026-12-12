@@ -46,6 +46,13 @@ export function distance(a: string, b: string, max = Infinity): number {
 /** Nomes sem escopo mais baixados: um pacote com escopo só é comparado pelo nome curto com estes. */
 const TOP_FOR_SCOPED = 1000;
 
+/**
+ * O nome popular com um número de versão no fim ("http-proxy-3", "express5", "react-v18"): é o jeito comum de
+ * nomear um fork ou um adaptador para uma versão, não um erro de digitação. Só vale com o nome popular inteiro.
+ */
+const versionedFork = (name: string, popular: string) =>
+  name.startsWith(popular) && /^[-.]?v?\d+$/.test(name.slice(popular.length));
+
 export function findLookalike(name: string): string | null {
   if (POPULAR_SET.has(name) || KNOWN_LEGIT.has(name)) return null;
   const scope = name.startsWith("@") ? name.slice(0, name.indexOf("/")) : null;
@@ -62,7 +69,7 @@ export function findLookalike(name: string): string | null {
     if (p.startsWith("@")) continue;
     if (scope && i >= TOP_FOR_SCOPED) break; // "@acme/parser" × "parse5" seria só coincidência
     const d = distance(bare, p, 2);
-    if ((p.length >= 5 && d === 1) || (!scope && p.length >= 7 && d === 2)) return p;
+    if (((p.length >= 5 && d === 1) || (!scope && p.length >= 7 && d === 2)) && !versionedFork(bare, p)) return p;
   }
   return null;
 }

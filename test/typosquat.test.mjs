@@ -38,3 +38,10 @@ test("lista grande continua rápida: 2 mil nomes em menos de 2 s", { skip: proce
   for (let i = 0; i < 2000; i++) findLookalike(`pacote-interno-${i}`);
   assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
 });
+
+test("fork com número de versão no nome não é typosquat; erro de digitação continua sendo", async () => {
+  const { findLookalike } = await import("../dist/typosquat.js");
+  for (const n of ["http-proxy-3", "@as-integrations/express5", "react-v18"]) assert.equal(findLookalike(n), null, n);
+  assert.equal(findLookalike("lodahs"), "lodash");
+  assert.equal(findLookalike("expres"), "express");
+});

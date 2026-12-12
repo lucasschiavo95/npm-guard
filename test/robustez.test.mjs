@@ -231,9 +231,15 @@ test("comentário do PR: cria quando não há um do bot", async () => {
 });
 
 test("comentário do PR: atualiza o comentário do bot em vez de criar outro", async () => {
-  const { github, calls } = fakeGithub([{ id: 1, user: { type: "Bot" }, body: "outro bot" }, { id: 2, user: { type: "Bot" }, body: `${MARKER}\nvelho` }, { id: 3, user: null, body: null }]);
+  const { github, calls } = fakeGithub([{ id: 1, user: { type: "Bot", login: "github-actions[bot]" }, body: "outro bot" }, { id: 2, user: { type: "Bot", login: "github-actions[bot]" }, body: `${MARKER}\nvelho` }, { id: 3, user: null, body: null }]);
   assert.equal(await postComment({ github, context, file: reportFile(`${MARKER}\nnovo`) }), "updated");
   assert.deepEqual(calls.at(-1), ["update", { owner: "o", repo: "r", comment_id: 2, body: `${MARKER}\nnovo` }]);
+});
+
+test("comentário do PR: não sobrescreve o comentário de outro bot que cite o marcador", async () => {
+  const { github, calls } = fakeGithub([{ id: 1, user: { type: "Bot", login: "outro-bot[bot]" }, body: `${MARKER}\ncitação` }]);
+  assert.equal(await postComment({ github, context, file: reportFile(`${MARKER}\nnovo`) }), "created");
+  assert.equal(calls.at(-1)[0], "create");
 });
 
 test("comentário do PR: relatório vazio ou ausente não comenta", async () => {

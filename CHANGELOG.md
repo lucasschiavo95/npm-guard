@@ -2,6 +2,11 @@
 
 ## Não publicado
 
+- `Reflect.get(process, "env")` conta como leitura de todas as variáveis de ambiente, como `process.env`.
+- Typosquat: o nome popular seguido de um número de versão (`http-proxy-3`, `express5`, `react-v18`) não é mais acusado. É o jeito comum de nomear um fork ou um adaptador, não um erro de digitação.
+- O comando de aprovação sugerido usa o caminho absoluto quando o lockfile está fora da pasta atual, em vez de uma escada de `../../..`.
+- O comentário do PR só atualiza o comentário escrito pelo bot do GitHub Actions: outro bot que cite o marcador do npm-guard não tem o comentário sobrescrito.
+
 ## 0.5.4
 Mesmo conteúdo planejado para a 0.5.3, que não chegou ao npm: a tag `v0.5.3` foi criada num commit anterior à troca de versão, e a publicação parou na conferência da versão.
 

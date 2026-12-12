@@ -1,4 +1,4 @@
-import { dirname, relative, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { Level, Report } from "./types.js";
 import type { ScanResult } from "./scan-lock.js";
 import { LIMITS, summarize } from "./summary.js";
@@ -10,7 +10,11 @@ import { levelLabel as L, t } from "./i18n.js";
  */
 export function allowCommand(lockfile: string, spec: string, cwd = process.cwd()): string {
   if (dirname(resolve(lockfile)) === resolve(cwd)) return `npm-guard allow ${spec}`;
-  return `npm-guard allow ${spec} --lockfile ${relative(cwd, resolve(lockfile)).split("\\").join("/")}`;
+  // Dentro da pasta atual, o caminho relativo (app/package-lock.json); fora dela, o absoluto, que é mais legível
+  // que uma escada de ../../..
+  const rel = relative(cwd, resolve(lockfile));
+  const path = rel.startsWith("..") || isAbsolute(rel) ? resolve(lockfile) : rel;
+  return `npm-guard allow ${spec} --lockfile ${path.split("\\").join("/")}`;
 }
 
 /** "1 dependency" / "2 dependencies" (em inglês; o português usa "dependência(s)"). */
