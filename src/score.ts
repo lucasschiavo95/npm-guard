@@ -130,6 +130,9 @@ const newBehaviorReason = (version: string, r: string) =>
   t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
 
 type SignalId = keyof typeof SIGNALS;
+/** Todos os sinais e os comportamentos que viram `new-<regra>` (a documentação em docs/ALERTAS.md cobre todos). */
+export const SIGNAL_IDS: readonly string[] = Object.keys(SIGNALS);
+export const NEW_BEHAVIOR_IDS: readonly string[] = NEW_BEHAVIOR.map((r) => `new-${r}`);
 type ReasonArgs<K extends SignalId> = Parameters<(typeof SIGNALS)[K]["reason"]>;
 
 /** Pontos de um sinal (para a documentação e os testes). */

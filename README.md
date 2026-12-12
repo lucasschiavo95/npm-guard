@@ -242,7 +242,7 @@ lockfile          ──► só o que mudou ──► baixa o tarball ──► 
  (ou um pacote)        (--base / cache)    (em memória)        + metadados + diff
 ```
 
-Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** de 25 a 49 e **ALTO** a partir de 50.
+Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** de 25 a 49 e **ALTO** a partir de 50. **[docs/ALERTAS.md](docs/ALERTAS.md)** explica cada sinal, com exemplo, quando costuma ser legítimo e o que fazer.
 
 | Sinal | Pontos |
 |---|---|
@@ -359,6 +359,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 
 ```text
 action.yml          GitHub Action (composite)
+docs/ALERTAS.md     o que cada alerta significa, com exemplos (ALERTS.md em inglês)
 examples/           workflow de exemplo para copiar
 src/
   cli.ts            comandos e flags (commander)
