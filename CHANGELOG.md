@@ -2,6 +2,9 @@
 
 ## Não publicado
 
+- **Documentação dos alertas:** [docs/ALERTAS.md](docs/ALERTAS.md) e, em inglês, [docs/ALERTS.md](docs/ALERTS.md). Explicam os 36 sinais e os de comportamento novo: o que dispara, um exemplo, quando costuma ser legítimo e o que fazer. Um teste falha se um sinal ficar sem documentação ou com os pontos errados.
+- O comentário do PR ganhou um link para essa página, logo abaixo da instrução de aprovação.
+
 ## 0.5.9
 Regra para roubo de senhas, cookies e cartões salvos no navegador. Antes, só o `Login Data` do Chrome era detectado, como caminho sensível. O cache local de análises é refeito.
 

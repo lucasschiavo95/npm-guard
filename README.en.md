@@ -223,7 +223,7 @@ lockfile          ──► only what changed ──► download tarball ──�
  (or one package)       (--base / cache)      (in memory)         + metadata + diff
 ```
 
-Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to 49 and **HIGH** is 50 or more.
+Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to 49 and **HIGH** is 50 or more. **[docs/ALERTS.md](docs/ALERTS.md)** explains each signal, with an example, when it is usually legitimate and what to do.
 
 | Signal | Points |
 |---|---|
@@ -340,6 +340,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 
 ```text
 action.yml          GitHub Action (composite)
+docs/ALERTS.md      what each alert means, with examples (ALERTAS.md in Portuguese)
 examples/           example workflow to copy
 src/
   cli.ts            commands and flags (commander)

@@ -140,6 +140,8 @@ export function printScan(r: ScanResult, minLevel: number): void {
   log(c.dim(DISCLAIMER() + "\n"));
 }
 
+/** Página que explica cada sinal, com exemplos. */
+const DOCS = "https://github.com/lucasschiavo95/npm-guard/blob/main/docs";
 const ICON: Readonly<Record<Level, string>> = { ALTO: "🔴", "MÉDIO": "🟡", BAIXO: "🟢" };
 // O lockfile de um PR pode ser escrito por qualquer pessoa: nada que venha dele entra no Markdown sem sanitizar
 // (evita links, imagens, menções @usuario, referências #123 e HTML injetados no comentário).
@@ -194,7 +196,8 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
       out.push("", t(`… e mais **${hidden}** que não cabem num comentário: a lista completa está no log do job (e na aba Security, com a entrada \`sarif\`).`,
         `… and **${hidden}** more that do not fit in a comment: the full list is in the job log (and in the Security tab, with the \`sarif\` input).`));
     out.push("", t(`Depois de revisar, aprove com ${code(allowCommand(r.lockfile, "pacote@versão"))} e faça commit do \`.npm-guard.json\`.`,
-      `After reviewing, approve with ${code(allowCommand(r.lockfile, "package@version"))} and commit \`.npm-guard.json\`.`), "");
+      `After reviewing, approve with ${code(allowCommand(r.lockfile, "package@version"))} and commit \`.npm-guard.json\`.`),
+      t(`[O que cada alerta significa](${DOCS}/ALERTAS.md)`, `[What each alert means](${DOCS}/ALERTS.md)`), "");
   }
 
   if (r.skipped.length) {
