@@ -37,7 +37,10 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$TAG" ]; then echo "::error::A tag $TAG não corresponde à versão $version do package.json"; exit 1; fi
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::A tag $TAG não corresponde à versão $version do package.json. A tag aponta para um commit em que a versão ainda não foi trocada (ou tem erro de digitação). Use uma tag nova, criada na main depois do merge da troca de versão; ou apague a release E a tag (Code → Tags) antes de recriá-las."
+            exit 1
+          fi
       - name: npm com suporte a Trusted Publishing (11.5.1 ou mais novo)
         run: npm install -g npm@^11.5.1
       - run: npm ci --ignore-scripts
