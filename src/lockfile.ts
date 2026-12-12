@@ -19,7 +19,7 @@ export interface SkippedDep {
   /** De onde viria o pacote (URL, git…; vazio se o lockfile não diz). Ausente nos embutidos no pacote pai. */
   source?: string;
 }
-export type LockFormat = "npm" | "yarn" | "pnpm";
+export type LockFormat = "npm" | "yarn" | "pnpm" | "bun";
 export interface ParsedLock {
   deps: LockDep[];
   skipped: SkippedDep[];
@@ -53,17 +53,19 @@ class Collector {
 const sha512 = (s?: string) => s?.split(/\s+/).find((x) => x.startsWith("sha512-"));
 
 export function parseLockfile(file: string): ParsedLock {
-  // bun.lock é JSON com vírgulas sobrando (e bun.lockb é binário): sem esta checagem, o erro seria um
-  // "Expected double-quoted property name" sem explicação.
-  if (/^bun\.lockb?$/.test(basename(file)))
-    throw new Error(t("O bun.lock ainda não é suportado. Gere um package-lock.json com: npm install --package-lock-only",
-      "bun.lock is not supported yet. Generate a package-lock.json with: npm install --package-lock-only"));
+  // bun.lockb é binário (Bun antes da 1.2): sem esta checagem, o erro seria um JSON inválido sem explicação.
+  if (/bun\.lockb$/.test(basename(file)))
+    throw new Error(t("O bun.lockb (binário) não é suportado. Gere o bun.lock em texto com: bun install --save-text-lockfile",
+      "bun.lockb (binary) is not supported. Generate the text bun.lock with: bun install --save-text-lockfile"));
   const text = readFileSync(file, "utf8");
   // O formato vem do conteúdo, não do nome: a Action salva o lockfile da branch base com outro nome.
-  if (/^\s*\{/.test(text)) return parseNpmLock(text);
+  if (/^\s*\{/.test(text)) {
+    const bun = parseBunLock(text);
+    return bun ?? parseNpmLock(text);
+  }
   if (/^lockfileVersion:/m.test(text)) return parsePnpmLock(text);
   if (/^# yarn lockfile v1/m.test(text) || /^__metadata:/m.test(text)) return parseYarnLock(text);
-  throw new Error(t("Formato de lockfile não reconhecido (aceita package-lock.json, yarn.lock e pnpm-lock.yaml).", "Unrecognized lockfile format (supported: package-lock.json, yarn.lock and pnpm-lock.yaml)."));
+  throw new Error(t("Formato de lockfile não reconhecido (aceita package-lock.json, yarn.lock, pnpm-lock.yaml e bun.lock).", "Unrecognized lockfile format (supported: package-lock.json, yarn.lock, pnpm-lock.yaml and bun.lock)."));
 }
 
 /** O que o package-lock.json traz de cada pacote (só os campos usados aqui; os outros são ignorados). */
@@ -115,6 +117,111 @@ function parseNpmLock(text: string): ParsedLock {
   }
 
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
+}
+
+// ---------------------------------------------------------------------------------------------
+// bun.lock (Bun 1.2+): JSON com vírgulas sobrando. Cada pacote é uma lista:
+//   do registry:  "chave": ["nome@1.2.3", "<registry ou vazio>", { dependencies, os, cpu… }, "sha512-…"]
+//   de fora:      "chave": ["nome@https://…tgz" | "nome@github:…" | "nome@workspace:…", { … }, "…"]
+// A chave é o caminho na árvore: "debug/ms" é o `ms` que só o `debug` usa.
+
+/** Tira as vírgulas antes de `}` e `]` que o bun.lock tem e o JSON não aceita, sem mexer no que está entre aspas. */
+function stripTrailingCommas(text: string): string {
+  let out = "";
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      out += ch;
+      if (ch === "\\") out += text[++i] ?? "";
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === ",") {
+      let j = i + 1;
+      while (/\s/.test(text[j] ?? "")) j++;
+      if (text[j] === "}" || text[j] === "]") continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+type BunMeta = { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; os?: unknown; cpu?: unknown };
+interface BunLock {
+  lockfileVersion?: number;
+  workspaces?: Record<string, { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> }>;
+  packages?: Record<string, unknown[]>;
+}
+
+/** O bun.lock, ou null se o texto não for um (é então um package-lock.json). */
+function parseBunLock(text: string): ParsedLock | null {
+  let lock: BunLock;
+  try {
+    lock = JSON.parse(stripTrailingCommas(text));
+  } catch {
+    return null;
+  }
+  const pkgs = lock?.packages;
+  if (!lock?.workspaces || !pkgs || typeof pkgs !== "object" || !Object.values(pkgs).every(Array.isArray)) return null;
+
+  // Produção: tudo o que as dependências (não dev) dos workspaces alcançam. O Bun procura cada dependência
+  // a partir da chave de quem a pede, subindo: "a/b" pede "c" → "a/b/c", "a/c", "c".
+  const metaOf = (entry: unknown[]): BunMeta => (entry.find((x) => x && typeof x === "object" && !Array.isArray(x)) ?? {}) as BunMeta;
+  /** "a/@s/b/c" → ["a", "@s/b", "c"]: nomes com escopo ocupam dois pedaços da chave. */
+  const segments = (key: string): string[] => {
+    const out: string[] = [];
+    for (const part of key.split("/")) {
+      if (out.length && out[out.length - 1].startsWith("@") && !out[out.length - 1].includes("/")) out[out.length - 1] += `/${part}`;
+      else out.push(part);
+    }
+    return out;
+  };
+  const resolveKey = (from: string, dep: string): string | null => {
+    const path = segments(from);
+    for (let i = path.length; i >= 0; i--) {
+      const key = [...path.slice(0, i), dep].join("/");
+      if (pkgs[key]) return key;
+    }
+    return null;
+  };
+  const prod = new Set<string>();
+  const stack: string[] = [];
+  for (const ws of Object.values(lock.workspaces)) {
+    for (const deps of [ws?.dependencies, ws?.optionalDependencies, ws?.peerDependencies]) for (const d of Object.keys(deps ?? {})) stack.push(d);
+  }
+  while (stack.length) {
+    const key = stack.pop()!;
+    if (prod.has(key) || !pkgs[key]) continue;
+    prod.add(key);
+    const meta = metaOf(pkgs[key]);
+    for (const deps of [meta.dependencies, meta.optionalDependencies])
+      for (const d of Object.keys(deps ?? {})) {
+        const k = resolveKey(key, d);
+        if (k) stack.push(k);
+      }
+  }
+
+  const c = new Collector();
+  for (const [key, entry] of Object.entries(pkgs)) {
+    const ident = typeof entry[0] === "string" ? entry[0] : "";
+    const [name, spec] = splitSpec(ident);
+    if (!name || !spec) continue;
+    // Pasta do próprio repositório (workspace, link, file): código que está no PR.
+    if (/^(workspace|link|file|root):/.test(spec)) continue;
+    const registry = entry[1];
+    const fromRegistry = /^\d/.test(spec) && typeof registry === "string" && (registry === "" || /^https:\/\/registry\.npmjs\.org\/?$/.test(registry));
+    if (!fromRegistry) {
+      const source = /^\d/.test(spec) ? String(registry) : spec;
+      c.skip(name, /^\d/.test(spec) ? spec : undefined, outside(source), source);
+      continue;
+    }
+    const integrity = entry.find((x): x is string => typeof x === "string" && x.startsWith("sha512-"));
+    const meta = metaOf(entry);
+    c.add({ name, version: spec, integrity, dev: !prod.has(key), platformSpecific: meta.os !== undefined || meta.cpu !== undefined });
+  }
+  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------

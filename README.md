@@ -37,7 +37,7 @@ O npm-guard olha para o que o pacote **faz**: baixa o código publicado, lê com
 
 ### No pull request
 
-Quando um PR altera o lockfile (`package-lock.json`, `pnpm-lock.yaml` ou `yarn.lock`), a Action analisa **só as dependências novas ou atualizadas** e comenta o resultado:
+Quando um PR altera o lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock`), a Action analisa **só as dependências novas ou atualizadas** e comenta o resultado:
 
 > ### 🛡️ npm-guard
 >
@@ -75,7 +75,7 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 
 - 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), base64 + execução, ofuscação.
 - 🔀 **Diff entre versões**: o sinal mais forte contra ataques de supply chain é um pacote que **passa a fazer algo novo** numa atualização. O npm-guard compara cada versão com a anterior.
-- 📦 **Projeto inteiro de uma vez**: lê `package-lock.json` (v1, v2 e v3), `pnpm-lock.yaml` (v5, v6 e v9) e `yarn.lock` (yarn 1 e yarn 2+), analisa tudo em paralelo e mostra só o que merece atenção.
+- 📦 **Projeto inteiro de uma vez**: lê `package-lock.json` (v1, v2 e v3), `pnpm-lock.yaml` (v5, v6 e v9, inclusive com vários documentos, do pnpm 10+), `yarn.lock` (yarn 1 e yarn 2+) e `bun.lock` (Bun 1.2+), analisa tudo em paralelo e mostra só o que merece atenção.
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
 - ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
@@ -118,7 +118,7 @@ Sem o `npm link`, rode direto: `node dist/cli.js check express`.
 
 ### Projeto inteiro
 
-Dentro da pasta de um projeto que tenha `package-lock.json`, `pnpm-lock.yaml` ou `yarn.lock` (o primeiro que existir, nessa ordem; ou passe o caminho: `npm-guard scan pnpm-lock.yaml`):
+Dentro da pasta de um projeto que tenha `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock` (o primeiro que existir, nessa ordem; ou passe o caminho: `npm-guard scan pnpm-lock.yaml`):
 
 ```bash
 npm-guard scan
@@ -180,6 +180,7 @@ on:
       - package-lock.json
       - pnpm-lock.yaml
       - yarn.lock
+      - bun.lock
 
 permissions:
   contents: read
@@ -190,7 +191,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.4
+      - uses: lucasschiavo95/npm-guard@v0.5.6
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -198,7 +199,7 @@ jobs:
 
 | Entrada | Padrão | O que faz |
 |---|---|---|
-| `lockfile` | o que existir na raiz | Caminho do `package-lock.json`, `pnpm-lock.yaml` ou `yarn.lock`, relativo à raiz do repositório |
+| `lockfile` | o que existir na raiz | Caminho do `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock`, relativo à raiz do repositório |
 | `fail-on` | `none` | Reprova o job se houver dependência não aprovada com risco >= `medio` ou `alto` |
 | `min-level` | `medio` | Nível mínimo mostrado no relatório |
 | `comment` | `true` | Comenta no PR (o resumo do job é sempre gerado) |
@@ -223,7 +224,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.4
+      - uses: lucasschiavo95/npm-guard@v0.5.6
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -317,7 +318,7 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Arquivos ilegíveis**: código escondido depois de milhares de parênteses aninhados (que estoura a pilha do parser) ou em sintaxe que o parser não lê (Flow, JSX) continua sendo analisado, como texto.
 - **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
 - **`scan` ponta a ponta**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache e falha de um pacote sem derrubar o resto.
-- **Entradas estranhas**: allowlist editada à mão, pacotes chamados `constructor` ou `toString`, `bun.lock`, registry que não responde, PR com centenas de alertas e o script que comenta no PR.
+- **Entradas estranhas**: allowlist editada à mão, pacotes chamados `constructor` ou `toString`, `bun.lockb` binário, registry que não responde, PR com centenas de alertas e o script que comenta no PR.
 - **Precisão e `baseline`**: prosa e URLs não viram "arquivo sensível", uma atualização que mantém o comportamento não alerta, uma que passa a ler `~/.ssh` alerta ALTO, e o `baseline` aceita ferramentas de build mas não pacotes com sinal forte.
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
 
@@ -340,6 +341,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 ## Roadmap
 
 - [x] Suporte a `pnpm-lock.yaml` e `yarn.lock`
+- [x] Suporte a `bun.lock` (o `bun.lockb` binário não: gere o texto com `bun install --save-text-lockfile`)
 - [x] Lista de typosquatting com os ~5 mil pacotes mais baixados
 - [x] Publicação no npm
 - [x] Saída da ferramenta também em inglês
@@ -355,7 +357,7 @@ src/
   scan.ts           um pacote: metadados → tarball → análise → pontuação
   install.ts        o que a instalação executa: scripts, binding.gyp, dependências embutidas
   scan-lock.ts      lockfile inteiro: paralelismo, cache, diff, allowlist, baseline
-  lockfile.ts       leitor de package-lock.json, pnpm-lock.yaml e yarn.lock
+  lockfile.ts       leitor de package-lock.json, pnpm-lock.yaml, yarn.lock e bun.lock
   registry.ts       registry.npmjs.org e api.npmjs.org
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST

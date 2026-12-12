@@ -19,7 +19,7 @@ if (langArg !== -1) {
   if (!setLang(v ?? "")) { console.error(`--lang: use pt ou en / use pt or en (${v ?? ""})`); process.exit(2); }
 }
 
-const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock"];
+const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock"];
 /** O primeiro lockfile que existir na pasta atual (ou package-lock.json, para a mensagem de erro). */
 const findLockfile = () => LOCKFILES.find((f) => existsSync(f)) ?? LOCKFILES[0];
 /** Nível digitado errado: recusa em vez de adivinhar (um "--fail-on hgih" não pode virar "médio"). */
@@ -71,8 +71,8 @@ program
   });
 
 withLockOptions(program.command("scan [lockfile]"))
-  .description(t("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml ou yarn.lock (padrão: o que existir na pasta)",
-    "Analyzes every dependency in a lockfile: package-lock.json, pnpm-lock.yaml or yarn.lock (default: whichever exists in the folder)"))
+  .description(t("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml, yarn.lock ou bun.lock (padrão: o que existir na pasta)",
+    "Analyzes every dependency in a lockfile: package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock (default: whichever exists in the folder)"))
   .option("--all", t("mostra todos os pacotes, inclusive de risco baixo", "shows every package, including low risk"))
   .option(t("--min <nivel>", "--min <level>"), t("nível mínimo exibido: baixo | medio | alto", "minimum level shown: low | medium | high"), "medio")
   .option("--base <lockfile>", t("analisa só o que é novo ou mudou em relação a este lockfile (ex.: o da branch base do PR)",

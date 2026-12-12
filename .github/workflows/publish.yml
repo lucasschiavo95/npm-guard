@@ -1,4 +1,4 @@
-# Publica no npm quando você cria um Release NOVO no GitHub (com tag vX.Y.Z igual à versão do package.json).
+# Publica no npm quando você cria um Release NOVO no GitHub, com tag vX.Y.Z: a versão publicada é a da tag.
 # Editar um Release que já existe não dispara este workflow: para publicar de novo uma tag que já existe
 # (ex.: depois de corrigir a configuração no npmjs.com), rode-o à mão em Actions → Publish to npm → Run workflow.
 #
@@ -32,14 +32,21 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Conferir que a tag é a versão do package.json
+      # A tag manda: a versão publicada é a da tag (v1.2.3 → 1.2.3). Assim uma release criada antes do merge da
+      # troca de versão no package.json publica mesmo assim, com o número certo, em vez de falhar. Uma tag fora do
+      # formato (v.1.2.3, 1.2.3) é recusada; uma versão que já existe no npm é recusada pelo próprio npm publish.
+      - name: Versão a partir da tag
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$TAG" ]; then
-            echo "::error::A tag $TAG não corresponde à versão $version do package.json. A tag aponta para um commit em que a versão ainda não foi trocada (ou tem erro de digitação). Use uma tag nova, criada na main depois do merge da troca de versão; ou apague a release E a tag (Code → Tags) antes de recriá-las."
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::A tag \"$TAG\" não está no formato vX.Y.Z (ex.: v1.2.3). Crie uma release nova com a tag certa."
             exit 1
+          fi
+          current="$(node -p "require('./package.json').version")"
+          if [ "v$current" != "$TAG" ]; then
+            echo "::notice::O package.json deste commit diz $current; publicando como ${TAG#v}, a versão da tag."
+            npm version "${TAG#v}" --no-git-tag-version --allow-same-version
           fi
       - name: npm com suporte a Trusted Publishing (11.5.1 ou mais novo)
         run: npm install -g npm@^11.5.1

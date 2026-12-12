@@ -64,13 +64,10 @@ test("allowlist: addAllow mantém as outras chaves do arquivo e não duplica ver
 
 // ---------------------------------------------------------------------------------------------- lockfile
 
-test("bun.lock: mensagem clara em vez de erro de JSON", () => {
-  const dir = tmp();
-  for (const name of ["bun.lock", "bun.lockb"]) {
-    const f = join(dir, name);
-    writeFileSync(f, '{\n  "lockfileVersion": 1,\n  "workspaces": { "": { "name": "x", }, },\n}\n'); // JSONC, com vírgulas sobrando
-    assert.throws(() => parseLockfile(f), /bun\.lock ainda não é suportado.*npm install --package-lock-only/);
-  }
+test("bun.lockb (binário): mensagem clara em vez de erro de JSON", () => {
+  const f = join(tmp(), "bun.lockb");
+  writeFileSync(f, "\u0000\u0001binário");
+  assert.throws(() => parseLockfile(f), /bun\.lockb.*bun install --save-text-lockfile/);
 });
 
 test("package-lock.json quebrado: diz que o JSON é inválido", () => {

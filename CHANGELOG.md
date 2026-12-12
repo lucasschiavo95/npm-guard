@@ -2,6 +2,11 @@
 
 ## Não publicado
 
+## 0.5.6
+Suporte ao `bun.lock`. A 0.5.5 não chegou ao npm: a release foi criada antes da troca de versão no `package.json`. A partir desta versão, a publicação usa a versão da tag, e isso não acontece mais.
+
+- **`bun.lock`** (Bun 1.2+): lido como os outros lockfiles, no `scan`, no `--base` e na Action, que também o encontra sozinha na raiz. Pacotes do registry são analisados com o hash sha512 do lockfile. `devDependencies` são separadas pelo que as dependências de produção alcançam, então `--prod` funciona. Alias (`npm:lodash@…`) vale pelo pacote real, e versões aninhadas (`debug/ms`) contam à parte. Workspaces e pastas locais são ignorados; tarball por URL e git aparecem como "fora do registry". O `bun.lockb` binário continua sem suporte, com uma mensagem que explica como gerar o `bun.lock` em texto.
+- Publicação: a versão publicada no npm é a da tag da release (`v1.2.3` → `1.2.3`). Uma tag fora do formato `vX.Y.Z` (como `v.1.2.3`) é recusada com uma mensagem clara.
 - `Reflect.get(process, "env")` conta como leitura de todas as variáveis de ambiente, como `process.env`.
 - Typosquat: o nome popular seguido de um número de versão (`http-proxy-3`, `express5`, `react-v18`) não é mais acusado. É o jeito comum de nomear um fork ou um adaptador, não um erro de digitação.
 - O comando de aprovação sugerido usa o caminho absoluto quando o lockfile está fora da pasta atual, em vez de uma escada de `../../..`.

@@ -7,7 +7,7 @@ branding:
 
 inputs:
   lockfile:
-    description: "Caminho do lockfile (package-lock.json, pnpm-lock.yaml ou yarn.lock), relativo à raiz do repositório. Vazio: usa o primeiro que existir na raiz."
+    description: "Caminho do lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock ou bun.lock), relativo à raiz do repositório. Vazio: usa o primeiro que existir na raiz."
     default: ""
   fail-on:
     description: "Falha o job se houver dependência não aprovada com risco igual ou maior: medio, alto ou none."
@@ -38,12 +38,12 @@ runs:
         LOCKFILE: ${{ inputs.lockfile }}
       run: |
         if [ -z "$LOCKFILE" ]; then
-          for f in package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock; do
+          for f in package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock bun.lock; do
             if [ -f "$f" ]; then LOCKFILE="$f"; break; fi
           done
         fi
         if [ -z "$LOCKFILE" ] || [ ! -f "$LOCKFILE" ]; then
-          echo "::error::Lockfile não encontrado (${LOCKFILE:-nenhum de package-lock.json, pnpm-lock.yaml, yarn.lock na raiz}). Informe o caminho na entrada 'lockfile'."
+          echo "::error::Lockfile não encontrado (${LOCKFILE:-nenhum de package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock na raiz}). Informe o caminho na entrada 'lockfile'."
           exit 1
         fi
         echo "Lockfile: $LOCKFILE"
