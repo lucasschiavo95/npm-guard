@@ -55,7 +55,7 @@ _Illustrative example based on one of the project's automated tests._
 
 ## What it does
 
-- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key, `.bashrc`), clipboard reads next to a wallet address, self-spreading malware (publishes to npm and looks up the maintainer's packages or injects an install script, like Shai-Hulud), a GitHub runner registered by the package, base64 + execution, obfuscation.
+- 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), passwords, cookies and cards saved in the browser (and the key that decrypts them: Keychain, DPAPI), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key, `.bashrc`), clipboard reads next to a wallet address, self-spreading malware (publishes to npm and looks up the maintainer's packages or injects an install script, like Shai-Hulud), a GitHub runner registered by the package, base64 + execution, obfuscation.
 - 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one.
 - 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9, including the multi-document files of pnpm 10+), `yarn.lock` (yarn 1 and yarn 2+) and `bun.lock` (Bun 1.2+), analyzes everything in parallel and shows only what deserves attention.
 - ⚡ **Local cache**: the second run takes a fraction of a second.
@@ -173,7 +173,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.8
+      - uses: lucasschiavo95/npm-guard@v0.5.9
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -205,7 +205,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.8
+      - uses: lucasschiavo95/npm-guard@v0.5.9
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -229,9 +229,10 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 |---|---|
 | Tarball or lockfile hash, or the tarball URL in the lockfile, differs from the registry | 50 |
 | Publishes to npm **and** looks up the maintainer's packages or injects an install script, in the same file (self-spreading malware, like Shai-Hulud) | 50 |
-| New version started using network, `child_process`, sensitive paths, wallet data, persistence, `npm publish` or obfuscated code | 30 each |
+| New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `npm publish` or obfuscated code | 30 each |
 | Registers the machine as a GitHub Actions runner or creates a workflow with `toJSON(secrets)` | 40 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
+| Passwords, cookies or cards saved in the browser (`Login Data`, `logins.json`, `key4.db`…) or the key that decrypts them (Keychain, DPAPI, Linux keyring) | 30 |
 | Reference to cryptocurrency wallet data (browser extensions, Exodus, Electrum, Ethereum keystore…) | 30 |
 | Version published **without the provenance badge** the previous one in the same line (or, for the first of a new major, the previous one) had | 30 |
 | Name close to a popular package | 30 |

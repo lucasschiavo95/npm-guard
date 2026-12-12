@@ -17,7 +17,7 @@ const SENSITIVE_PATHS: RegExp[] = [
   /(^|[\/\\~])\.(ssh|aws|kube|gnupg)([\/\\]|$)/,
   /(^|[\/\\~])\.(npmrc|git-credentials|bash_history)$/,
   /(^|[\/\\])id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/,
-  /(^|[\/\\])(wallet\.dat|Login Data)$/,
+  /(^|[\/\\])wallet\.dat$/,
 ];
 const isSensitivePath = (s: string) => s.length < 300 && SENSITIVE_PATHS.some((r) => r.test(s));
 
@@ -54,6 +54,28 @@ const PERSISTENCE: RegExp[] = [
   /^[^\s]*([\/\\~]|^)\.(bashrc|bash_profile|zshrc|zprofile)$|^[^\s]*[\/\\~]\.profile$/,
 ];
 const isPersistence = (s: string) => s.length < 300 && !/^https?:\/\//i.test(s) && PERSISTENCE.some((r) => r.test(s));
+
+/**
+ * Senhas, cookies e cartões salvos no navegador, e a chave que os decifra. Ladrões de credenciais leem os arquivos
+ * do perfil (Chrome, Edge, Brave, Opera, Vivaldi e Firefox) e pedem a chave ao sistema: Keychain no macOS
+ * ("Chrome Safe Storage"), DPAPI no Windows, chaveiro no Linux. Abrir o navegador com um perfil (puppeteer,
+ * playwright) não lê nenhum desses arquivos.
+ */
+const BROWSER_CREDENTIALS: RegExp[] = [
+  // Chromium: senhas e cartões. "Login Data" e "Web Data" sozinhos só no fim de um caminho ou como nome inteiro.
+  /(^|[\/\\])(Login Data|Login Data For Account)$/,
+  /(^|[\/\\])(Default|Profile \d+|Guest Profile)[\/\\](Network[\/\\])?(Cookies|Web Data)$/,
+  /(^|[\/\\])User Data[\/\\]Local State$/,
+  // Firefox: senhas (logins.json + key4.db), cookies; Safari e Keychain do macOS.
+  /(^|[\/\\])(logins\.json|key[34]\.db|signons\.sqlite|cookies\.sqlite|Cookies\.binarycookies|login\.keychain(-db)?)$/,
+  // A chave que decifra as senhas do Chromium, pedida ao sistema.
+  /\b(Chrome|Chromium|Brave|Microsoft Edge|Opera|Vivaldi) Safe Storage\b/,
+  /\bsecurity\s+(find-generic-password|find-internet-password|dump-keychain)\b|\bsecret-tool\s+lookup\b/,
+  /\bCryptUnprotectData\b|ProtectedData\]?::Unprotect\b/,
+];
+const isBrowserCredential = (s: string) => s.length < 300 && !/^https?:\/\//i.test(s) && BROWSER_CREDENTIALS.some((r) => r.test(s));
+/** Módulos que decifram dados protegidos pela DPAPI do Windows (onde ficam as chaves das senhas do Chromium). */
+const DPAPI_MODULES = new Set(["win-dpapi", "node-dpapi", "@primno/dpapi", "dpapi-addon", "windpapi"]);
 
 /**
  * Malware que se espalha sozinho (Shai-Hulud, 2025): com o token do npm da vítima, lista os pacotes dela,
@@ -175,7 +197,7 @@ function textFindings(file: SourceFile): Finding[] {
   }
   // Strings: a primeira de cada tipo basta.
   const strings: [rule: string, test: (x: string) => boolean][] = [
-    ["sensitive-path", isSensitivePath], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
+    ["sensitive-path", isSensitivePath], ["browser-credentials", isBrowserCredential], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
     ["npm-publish", (x) => PUBLISH_CMD.test(x)], ["maintainer-enum", (x) => MAINTAINER_ENUM.test(x)],
     ["github-backdoor", (x) => GITHUB_BACKDOOR.test(x) && !API_ROUTE.test(x)], ["secret-scanner", (x) => SECRET_SCANNER.test(x)],
   ];
@@ -341,11 +363,13 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
     if (NETWORK_MODULES.has(m)) add("network", node, m);
     if (CLIPBOARD_MODULES.has(m)) add("clipboard", node, m);
+    if (DPAPI_MODULES.has(m)) add("browser-credentials", node, m);
   };
   // Um endereço por criptomoeda e por arquivo basta: bibliotecas de web3 têm centenas de endereços de contrato.
   const chains = new Set<string>();
   const checkString = (s: string, node: acorn.Node) => {
     if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
+    if (isBrowserCredential(s)) add("browser-credentials", node, s.slice(0, 80));
     if (isWalletPath(s)) add("wallet-path", node, s.slice(0, 80));
     if (isPersistence(s)) add("persistence", node, s.slice(0, 80));
     if (CLIPBOARD_CMD.test(s)) add("clipboard", node, s.slice(0, 80));

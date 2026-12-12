@@ -2,6 +2,16 @@
 
 ## Não publicado
 
+## 0.5.9
+Regra para roubo de senhas, cookies e cartões salvos no navegador. Antes, só o `Login Data` do Chrome era detectado, como caminho sensível. O cache local de análises é refeito.
+
+- **`browser-credentials`** (30 pontos; 30 a mais quando surge numa versão nova):
+  - **Chromium (Chrome, Edge, Brave, Opera, Vivaldi):** `Login Data`, `Web Data` (cartões e autofill), `Cookies` e o `Local State`, que guarda a chave cifrada.
+  - **Firefox:** `logins.json`, `key4.db`/`key3.db`, `cookies.sqlite`.
+  - **Safari e macOS:** `Cookies.binarycookies` e o Keychain do macOS.
+  - **A chave que decifra tudo isso:** `security find-generic-password` e "Chrome Safe Storage" no macOS, DPAPI no Windows (`CryptUnprotectData`, `ProtectedData::Unprotect`, módulos como `win-dpapi`), `secret-tool lookup` no Linux.
+  - **O que não conta:** abrir o navegador com um perfil (puppeteer, playwright, selenium, webdriverio, chrome-launcher e lighthouse foram verificados), prosa, rótulos de interface e links.
+
 ## 0.5.8
 Regras para malware que se espalha sozinho, no padrão do Shai-Hulud (2025): com o token do npm da vítima, ele busca os pacotes que ela mantém, injeta um script de instalação em cada um e republica. O cache local de análises é refeito.
 
