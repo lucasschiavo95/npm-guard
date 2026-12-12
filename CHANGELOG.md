@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado
+
+- **Arquivos JS grandes**: acima de 5 MB, o arquivo não era lido, e um código malicioso no fim de um bundle enorme recebia só um alerta BAIXO. Agora, até 50 MB, ele é verificado como texto, com as mesmas regras (cerca de 0,2 s para 25 MB). Medido em 36 pacotes populares com arquivos assim: nenhuma mudança comparando com a versão anterior (como num PR); no primeiro scan, 8 sobem de nível por comportamentos que eles têm de fato (rede, `eval`, processos) e podem ser aceitos pelo `baseline`.
+- Na análise por texto, `obfuscation` exige um identificador `_0x…` inteiro, e `hidden-code` ignora espaços em linhas de comentário e em tabelas de documentação.
+
 ## 0.5.12
 
 - **Mirror do registry** (Artifactory, Nexus, Verdaccio, npmmirror): um lockfile gerado com mirror fazia o npm-guard pular todas as dependências e dizer que estava tudo certo. Agora, com o hash sha512 no lockfile, o pacote é analisado a partir do npm e o hash tem de ser o publicado lá (`package-lock.json`, `yarn.lock` v1 e `bun.lock`; o `pnpm-lock.yaml` e o yarn 2+ já funcionavam). Pacote privado do mirror aparece entre os não analisados, sem erro.
