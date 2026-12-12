@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.11
 Regras novas tiradas de 721 amostras reais de malware do npm ([acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset), 2024 a 2026), analisadas só como texto. O cache local de análises é refeito.
 
 - **`exfil-endpoint`** (40 pontos): o código ou o script de instalação cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, `oast.*`, webhook.site, requestbin, pipedream, canarytokens, webhook do Discord com id). Estava em 131 das amostras e em nenhum de 3.000 pacotes legítimos.
