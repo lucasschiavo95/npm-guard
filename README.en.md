@@ -172,7 +172,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.0
+      - uses: lucasschiavo95/npm-guard@v0.5.1
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -204,7 +204,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.0
+      - uses: lucasschiavo95/npm-guard@v0.5.1
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6

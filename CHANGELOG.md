@@ -1,6 +1,10 @@
 # Changelog
 
 ## Não publicado
+
+## 0.5.1
+Versão de correções de segurança: quem usa a 0.5.0 deve atualizar. Corrige formas de esconder código da análise (tarball montado à mão, arquivos sem extensão `.js`, `binding.gyp`, dependências embutidas, URL trocada no lockfile) e a injeção de sequências de controle no terminal.
+
 - **Segurança:** o `binding.gyp` podia executar comandos na instalação sem que o pacote declarasse script nenhum. Com um `binding.gyp` e sem script de instalação, o npm roda `node-gyp rebuild` sozinho, e expansões como `<!(curl … | sh)` rodam. O npm-guard dava BAIXO 0. Agora esse `install` implícito é considerado, e os comandos do `binding.gyp` (expansões `<!( )` e listas `action`) passam pela mesma verificação dos scripts.
 - **Segurança:** os scripts de instalação das dependências embutidas (`bundleDependencies`) não eram analisados. O npm os executa, e um `postinstall` dentro de `node_modules/` do tarball rodava sem alerta. Agora os scripts, o `binding.gyp` e os pontos de entrada de cada pacote embutido contam para o pacote pai.
 - Os scripts de instalação do `package.json` de dentro do tarball são somados aos dos metadados do registry. O npm usa os do registry, mas o yarn e o pnpm leem os do tarball: publicados diferentes, um escondia o outro.
