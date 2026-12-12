@@ -1,7 +1,17 @@
+import { dirname, relative, resolve } from "node:path";
 import type { Level, Report } from "./types.js";
 import type { ScanResult } from "./scan-lock.js";
 import { LIMITS, summarize } from "./summary.js";
 import { levelLabel as L, t } from "./i18n.js";
+
+/**
+ * Comando de aprovação para este lockfile. O `.npm-guard.json` fica ao lado do lockfile: rodado de outra pasta
+ * (o lockfile numa subpasta do repositório), o comando precisa do `--lockfile` para gravar no lugar certo.
+ */
+export function allowCommand(lockfile: string, spec: string, cwd = process.cwd()): string {
+  if (dirname(resolve(lockfile)) === resolve(cwd)) return `npm-guard allow ${spec}`;
+  return `npm-guard allow ${spec} --lockfile ${relative(cwd, resolve(lockfile)).split("\\").join("/")}`;
+}
 
 /** "1 dependency" / "2 dependencies" (em inglês; o português usa "dependência(s)"). */
 const deps = (n: number) => `${n} ${n === 1 ? "dependency" : "dependencies"}`;
@@ -89,8 +99,8 @@ export function printScan(r: ScanResult, minLevel: number): void {
     log(`\n${c.red(c.bold(t(`${injected.length} dependência(s) passaram a vir de FORA do registry npm e não podem ser analisadas:`,
       `${injected.length} dependenc${injected.length === 1 ? "y now comes" : "ies now come"} from OUTSIDE the npm registry and cannot be analyzed:`)))}`);
     for (const s of injected) log(`  ${c.red("•")} ${one(`${s.name}@${s.version ?? "?"}`)}  ${c.dim(one(s.source || t("(sem URL de origem)", "(no source URL)")))}`);
-    log(c.dim(t("  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: npm-guard allow pacote@versão",
-      "  Changing a package's source in the lockfile is a classic way to inject code. If it is intended: npm-guard allow package@version")));
+    log(c.dim(one(t(`  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: ${allowCommand(r.lockfile, "pacote@versão")}`,
+      `  Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, "package@version")}`))));
   }
   if (!shown.length && !injected.length) log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
   else if (!shown.length) log();
@@ -107,7 +117,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
     for (const s of rep.signals.slice(0, LIMITS.reasons)) log(`        • ${one(s.reason)}`);
     const more = rep.signals.length - LIMITS.reasons;
     if (more > 0) log(c.dim(t(`        … e mais ${more} sinal(is)`, `        … and ${more} more signal(s)`)));
-    log(c.dim(`        ${t("aprovar depois de revisar", "approve after reviewing")}: npm-guard allow ${one(`${rep.name}@${rep.version}`)}\n`));
+    log(c.dim(`        ${t("aprovar depois de revisar", "approve after reviewing")}: ${one(allowCommand(r.lockfile, `${rep.name}@${rep.version}`))}\n`));
   }
 
   if (r.skipped.length) {
@@ -152,8 +162,8 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     out.push(t(`🔴 **${injected.length} dependência(s) passaram a vir de fora do registry npm** e não podem ser analisadas:`,
       `🔴 **${deps(injected.length)} now ${injected.length === 1 ? "comes" : "come"} from outside the npm registry** and cannot be analyzed:`), "");
     for (const s of injected) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${code(s.source || t("sem URL de origem", "no source URL"))}`);
-    out.push("", t("Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código por um PR. Se for intencional, aprove com `npm-guard allow pacote@versão`.",
-      "Changing a package's source in the lockfile is a classic way to inject code through a PR. If it is intended, approve it with `npm-guard allow package@version`."), "");
+    out.push("", t(`Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código por um PR. Se for intencional, aprove com ${code(allowCommand(r.lockfile, "pacote@versão"))}.`,
+      `Changing a package's source in the lockfile is a classic way to inject code through a PR. If it is intended, approve it with ${code(allowCommand(r.lockfile, "package@version"))}.`), "");
   }
   if (!shown.length && !injected.length) out.push(t("✅ **Nenhuma dependência pede atenção.**", "✅ **No dependency needs attention.**"), "");
   else if (!shown.length) { /* só as de fora do registry, já listadas acima */ }
@@ -179,8 +189,8 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     if (hidden > 0)
       out.push("", t(`… e mais **${hidden}** que não cabem num comentário: a lista completa está no log do job (e na aba Security, com a entrada \`sarif\`).`,
         `… and **${hidden}** more that do not fit in a comment: the full list is in the job log (and in the Security tab, with the \`sarif\` input).`));
-    out.push("", t("Depois de revisar, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`.",
-      "After reviewing, approve with `npm-guard allow package@version` and commit `.npm-guard.json`."), "");
+    out.push("", t(`Depois de revisar, aprove com ${code(allowCommand(r.lockfile, "pacote@versão"))} e faça commit do \`.npm-guard.json\`.`,
+      `After reviewing, approve with ${code(allowCommand(r.lockfile, "package@version"))} and commit \`.npm-guard.json\`.`), "");
   }
 
   if (r.skipped.length) {

@@ -155,7 +155,7 @@ Depois disso, `npm-guard scan` e a GitHub Action só alertam sobre o que for **n
 npm-guard allow tsx@4.23.15 esbuild@0.28.2
 ```
 
-Grava as versões exatas em `.npm-guard.json`, ao lado do lockfile. **Versione esse arquivo no Git**, para a aprovação valer em qualquer máquina e no CI.
+Grava as versões exatas em `.npm-guard.json`, ao lado do lockfile. **Versione esse arquivo no Git**, para a aprovação valer em qualquer máquina e no CI. Rode na pasta do lockfile, ou indique o lockfile com `--lockfile app/package-lock.json`.
 
 O formato é `{ "allow": { "pacote": ["1.2.3"] } }`. A aprovação vale só para a versão exata: uma versão nova do mesmo pacote volta a ser analisada.
 

@@ -137,7 +137,7 @@ After that, `npm-guard scan` and the GitHub Action only alert on what is **new o
 npm-guard allow tsx@4.23.15 esbuild@0.28.2
 ```
 
-Writes the exact versions to `.npm-guard.json`, next to the lockfile. **Commit this file**, so approvals apply on any machine and in CI.
+Writes the exact versions to `.npm-guard.json`, next to the lockfile. **Commit this file**, so approvals apply on any machine and in CI. Run it in the lockfile's folder, or point to the lockfile with `--lockfile app/package-lock.json`.
 
 The format is `{ "allow": { "package": ["1.2.3"] } }`. An approval covers only that exact version: a new version of the same package is analyzed again.
 
