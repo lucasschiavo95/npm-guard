@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.14
 
 - **Versão de referência do diff**: quando o lockfile anterior tinha mais de uma versão do mesmo pacote (comum em monorepos), a atualização era comparada com a maior delas, mesmo de outra linha principal. Num PR real do Vite, `tailwindcss` 3.4.18 → 3.4.19 aparecia como ALTO 100 por ser comparado com a 4.1.17; e uma 3.x comprometida que passasse a usar rede não alertaria contra uma 4.x que já usa. Agora a comparação é com a versão anterior mais próxima da mesma linha.
 
