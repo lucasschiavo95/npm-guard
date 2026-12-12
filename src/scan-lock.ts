@@ -10,7 +10,8 @@ import type { Report } from "./types.js";
 import { LIMITS } from "./summary.js";
 import { t } from "./i18n.js";
 
-export type Status = "primeiro-scan" | "novo" | "atualizado" | "igual";
+/** `origem-alterada`: mesma versão da base, mas o lockfile passou a baixar de outra URL ou com outra integridade. */
+export type Status = "primeiro-scan" | "novo" | "atualizado" | "igual" | "origem-alterada";
 
 /** Sinais de comportamento novo: o `baseline` nunca os aceita sozinho. */
 const STRONG_NEW: ReadonlySet<string> = new Set([...NEW_BEHAVIOR_IDS, "new-install-script"]);
@@ -101,6 +102,42 @@ export function closestPrevious(seen: readonly string[], version: string): strin
   return below.filter((v) => major(v) === major(version)).at(-1) ?? below.at(-1) ?? sorted.find((v) => compareVersions(v, version) > 0);
 }
 
+/** URL de download para comparar: o registry npm e o espelho do yarn são o mesmo; o `#sha1` do yarn 1 não conta. */
+function sourceOf(url: string | undefined): string {
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    if (/^registry\.(npmjs\.org|yarnpkg\.com)$/.test(u.hostname) && u.protocol === "https:" && !u.port) return decodeURIComponent(u.pathname);
+    u.hash = "";
+    return u.href;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Só no modo --base: dependências com a mesma versão da base cuja origem mudou no lockfile (outra URL de download
+ * ou outra integridade). Um PR que só troca o `resolved` de uma dependência que já existia instala outro tarball:
+ * tem de ser analisado como novo, e não passar como "igual". Tirar o `resolved` ou a integridade não conta: sem
+ * URL, o gerenciador baixa a versão do registry pelo nome (o `npm` com `omit-lockfile-registry-resolved` faz
+ * isso no lockfile todo), e trocar o registry passa pelo `.npmrc`, que a Action avisa à parte.
+ */
+export function markChangedSources(entries: Entry[], base: LockDep[]): void {
+  const seen = new Map<string, LockDep[]>();
+  for (const d of base) {
+    const k = `${d.name}@${d.version}`;
+    const list = seen.get(k);
+    if (list) list.push(d);
+    else seen.set(k, [d]);
+  }
+  for (const e of entries) {
+    if (e.status !== "igual") continue;
+    const same = (b: LockDep) => (!b.integrity || !e.dep.integrity || b.integrity === e.dep.integrity) &&
+      (!e.dep.resolved || sourceOf(e.dep.resolved) === sourceOf(b.resolved));
+    if (!seen.get(`${e.dep.name}@${e.dep.version}`)?.some(same)) e.status = "origem-alterada";
+  }
+}
+
 export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry[] {
   return deps.map((dep) => {
     let status: Status = "primeiro-scan";
@@ -173,6 +210,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
     : undefined;
 
   const all = classify(deps, snapshot);
+  if (baseParsed) markChangedSources(all, baseParsed.deps);
   const entries = baseMode ? all.filter((e) => e.status !== "igual") : all;
 
   // Quantas entradas ainda usam cada nome: depois da última, o packument sai da memória.

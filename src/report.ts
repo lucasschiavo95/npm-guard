@@ -119,6 +119,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
     const color = levelColor(rep.level);
     const tags: string[] = [];
     if (e.status === "novo") tags.push(t("novo", "new"));
+    if (e.status === "origem-alterada") tags.push(t("origem alterada no lockfile", "lockfile source changed"));
     if (e.status === "atualizado") tags.push(t(`atualizado de ${one(e.prevVersion ?? "?")}`, `updated from ${one(e.prevVersion ?? "?")}`));
     if (e.dep.dev) tags.push("dev");
     log(`${color(`${L(rep.level).padEnd(6)} ${String(rep.score).padStart(3)}`)}  ${c.bold(one(`${rep.name}@${rep.version}`))}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
@@ -187,7 +188,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     let listed = 0;
     for (const e of shown) {
       const rep = e.report!;
-      const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : "—";
+      const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : e.status === "origem-alterada" ? t("origem alterada no lockfile", "lockfile source changed") : "—";
       const reasons = rep.signals.slice(0, LIMITS.reasons).map((s) => esc(s.reason)).join("<br>") || "—";
       const more = rep.signals.length > LIMITS.reasons ? t(`<br>… e mais ${rep.signals.length - LIMITS.reasons}`, `<br>… and ${rep.signals.length - LIMITS.reasons} more`) : "";
       const row = `| ${ICON[rep.level]} ${L(rep.level)} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`;

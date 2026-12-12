@@ -13,7 +13,10 @@ import { addAllow } from "../dist/config.js";
 import { installFakeRegistry, lockEntry } from "./_helpers.mjs";
 
 process.env.NPM_GUARD_CACHE_DIR = mkdtempSync(join(tmpdir(), "ng-cache-"));
-const reg = installFakeRegistry({ lodash: { "4.17.21": { files: { "index.js": "module.exports=1;" } } } });
+const reg = installFakeRegistry({
+  lodash: { "4.17.21": { files: { "index.js": "module.exports=1;" } } },
+  "lodash-evil": { "1.0.0": { files: { "index.js": "module.exports=2;" } } },
+});
 after(() => reg.restore());
 
 const EVIL = "https://evil.invalid/lodash-4.17.21.tgz";
@@ -48,6 +51,39 @@ test("dependência de git que já estava na base não alerta de novo; a aprovaç
   assert.equal((await scanLockfile(head.file, opts(base.file))).newUnanalyzed.length, 1, "o commit do git mudou");
   addAllow(head.dir, [{ name: "tool", version: "1.0.0" }]);
   assert.equal((await scanLockfile(head.file, opts(base.file))).newUnanalyzed.length, 0);
+});
+
+test("PR troca o resolved por outro tarball do próprio registry: a dependência igual à base é analisada e reprovada", async () => {
+  const base = lock();
+  const other = "https://registry.npmjs.org/lodash-evil/-/lodash-evil-1.0.0.tgz";
+  const head = lock({ lodash: { resolved: other, integrity: reg.integrity("lodash-evil", "1.0.0") } });
+  const r = await scanLockfile(head.file, opts(base.file));
+  assert.equal(r.entries.length, 1, "mesma versão da base, mas outro tarball: não pode passar como igual");
+  const [e] = r.entries;
+  assert.equal(e.status, "origem-alterada");
+  assert.equal(e.report.level, "ALTO");
+  assert.ok(e.report.signals.some((s) => s.id === "lock-mismatch" || s.id === "lock-url-mismatch"), e.report.signals.map((s) => s.id).join());
+  assert.match(renderMarkdown(r, 1), /origem alterada no lockfile/);
+  // Só a integridade trocada (mesma URL) também é analisada.
+  const r2 = await scanLockfile(lock({ lodash: { integrity: reg.integrity("lodash-evil", "1.0.0") } }).file, opts(base.file));
+  assert.equal(r2.entries[0]?.status, "origem-alterada");
+  assert.equal(r2.entries[0].report.level, "ALTO");
+});
+
+test("tirar o resolved e a integridade (omit-lockfile-registry-resolved) ou trocar o host do espelho não é origem alterada", async () => {
+  const { classify, markChangedSources } = await import("../dist/scan-lock.js");
+  const dep = (extra) => ({ name: "a", version: "1.0.0", dev: false, platformSpecific: false, ...extra });
+  const base = [dep({ resolved: "https://registry.npmjs.org/a/-/a-1.0.0.tgz", integrity: "sha512-x" })];
+  const status = (head) => {
+    const all = classify([head], new Map([["a", ["1.0.0"]]]));
+    markChangedSources(all, base);
+    return all[0].status;
+  };
+  assert.equal(status(dep({})), "igual", "sem resolved nem integridade: o npm baixa do registry pelo nome");
+  assert.equal(status(dep({ resolved: "https://registry.yarnpkg.com/a/-/a-1.0.0.tgz#abc", integrity: "sha512-x" })), "igual");
+  assert.equal(status(dep({ resolved: "https://registry.npmjs.org/a/-/a-1.0.0.tgz", integrity: "sha512-y" })), "origem-alterada");
+  assert.equal(status(dep({ resolved: "https://registry.npmjs.org/b/-/b-1.0.0.tgz" })), "origem-alterada");
+  assert.equal(status(dep({ resolved: "https://mirror.example/a/-/a-1.0.0.tgz", integrity: "sha512-x" })), "origem-alterada");
 });
 
 const CLI = new URL("../dist/cli.js", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");

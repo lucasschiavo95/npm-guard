@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **Lockfile adulterado em PR sem mudar a versão**: no modo PR (`--base`, usado pela Action), uma dependência com a mesma versão da base era considerada igual e não era analisada, mesmo que o PR trocasse o `resolved` dela pelo tarball de outro pacote do registry ou trocasse a integridade. Agora ela é analisada e aparece como "origem alterada no lockfile" (ALTO, `fail-on` reprova). Tirar o `resolved` ou a integridade, como o npm faz com `omit-lockfile-registry-resolved`, não conta. Em 5 atualizações reais de lockfile (npm/cli, Docusaurus, Vite, Prettier e React), nenhuma dependência a mais foi analisada.
+
 ## 0.5.16
 
 - **`typosquat` em pacote com escopo**: o nome sem o escopo era comparado com os pacotes populares aceitando uma letra a mais ou a menos, e isso pegava outras palavras: `@rspack/resolver` × `resolve` (ALTO no Docusaurus), `@storybook/preact` × `react`, `@prettier/sync` × `async`. Agora, com escopo, só conta troca ou inversão de letras (`@meu-time/lodahs` × `lodash` continua pego); a imitação de escopo (`@type/node` × `@types/node`) não muda. Em 1.560 nomes com escopo de 6 projetos reais, de 10 acusados (todos legítimos) para nenhum. O cache local de análises é refeito.

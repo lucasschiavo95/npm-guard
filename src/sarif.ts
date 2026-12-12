@@ -43,7 +43,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
     .map((e) => {
       const rep = e.report!;
       const rule = RULES[rep.level as Exclude<Level, "BAIXO">];
-      const change = e.status === "novo" ? t(" (nova)", " (new)") : e.status === "atualizado" ? t(` (atualizada de ${e.prevVersion})`, ` (updated from ${e.prevVersion})`) : "";
+      const change = e.status === "novo" ? t(" (nova)", " (new)") : e.status === "atualizado" ? t(` (atualizada de ${e.prevVersion})`, ` (updated from ${e.prevVersion})`) : e.status === "origem-alterada" ? t(" (origem alterada no lockfile)", " (lockfile source changed)") : "";
       const reasons = rep.signals.map((s) => `- ${s.reason} (+${s.points})`).join("\n");
       return {
         ruleId: rule.id,
