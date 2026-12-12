@@ -53,6 +53,8 @@ export interface ScanOptions {
   metadataOnly?: boolean;
   /** Integridade registrada no lockfile. */
   lockIntegrity?: string;
+  /** URL do tarball registrada no lockfile. */
+  lockResolved?: string;
 }
 
 export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise<Report> {
@@ -66,7 +68,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
     const weeklyDownloads = await fetchWeeklyDownloads(name);
     return buildReport({
       packument, version, meta, weeklyDownloads, findings: [], filesScanned: 0,
-      integrityOk: null, lockIntegrity: opts.lockIntegrity, metadataOnly: true,
+      integrityOk: null, lockIntegrity: opts.lockIntegrity, lockResolved: opts.lockResolved, metadataOnly: true,
     });
   }
 
@@ -85,7 +87,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   const report = buildReport({
     packument, version, meta: current.meta, weeklyDownloads,
     findings: current.findings, filesScanned: current.files.length,
-    integrityOk: current.integrityOk, prevFindings, prevMeta, lockIntegrity: opts.lockIntegrity,
+    integrityOk: current.integrityOk, prevFindings, prevMeta, lockIntegrity: opts.lockIntegrity, lockResolved: opts.lockResolved,
   });
   if (comparedWith) report.comparedWith = comparedWith;
   return report;

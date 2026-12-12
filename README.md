@@ -79,7 +79,7 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
 - ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
-- 🔐 **Verificação de integridade do lockfile**: compara o hash do lockfile com o publicado no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**. No PR, um pacote que passa a vir de **fora do registry** (o `resolved` trocado por uma URL própria, a chamada _lockfile injection_) também alerta e reprova o `--fail-on`.
+- 🔐 **Verificação de integridade do lockfile**: compara o hash e a URL do tarball (`resolved`) do lockfile com os publicados no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**. No PR, um pacote que passa a vir de **fora do registry** (o `resolved` trocado por uma URL própria, a chamada _lockfile injection_) também alerta e reprova o `--fail-on`.
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
 - 🔤 **Typosquatting**: compara cada nome novo com os **5 mil pacotes mais baixados** do npm (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
@@ -245,7 +245,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 
 | Sinal | Pontos |
 |---|---|
-| Hash do tarball ou do lockfile diferente do registry | 50 |
+| Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis ou código ofuscado | 30 cada |
 | Versão saiu **sem o selo de provenance** que a anterior da mesma linha tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
@@ -297,7 +297,7 @@ npm test          # compila e roda os testes
 npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+); o CI exige 90% das linhas
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 186 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 207 testes, cobrindo:
 
 - **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 
@@ -312,6 +312,7 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
   | axios / plain-crypto-js (2026) | axios sem o provenance das versões anteriores + dependência nova com dropper ofuscado |
 
 - **Analisador**: fixtures com os padrões de ataque descritos em relatórios públicos (leitura de `~/.npmrc` e `~/.ssh`, `process.env` enviado por requisição, base64 + `eval`, ofuscação, `curl | sh`) e fixtures benignas, para garantir que não geram alarme.
+- **Tarballs montados para enganar**: o leitor de tar segue as regras do tar que o npm usa para instalar (tipos de arquivo, blocos de zeros, tamanhos em base-256, cabeçalhos PAX, checksum inválido); código em arquivo sem extensão `.js` carregado por `main`, `bin`, `exports` ou `require` é analisado.
 - **Arquivos ilegíveis**: código escondido depois de milhares de parênteses aninhados (que estoura a pilha do parser) ou em sintaxe que o parser não lê (Flow, JSX) continua sendo analisado, como texto.
 - **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
 - **`scan` ponta a ponta**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache e falha de um pacote sem derrubar o resto.
@@ -328,7 +329,8 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Falsos positivos no primeiro scan.** Sem versão anterior para comparar, ferramentas de build aparecem como risco. Em dois projetos reais (um Next.js com 875 pacotes e uma API Node com 561), o primeiro scan mostrou **24 e 19 alertas**, de bibliotecas conhecidas e legítimas. Rode `npm-guard baseline` depois de revisar: a partir daí só o que **mudar** volta a alertar.
 - **O `baseline` aceita o que já está no lockfile.** Um pacote já comprometido hoje, sem sinal forte, seria aceito. Por isso ele deixa de fora os pacotes com sinal forte.
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
-- **Só analisa JavaScript** (`.js`, `.cjs`, `.mjs`). Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
+- **O diff é por pacote, não por arquivo.** Numa versão nova, um comportamento que o pacote já tinha em algum arquivo (rede, `child_process`…) não pontua de novo quando aparece num arquivo novo. Isso evita alarme a cada atualização de ferramentas de build, mas uma biblioteca que já executa processos pode ganhar mais um sem alerta; os sinais combinados no mesmo arquivo (`env-exfil`, `decode-exec`) e os de publicação continuam valendo.
+- **Só analisa JavaScript**: os `.js`, `.cjs` e `.mjs`, os arquivos que os scripts de instalação executam e os que o Node pode carregar como JavaScript (`main`, `bin`, `exports` e `require` com texto fixo, de qualquer extensão). Um `require` com nome montado em tempo de execução não é seguido. Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
 - **Dependências fora do registry npm** (git, URL, outros registries) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
@@ -363,7 +365,7 @@ src/
   summary.ts        o que cada saída mostra e seus limites, calculado num lugar só
   i18n.ts           português e inglês
   cache.ts, config.ts, http.ts, pool.ts, types.ts
-scripts/            executor dos testes, atualização da lista de populares e comentário de PR da Action
+scripts/            executor dos testes, lista de populares, comentário de PR da Action e teste diferencial do tar
 test/               testes (node --test) e utilitários (registry falso)
 ```
 

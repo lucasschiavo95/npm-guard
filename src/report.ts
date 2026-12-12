@@ -7,36 +7,57 @@ import { levelLabel as L, t } from "./i18n.js";
 const deps = (n: number) => `${n} ${n === 1 ? "dependency" : "dependencies"}`;
 const pkgs = (n: number) => `${n} ${n === 1 ? "package" : "packages"}`;
 
-export const c = {
-  red: (s: string) => `\x1b[31m${s}\x1b[0m`,
-  yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
-  green: (s: string) => `\x1b[32m${s}\x1b[0m`,
-  dim: (s: string) => `\x1b[2m${s}\x1b[0m`,
-  bold: (s: string) => `\x1b[1m${s}\x1b[0m`,
-};
+/**
+ * Cores só num terminal de verdade (ou no log do GitHub Actions, que as mostra), como fazem as ferramentas de
+ * linha de comando em geral: `NO_COLOR` desliga, `FORCE_COLOR` liga, e um `> arquivo.txt` sai sem códigos.
+ */
+function colorOn(): boolean {
+  const force = process.env.FORCE_COLOR;
+  if (force !== undefined && force !== "") return force !== "0" && force !== "false";
+  if (process.env.NO_COLOR) return false;
+  return !!process.stdout.isTTY || process.env.GITHUB_ACTIONS === "true";
+}
+const paint = (code: number) => (s: string) => (colorOn() ? `\x1b[${code}m${s}\x1b[0m` : s);
+export const c = { red: paint(31), yellow: paint(33), green: paint(32), dim: paint(2), bold: paint(1) };
+
+/**
+ * Nome, versão, motivos e ocorrências vêm de fora (lockfile, registry, código do pacote). Um pacote pode pôr no
+ * script de instalação sequências de terminal que apagam linhas (escondendo o próprio alerta), mudam o título
+ * da janela ou escrevem na área de transferência (OSC 52), e caracteres de direção (U+202E) reordenam o texto.
+ * Tudo que é impresso passa por aqui: os controles viram texto visível (\x1b); só as cores do próprio
+ * npm-guard ficam.
+ */
+export function terminalSafe(line: string): string {
+  return line.replace(/(\x1b\[(?:0|1|2|3[123])m)|[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g, (ch, ours?: string) =>
+    ours ?? (ch.charCodeAt(0) > 0xff ? `\\u${ch.charCodeAt(0).toString(16)}` : `\\x${ch.charCodeAt(0).toString(16).padStart(2, "0")}`));
+}
+/** Texto de fora numa linha só: uma quebra de linha no motivo não pode imitar uma linha do relatório. */
+export const one = (s: string) => s.replace(/[\r\n]+/g, " ");
+/** console.log com o filtro de terminalSafe. */
+export const log = (line = "") => console.log(terminalSafe(line));
 
 /** Cor de cada nível no terminal. */
 const levelColor = (l: Level) => (l === "ALTO" ? c.red : l === "MÉDIO" ? c.yellow : c.green);
 
 export function printReport(r: Report, verbose: boolean): void {
   const color = levelColor(r.level);
-  console.log(`\n${c.bold(`${r.name}@${r.version}`)}  →  ${t("risco", "risk")} ${color(`${L(r.level)} (${r.score}/100)`)}`);
+  log(`\n${c.bold(one(`${r.name}@${r.version}`))}  →  ${t("risco", "risk")} ${color(`${L(r.level)} (${r.score}/100)`)}`);
   const compared = r.comparedWith
     ? t(` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua`, ` · compared with version ${r.comparedWith}: only new behavior scores`)
     : "";
-  console.log(c.dim(`${r.filesScanned} ${t("arquivos JS analisados", "JS files analyzed")}${compared}\n`));
+  log(c.dim(`${r.filesScanned} ${t("arquivos JS analisados", "JS files analyzed")}${compared}\n`));
 
-  if (!r.signals.length) console.log(c.green(t("  Nenhum sinal suspeito encontrado.", "  No suspicious signals found.")));
-  for (const s of r.signals) console.log(`  ${color("•")} ${s.reason} ${c.dim(`(+${s.points})`)}`);
+  if (!r.signals.length) log(c.green(t("  Nenhum sinal suspeito encontrado.", "  No suspicious signals found.")));
+  for (const s of r.signals) log(`  ${color("•")} ${one(s.reason)} ${c.dim(`(+${s.points})`)}`);
 
   if (verbose && r.findings.length) {
-    console.log(`\n${c.bold(t("Ocorrências:", "Occurrences:"))}`);
+    log(`\n${c.bold(t("Ocorrências:", "Occurrences:"))}`);
     for (const f of r.findings.slice(0, LIMITS.verboseFindings))
-      console.log(`  ${c.dim(`${f.file}${f.line ? ":" + f.line : ""}`)}  ${f.rule}${f.detail ? ` — ${f.detail}` : ""}`);
+      log(`  ${c.dim(one(`${f.file}${f.line ? ":" + f.line : ""}`))}  ${f.rule}${f.detail ? ` — ${one(f.detail)}` : ""}`);
     const rest = r.findings.length - LIMITS.verboseFindings;
-    if (rest > 0) console.log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
+    if (rest > 0) log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
   }
-  console.log(c.dim("\n" + DISCLAIMER() + "\n"));
+  log(c.dim("\n" + DISCLAIMER() + "\n"));
 }
 
 /** 0 = baixo, 1 = médio, 2 = alto; -1 para um valor desconhecido (o CLI recusa em vez de adivinhar). */
@@ -48,61 +69,61 @@ const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta 
 export function printScan(r: ScanResult, minLevel: number): void {
   const { errors, cached, allowed, metaOnly, shown, injected } = summarize(r, minLevel);
 
-  console.log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
+  log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
   const parts = r.baseMode
     ? [t(`${r.entries.length} novo(s) ou alterado(s) de ${r.totalInLock}`, `${r.entries.length} new or changed of ${r.totalInLock}`), t(`${cached} do cache`, `${cached} from cache`)]
     : [t(`${r.entries.length} pacotes`, `${r.entries.length} packages`), t(`${cached} do cache`, `${cached} from cache`)];
   if (allowed) parts.push(t(`${allowed} aprovados`, `${allowed} approved`));
   if (metaOnly) parts.push(t(`${metaOnly} só metadados (binários por plataforma)`, `${metaOnly} metadata only (per-platform binaries)`));
-  console.log(c.dim(parts.join(" · ")));
+  log(c.dim(parts.join(" · ")));
 
   const first = !r.baseMode && r.entries.length > 0 && r.entries.every((e) => e.status === "primeiro-scan");
   if (first) {
-    console.log(c.dim(t("Primeiro scan deste lockfile. Ferramentas de build (vite, prisma, esbuild…) usam processos e rede por natureza.",
+    log(c.dim(t("Primeiro scan deste lockfile. Ferramentas de build (vite, prisma, esbuild…) usam processos e rede por natureza.",
       "First scan of this lockfile. Build tools (vite, prisma, esbuild…) use processes and the network by nature.")));
-    console.log(c.dim(t("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta.",
+    log(c.dim(t("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta.",
       "After reviewing, run `npm-guard baseline` to accept the current state: from then on only what changes alerts.")));
   }
 
   if (injected.length) {
-    console.log(`\n${c.red(c.bold(t(`${injected.length} dependência(s) passaram a vir de FORA do registry npm e não podem ser analisadas:`,
+    log(`\n${c.red(c.bold(t(`${injected.length} dependência(s) passaram a vir de FORA do registry npm e não podem ser analisadas:`,
       `${injected.length} dependenc${injected.length === 1 ? "y now comes" : "ies now come"} from OUTSIDE the npm registry and cannot be analyzed:`)))}`);
-    for (const s of injected) console.log(`  ${c.red("•")} ${s.name}@${s.version ?? "?"}  ${c.dim(s.source || t("(sem URL de origem)", "(no source URL)"))}`);
-    console.log(c.dim(t("  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: npm-guard allow pacote@versão",
+    for (const s of injected) log(`  ${c.red("•")} ${one(`${s.name}@${s.version ?? "?"}`)}  ${c.dim(one(s.source || t("(sem URL de origem)", "(no source URL)")))}`);
+    log(c.dim(t("  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: npm-guard allow pacote@versão",
       "  Changing a package's source in the lockfile is a classic way to inject code. If it is intended: npm-guard allow package@version")));
   }
-  if (!shown.length && !injected.length) console.log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
-  else if (!shown.length) console.log();
-  else console.log(`\n${c.bold(t(`${shown.length} pacote(s) pedem atenção:`, `${pkgs(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:`))}\n`);
+  if (!shown.length && !injected.length) log(`\n${c.green(t("Nenhum pacote pede atenção.", "No package needs attention."))}`);
+  else if (!shown.length) log();
+  else log(`\n${c.bold(t(`${shown.length} pacote(s) pedem atenção:`, `${pkgs(shown.length)} ${shown.length === 1 ? "needs" : "need"} attention:`))}\n`);
 
   for (const e of shown) {
     const rep = e.report!;
     const color = levelColor(rep.level);
     const tags: string[] = [];
     if (e.status === "novo") tags.push(t("novo", "new"));
-    if (e.status === "atualizado") tags.push(t(`atualizado de ${e.prevVersion}`, `updated from ${e.prevVersion}`));
+    if (e.status === "atualizado") tags.push(t(`atualizado de ${one(e.prevVersion ?? "?")}`, `updated from ${one(e.prevVersion ?? "?")}`));
     if (e.dep.dev) tags.push("dev");
-    console.log(`${color(`${L(rep.level).padEnd(6)} ${String(rep.score).padStart(3)}`)}  ${c.bold(`${rep.name}@${rep.version}`)}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
-    for (const s of rep.signals.slice(0, LIMITS.reasons)) console.log(`        • ${s.reason}`);
+    log(`${color(`${L(rep.level).padEnd(6)} ${String(rep.score).padStart(3)}`)}  ${c.bold(one(`${rep.name}@${rep.version}`))}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
+    for (const s of rep.signals.slice(0, LIMITS.reasons)) log(`        • ${one(s.reason)}`);
     const more = rep.signals.length - LIMITS.reasons;
-    if (more > 0) console.log(c.dim(t(`        … e mais ${more} sinal(is)`, `        … and ${more} more signal(s)`)));
-    console.log(c.dim(`        ${t("aprovar depois de revisar", "approve after reviewing")}: npm-guard allow ${rep.name}@${rep.version}\n`));
+    if (more > 0) log(c.dim(t(`        … e mais ${more} sinal(is)`, `        … and ${more} more signal(s)`)));
+    log(c.dim(`        ${t("aprovar depois de revisar", "approve after reviewing")}: npm-guard allow ${one(`${rep.name}@${rep.version}`)}\n`));
   }
 
   if (r.skipped.length) {
-    console.log(c.yellow(t(`${r.skipped.length} dependência(s) NÃO analisada(s):`, `${deps(r.skipped.length)} NOT analyzed:`)));
-    for (const s of r.skipped.slice(0, LIMITS.skippedTerminal)) console.log(c.dim(`  ${s.name}@${s.version ?? "?"}: ${s.reason}`));
+    log(c.yellow(t(`${r.skipped.length} dependência(s) NÃO analisada(s):`, `${deps(r.skipped.length)} NOT analyzed:`)));
+    for (const s of r.skipped.slice(0, LIMITS.skippedTerminal)) log(c.dim(one(`  ${s.name}@${s.version ?? "?"}: ${s.reason}`)));
     const rest = r.skipped.length - LIMITS.skippedTerminal;
-    if (rest > 0) console.log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
-    console.log();
+    if (rest > 0) log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
+    log();
   }
   if (errors.length) {
-    console.log(c.yellow(t(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`,
+    log(c.yellow(t(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`,
       `${pkgs(errors.length)} failed (network?). Run again: the ones that worked stay in the cache.`)));
-    for (const e of errors.slice(0, LIMITS.errors)) console.log(c.dim(`  ${e.dep.name}@${e.dep.version}: ${e.error}`));
-    console.log();
+    for (const e of errors.slice(0, LIMITS.errors)) log(c.dim(one(`  ${e.dep.name}@${e.dep.version}: ${e.error}`)));
+    log();
   }
-  console.log(c.dim(DISCLAIMER() + "\n"));
+  log(c.dim(DISCLAIMER() + "\n"));
 }
 
 const ICON: Readonly<Record<Level, string>> = { ALTO: "🔴", "MÉDIO": "🟡", BAIXO: "🟢" };

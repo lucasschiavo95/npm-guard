@@ -6,7 +6,7 @@ import { scanPackage } from "./scan.js";
 import { baselineLockfile, scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
 import { parseSpec } from "./registry.js";
-import { c, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
+import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 import { setLang, t } from "./i18n.js";
 import { renderSarif } from "./sarif.js";
 import { LEVEL_RANK } from "./types.js";
@@ -139,14 +139,14 @@ withLockOptions(program.command("baseline [lockfile]"))
     }
     try {
       const r = await baselineLockfile(file, lockScanOptions(o));
-      console.log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
+      log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
       console.log(r.accepted.length
         ? t(`${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).`,
             `${c.green(`${r.accepted.length} version(s) accepted`)} in .npm-guard.json (commit this file).`)
         : t("Nada novo para aceitar.", "Nothing new to accept."));
       if (r.excluded.length) {
         console.log(`\n${c.yellow(t(`${r.excluded.length} pacote(s) NÃO aceito(s): têm sinal forte e pedem revisão:`, `${r.excluded.length} package(s) NOT accepted: they have strong signals and need review:`))}`);
-        for (const e of r.excluded) console.log(`  ${e.dep.name}@${e.dep.version}  ${c.dim(e.report!.signals.slice(0, 2).map((s) => s.reason).join("; "))}`);
+        for (const e of r.excluded) log(`  ${one(`${e.dep.name}@${e.dep.version}`)}  ${c.dim(one(e.report!.signals.slice(0, 2).map((s) => s.reason).join("; ")))}`);
       }
       console.log(c.dim("\n" + t("Atenção: o baseline aceita o que já está no lockfile. Um pacote já comprometido hoje, sem sinal forte, seria aceito.",
         "Note: baseline accepts what is already in the lockfile. A package already compromised today, with no strong signal, would be accepted.") + "\n"));

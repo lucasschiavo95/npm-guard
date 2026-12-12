@@ -6,6 +6,8 @@ export interface LockDep {
   name: string;
   version: string;
   integrity?: string;
+  /** URL de onde o gerenciador baixa o pacote (npm e yarn 1), conferida com a do registry. */
+  resolved?: string;
   dev: boolean;
   /** Pacote de binário por plataforma (os/cpu): só os metadados são analisados. */
   platformSpecific: boolean;
@@ -89,7 +91,7 @@ function parseNpmLock(text: string): ParsedLock {
     const resolved = v.resolved;
     if (!resolved) return c.skip(name, v.version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
     if (!resolved.startsWith(REGISTRY_PREFIX)) return c.skip(name, v.version, outside(resolved), resolved);
-    c.add({ name, version: v.version, integrity: v.integrity, dev: v.dev === true, platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu) });
+    c.add({ name, version: v.version, integrity: v.integrity, resolved, dev: v.dev === true, platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu) });
   };
 
   if (lock?.packages) {
@@ -192,7 +194,7 @@ function parseYarnLock(text: string): ParsedLock {
       if (!REGISTRY_HOSTS.test(resolved)) { c.skip(declared, version, outside(resolved), resolved); continue; }
       // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
       const path = resolved.replace(REGISTRY_HOSTS, "").split("/-/")[0];
-      c.add({ name: decodeURIComponent(path), version, integrity: sha512(b.fields.get("integrity")), dev: false, platformSpecific: false });
+      c.add({ name: decodeURIComponent(path), version, integrity: sha512(b.fields.get("integrity")), resolved, dev: false, platformSpecific: false });
     }
   }
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };

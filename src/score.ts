@@ -36,6 +36,11 @@ const SIGNALS = {
     reason: () => t("Integridade no lockfile difere da publicada no registry (lockfile adulterado?)",
       "Lockfile integrity differs from the one published in the registry (tampered lockfile?)"),
   },
+  "lock-url-mismatch": {
+    points: 50,
+    reason: (url: string) => t(`O lockfile manda baixar outro tarball (${url}), não o publicado para esta versão (lockfile adulterado?)`,
+      `The lockfile downloads a different tarball (${url}), not the one published for this version (tampered lockfile?)`),
+  },
 
   // --- Análise estática ---
   child_process: { points: 20, reason: () => t("Usa child_process (executa comandos no sistema)", "Uses child_process (runs system commands)") },
@@ -92,11 +97,11 @@ type ReasonArgs<K extends SignalId> = Parameters<(typeof SIGNALS)[K]["reason"]>;
 export const signalPoints = (id: string): number | undefined =>
   id.startsWith("new-") && (NEW_BEHAVIOR as readonly string[]).includes(id.slice(4)) ? NEW_BEHAVIOR_POINTS : SIGNALS[id as SignalId]?.points;
 
-/** Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. */
 /** Divergência de integridade: o que foi baixado não é o que foi publicado. A allowlist não silencia. */
-const TAMPER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch"];
+const TAMPER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch", "lock-url-mismatch"];
 export const TAMPER_SIGNALS: ReadonlySet<string> = new Set(TAMPER);
 
+/** Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. */
 const NEVER: readonly SignalId[] = [...TAMPER, "typosquat", "install-script-dangerous"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -111,6 +116,7 @@ export interface ScoreInput {
   prevFindings?: Finding[]; // para o diff entre versões
   prevMeta?: { scripts?: Record<string, string> };
   lockIntegrity?: string; // integridade registrada no lockfile
+  lockResolved?: string; // URL do tarball registrada no lockfile
   metadataOnly?: boolean;
 }
 
@@ -122,7 +128,8 @@ const together = (f: Finding[], a: string, b: string[]) => {
 };
 const count = (f: Finding[], rule: string) => f.filter((x) => x.rule === rule).length;
 
-const SHELL_FETCH_EXEC = /(curl|wget|powershell|nc\s|bash\s+-c|\|\s*(sh|bash))/i;
+// Palavras inteiras: sem o \b, "rsync", "npm run sync" e "func" contavam como `nc` (netcat).
+const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
 /** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
  *  `node -e "try{require('./postinstall')}catch(e){}"` (core-js) é só um jeito de rodar um arquivo. */
 const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;
@@ -135,6 +142,28 @@ export function dangerousInstallScript(body: string): boolean {
 function signal<K extends SignalId>(id: K, ...args: ReasonArgs<K>): Signal {
   const def = SIGNALS[id];
   return { id, points: def.points, reason: (def.reason as (...a: ReasonArgs<K>) => string)(...args) };
+}
+
+/** Caminho do tarball numa URL do registry (registry.yarnpkg.com é o mesmo registry). null se não for do registry. */
+function registryTarball(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || !/^registry\.(npmjs\.org|yarnpkg\.com)$/.test(u.hostname) || u.port) return null;
+    return decodeURIComponent(u.pathname);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * O npm baixa o que está em `resolved`, não o que o nome e a versão dizem. Sem esta conferência, um PR podia
+ * apontar `lodash` para o tarball de outro pacote do registry (e apagar o `integrity`, que o npm não exige):
+ * o npm-guard analisaria o lodash verdadeiro e o npm instalaria o outro.
+ */
+export function lockUrlMismatch(lockResolved: string | undefined, published: string): boolean {
+  if (!lockResolved) return false;
+  const mine = registryTarball(lockResolved);
+  return mine === null || mine !== registryTarball(published);
 }
 
 const major = (v: string) => v.split(".")[0];
@@ -200,6 +229,7 @@ export function buildReport(i: ScoreInput): Report {
   if (i.meta.deprecated) add("deprecated");
   if (i.integrityOk === false) add("integrity-mismatch");
   if (i.lockIntegrity && i.meta.dist.integrity && i.lockIntegrity !== i.meta.dist.integrity) add("lock-mismatch");
+  if (lockUrlMismatch(i.lockResolved, i.meta.dist.tarball)) add("lock-url-mismatch", i.lockResolved!.slice(0, 120));
 
   // --- Análise estática ---
   if (fresh(rule("child_process"))) add("child_process");
