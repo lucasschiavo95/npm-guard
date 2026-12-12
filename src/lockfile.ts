@@ -12,8 +12,9 @@ export interface LockDep {
   /** Pacote de binário por plataforma (os/cpu): só os metadados são analisados. */
   platformSpecific: boolean;
   /**
-   * Baixado de um mirror do registry (Artifactory, Nexus, Verdaccio…), não do registry npm: é analisado
-   * a partir do npm, e a integridade do lockfile tem de ser a publicada lá. Ausente no npm: pacote privado.
+   * Pode não vir do registry npm: baixado de um mirror (Artifactory, Nexus, Verdaccio…) ou sem URL no lockfile
+   * (vem do registry configurado). É analisado a partir do npm, e a integridade do lockfile, se houver, tem de
+   * ser a publicada lá. Ausente no npm: pacote privado.
    */
   mirror?: boolean;
 }
@@ -119,7 +120,15 @@ function parseNpmLock(text: string): ParsedLock {
     // Embutido: o código vem dentro do tarball do pacote pai, que é analisado.
     if (v.inBundle || v.bundled) return c.skip(name, v.version, t("embutido no pacote pai", "bundled inside its parent package"));
     const resolved = v.resolved;
-    if (!resolved) return c.skip(name, v.version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), "");
+    if (!resolved) {
+      // Sem `resolved` (npm com `omit-lockfile-registry-resolved`, como no próprio npm/cli): o npm instala
+      // nome@versão do registry configurado, que é o que se analisa. Fora do npm, é pacote privado.
+      // No lockfile v1, git e pasta local vêm sem `resolved` e com a origem no `version`: esses continuam de fora.
+      if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/.test(v.version))
+        return c.skip(name, v.version, outside(v.version), v.version);
+      return c.add({ name, version: v.version, integrity: v.integrity, dev: v.dev === true,
+        platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu), mirror: true });
+    }
     const mirror = !resolved.startsWith(REGISTRY_PREFIX);
     if (mirror && !viaMirror(resolved, name, v.version, v.integrity)) return c.skip(name, v.version, outside(resolved), resolved);
     c.add({ name, version: v.version, integrity: v.integrity, resolved, dev: v.dev === true,

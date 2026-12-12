@@ -79,3 +79,12 @@ test("pacote privado do mirror (fora do npm) vai para os não analisados, sem er
   assert.doesNotMatch(md, /✅/);
   assert.match(md, /⚠️/);
 });
+
+test("package-lock sem `resolved` (npm com omit-lockfile-registry-resolved): analisado pelo npm; privado vai para os não analisados", async () => {
+  const r = await scanLockfile(npmLock({
+    "node_modules/widget": { version: "1.0.0" },
+    "node_modules/acme-interno": { version: "3.1.0" },
+  }), opts);
+  assert.deepEqual(r.entries.map((e) => [e.dep.name, e.error, e.report.level]), [["widget", undefined, "BAIXO"]]);
+  assert.deepEqual(r.skipped.map((s) => s.name), ["acme-interno"]);
+});

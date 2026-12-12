@@ -48,9 +48,20 @@ test("dependências fora do registry npm ou embutidas são listadas como não an
     },
   };
   const { deps, skipped } = parseLockfile(write(lock));
-  assert.equal(deps.length, 0);
-  assert.deepEqual(skipped.map((s) => s.name).sort(), ["embutido", "gitdep", "semresolved"]);
+  // Sem `resolved` (omit-lockfile-registry-resolved): vem do registry configurado e é analisado pelo npm.
+  assert.deepEqual(deps.map((d) => [d.name, d.mirror]), [["semresolved", true]]);
+  assert.deepEqual(skipped.map((s) => s.name).sort(), ["embutido", "gitdep"]);
   assert.match(skipped.find((s) => s.name === "gitdep").reason, /fora do registry/);
+});
+
+test("lockfile v1: git e pasta local sem `resolved` (origem no `version`) continuam fora do registry", () => {
+  const { deps, skipped } = parseLockfile(write({ lockfileVersion: 1, dependencies: {
+    gitv1: { version: "git+ssh://git@github.com/x/y.git#abc", from: "github:x/y" },
+    localv1: { version: "file:../local" },
+    regv1: { version: "2.1.0" },
+  } }));
+  assert.deepEqual(deps.map((d) => d.name), ["regv1"]);
+  assert.deepEqual(skipped.map((s) => s.name).sort(), ["gitv1", "localv1"]);
 });
 
 test("mesma versão em vários lugares da árvore: uma entrada, dev só se todas forem dev", () => {
