@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lockLine, renderSarif, sourceRegion } from "../dist/sarif.js";
+import { lockLine, renderSarif, sourceLine } from "../dist/sarif.js";
 
 const LOCK = `{
   "lockfileVersion": 3,
@@ -38,15 +38,22 @@ test("linha da dependência: pnpm prefere a entrada da seção packages; yarn be
   assert.equal(lockLine(berry, "@b/c", "7.27.1"), 4);
 });
 
-test("SARIF da troca de origem: aponta para as linhas do resolved e da integridade (as que o PR muda)", () => {
+test("SARIF da troca de origem: aponta para a linha que o PR muda (resolved ou integridade)", () => {
   const npm = ['    "node_modules/ms": {', '      "version": "2.1.3",', '      "resolved": "https://x/ms.tgz",', '      "integrity": "sha512-a",',
     '      "license": "MIT"', "    },", '    "node_modules/n": {', '      "resolved": "https://x/n.tgz"'];
-  assert.deepEqual(sourceRegion(npm, 1), { startLine: 3, endLine: 4 });
+  assert.equal(sourceLine(npm, 1), 3);
+  assert.equal(sourceLine(npm, 1, "integrity"), 4);
   const yarn = ['ms@^2.1.3:', '  version "2.1.3"', '  resolved "https://x/ms.tgz#abc"', '  integrity sha512-a', "", 'n@^1:', '  resolved "https://x/n.tgz"'];
-  assert.deepEqual(sourceRegion(yarn, 1), { startLine: 3, endLine: 4 });
-  assert.deepEqual(sourceRegion(["  ms@2.1.3:", "    resolution: {integrity: sha512-a}", "", "  n@1.0.0:"], 1), { startLine: 2 });
-  assert.deepEqual(sourceRegion(['    "node_modules/ms": {', '      "version": "2.1.3"', "    },", '    "node_modules/n": {', '      "resolved": "x"'], 1), { startLine: 1 },
-    "sem resolved (omit-lockfile-registry-resolved): a linha da entrada");
+  assert.equal(sourceLine(yarn, 1), 3);
+  assert.equal(sourceLine(yarn, 1, "integrity"), 4);
+  const berry = ['"ms@npm:2.1.3":', "  version: 2.1.3", '  resolution: "ms@npm:2.1.3"', "  checksum: 10c0/abc"];
+  assert.equal(sourceLine(berry, 1), 3);
+  assert.equal(sourceLine(berry, 1, "integrity"), 4);
+  assert.equal(sourceLine(["  ms@2.1.3:", "    resolution: {integrity: sha512-a}", "", "  n@1.0.0:"], 1, "integrity"), 2);
+  assert.equal(sourceLine(['    "node_modules/ms": {', '      "version": "2.1.3",', '      "integrity": "sha512-a"', "    },"], 1), 3,
+    "sem resolved: a linha de origem que houver");
+  assert.equal(sourceLine(['    "node_modules/ms": {', '      "version": "2.1.3"', "    },", '    "node_modules/n": {', '      "resolved": "x"'], 1), 1,
+    "sem resolved nem integridade (omit-lockfile-registry-resolved): a linha da entrada");
 });
 
 test("SARIF: só o que pede atenção, sem os aprovados, com regra, severidade, linha e fingerprint", () => {

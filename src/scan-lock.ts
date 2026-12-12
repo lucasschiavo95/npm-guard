@@ -26,6 +26,8 @@ export interface Entry {
   allowed: boolean;
   /** Veio de um mirror e não está no npm: pacote privado, que não tem como ser analisado. */
   private?: boolean;
+  /** Só em `origem-alterada`: o campo do lockfile que mudou (a linha que o alerta do Code scanning aponta). */
+  changedField?: "resolved" | "integrity";
 }
 
 export interface ScanResult {
@@ -134,7 +136,10 @@ export function markChangedSources(entries: Entry[], base: LockDep[]): void {
     if (e.status !== "igual") continue;
     const same = (b: LockDep) => (!b.integrity || !e.dep.integrity || b.integrity === e.dep.integrity) &&
       (!e.dep.resolved || sourceOf(e.dep.resolved) === sourceOf(b.resolved));
-    if (!seen.get(`${e.dep.name}@${e.dep.version}`)?.some(same)) e.status = "origem-alterada";
+    const before = seen.get(`${e.dep.name}@${e.dep.version}`) ?? [];
+    if (before.some(same)) continue;
+    e.status = "origem-alterada";
+    e.changedField = before.some((b) => !e.dep.resolved || sourceOf(e.dep.resolved) === sourceOf(b.resolved)) ? "integrity" : "resolved";
   }
 }
 

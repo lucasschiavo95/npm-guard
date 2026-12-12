@@ -36,20 +36,21 @@ export function lockLine(lines: string[], name: string, version: string): number
 }
 
 /**
- * Linhas da origem da dependência (`resolved`, `integrity`; no pnpm e no yarn berry, `resolution` e `checksum`), a partir da linha da entrada: quando um PR troca só a
- * origem, são as únicas linhas mudadas, e o Code scanning só mostra no PR os alertas em linhas do diff. Sem elas
- * (lockfile sem `resolved`), a própria linha da entrada.
+ * Linha do campo de origem da dependência (`resolved` ou a integridade; no yarn berry, `resolution` e `checksum`;
+ * no pnpm, a linha `resolution`), a partir da linha da entrada: quando um PR troca só a origem, é a linha mudada, e
+ * o Code scanning só mostra no PR os alertas que começam numa linha do diff. Sem ela (lockfile sem `resolved`), a
+ * primeira linha de origem que houver, senão a própria linha da entrada.
  */
-export function sourceRegion(lines: string[], entryLine: number): { startLine: number; endLine?: number } {
-  const found: number[] = [];
+export function sourceLine(lines: string[], entryLine: number, field: "resolved" | "integrity" = "resolved"): number {
+  const want = field === "resolved" ? /^\s*"?(resolved|resolution)"?\s*[:"\s]/ : /^\s*"?(integrity|checksum)"?\s*[:"\s]|^\s*resolution:\s*\{.*integrity/;
+  let any: number | undefined;
   for (let i = entryLine; i < Math.min(lines.length, entryLine + 40); i++) {
     const l = lines[i];
-    if (i > entryLine - 1 && (/^\S/.test(l) || /^\s*"node_modules\//.test(l) || /^\s*$/.test(l))) break; // próxima entrada
-    if (/^\s*"?(resolved|integrity|resolution|checksum)"?\s*[:"\s]/.test(l)) found.push(i + 1);
+    if (/^\S/.test(l) || /^\s*"node_modules\//.test(l) || /^\s*$/.test(l)) break; // próxima entrada
+    if (want.test(l)) return i + 1;
+    if (any === undefined && /^\s*"?(resolved|integrity|resolution|checksum)"?\s*[:"\s]/.test(l)) any = i + 1;
   }
-  if (!found.length) return { startLine: entryLine };
-  const startLine = found[0], endLine = found.at(-1)!;
-  return endLine > startLine ? { startLine, endLine } : { startLine };
+  return any ?? entryLine;
 }
 
 export function renderSarif(r: ScanResult, version: string, cwd = process.cwd()): string {
@@ -71,8 +72,8 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
           text: `${rep.name}@${rep.version}${change}: ${t("risco", "risk")} ${rep.score}/100\n${reasons}\n` +
             t(`Depois de revisar: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`, `After reviewing: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`),
         },
-        locations: [{ physicalLocation: { artifactLocation: { uri }, region: e.status === "origem-alterada"
-          ? sourceRegion(lines, lockLine(lines, rep.name, rep.version)) : { startLine: lockLine(lines, rep.name, rep.version) } } }],
+        locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: e.status === "origem-alterada"
+          ? sourceLine(lines, lockLine(lines, rep.name, rep.version), e.changedField) : lockLine(lines, rep.name, rep.version) } } }],
         partialFingerprints: { "npmGuardPackage/v1": `${rep.name}@${rep.version}` },
         properties: { score: rep.score, signals: rep.signals.map((s) => s.id) },
       };
@@ -90,7 +91,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
           `${id} now comes from outside the npm registry (${d.source || "no source URL"}) and cannot be analyzed.\n` +
           `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, id, cwd)}`),
       },
-      locations: [{ physicalLocation: { artifactLocation: { uri }, region: sourceRegion(lines, lockLine(lines, d.name, d.version ?? "")) } }],
+      locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: sourceLine(lines, lockLine(lines, d.name, d.version ?? "")) } } }],
       partialFingerprints: { "npmGuardPackage/v1": `${id}|${d.source ?? ""}` },
       properties: { score: 100, signals: ["outside-registry"] },
     });

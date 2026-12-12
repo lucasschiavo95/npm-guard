@@ -3,7 +3,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scanLockfile } from "../dist/scan-lock.js";
@@ -26,7 +26,7 @@ function lock(extra = {}, dir = mkdtempSync(join(tmpdir(), "ng-inj-"))) {
   writeFileSync(file, JSON.stringify({ lockfileVersion: 3, packages: { "": {},
     ...lockEntry("lodash", "4.17.21", { integrity: reg.integrity("lodash", "4.17.21"), ...extra.lodash }),
     ...(extra.tool ? { "node_modules/tool": { version: "1.0.0", resolved: extra.tool } } : {}),
-  } }));
+  } }, null, 2));
   return { dir, file };
 }
 const opts = (baseLock) => ({ concurrency: 1, useCache: false, prodOnly: false, baseLock });
@@ -65,8 +65,17 @@ test("PR troca o resolved por outro tarball do próprio registry: a dependência
   assert.ok(e.report.signals.some((s) => s.id === "lock-mismatch" || s.id === "lock-url-mismatch"), e.report.signals.map((s) => s.id).join());
   assert.match(renderMarkdown(r, 1), /origem alterada no lockfile/);
   // Só a integridade trocada (mesma URL) também é analisada.
-  const r2 = await scanLockfile(lock({ lodash: { integrity: reg.integrity("lodash-evil", "1.0.0") } }).file, opts(base.file));
+  const h2 = lock({ lodash: { integrity: reg.integrity("lodash-evil", "1.0.0") } });
+  const r2 = await scanLockfile(h2.file, opts(base.file));
   assert.equal(r2.entries[0]?.status, "origem-alterada");
+  assert.equal(r2.entries[0].changedField, "integrity");
+  assert.equal(e.changedField, "resolved");
+  // O SARIF aponta para a linha que o PR mudou: o Code scanning só mostra no PR os alertas em linhas do diff.
+  const line = (res, dir) => JSON.parse(renderSarif(res, "0.0.0", dir)).runs[0].results[0].locations[0].physicalLocation.region.startLine;
+  const at = (file, field) => readFileSync(file, "utf8").split("\n").findIndex((l) => l.includes(`"${field}"`)) + 1;
+  assert.ok(at(head.file, "resolved") > 1);
+  assert.equal(line(r, head.dir), at(head.file, "resolved"));
+  assert.equal(line(r2, h2.dir), at(h2.file, "integrity"));
   assert.equal(r2.entries[0].report.level, "ALTO");
 });
 
