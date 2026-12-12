@@ -166,7 +166,9 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   saveCache(cache);
 
   entries.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
-  return { lockfile: abs, entries, skipped: parsed.skipped, totalInLock: all.length, baseMode, format: parsed.format,
+  // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
+  const skipped = baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped;
+  return { lockfile: abs, entries, skipped, totalInLock: all.length, baseMode, format: parsed.format,
     prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed };
 }
 

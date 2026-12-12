@@ -2,7 +2,7 @@
 // (o código dos fixtures só é lido pelo parser; nada é executado, hosts usam o TLD reservado ".invalid").
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scanLockfile } from "../dist/scan-lock.js";
@@ -167,4 +167,20 @@ test("script de shell benigno na instalação não é tratado como arquivo opaco
   assert.ok(!ids(e).includes("opaque-install-file"), ids(e).join());
   assert.ok(!ids(e).includes("install-file-dangerous"), ids(e).join());
   assert.notEqual(e.report.level, "ALTO");
+});
+
+test("--base: dependência não analisável que já estava na base não aparece de novo no relatório", async () => {
+  const git = { "node_modules/from-git": { version: "1.0.0", resolved: "git+https://example.invalid/x.git#abc" } };
+  const mk = (deps, extra) => {
+    const p = project(deps);
+    const lock = JSON.parse(readFileSync(p.file, "utf8"));
+    Object.assign(lock.packages, extra);
+    writeFileSync(p.file, JSON.stringify(lock));
+    return p;
+  };
+  const base = mk([["stable", "1.0.0"]], git);
+  const head = mk([["stable", "1.0.0"]], git);
+  const res = await scanLockfile(head.file, opts({ baseLock: base.file }));
+  assert.deepEqual(res.skipped, []);
+  assert.deepEqual(res.newUnanalyzed, []);
 });

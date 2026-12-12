@@ -168,6 +168,7 @@ export function lockUrlMismatch(lockResolved: string | undefined, published: str
 }
 
 const major = (v: string) => v.split(".")[0];
+const isPrerelease = (v: string) => v.split("+")[0].includes("-");
 const hasProvenance = (m?: VersionMeta) => !!m?.dist?.attestations;
 
 /**
@@ -182,10 +183,13 @@ export function publishSignals(p: Packument, version: string, meta: VersionMeta)
   const i = ordered.indexOf(version);
   if (i === -1) return out;
   const earlier = ordered.slice(0, i);
-  const sameLine = earlier.filter((v) => major(v) === major(version));
+  // Uma versão estável compara só com estáveis: muitos projetos publicam as canary/alpha pelo CI, com provenance,
+  // e as estáveis de outro jeito (o typescript-eslint 5.62.0 viria depois de uma 5.61.1-alpha.9 assinada).
+  const comparable = isPrerelease(version) ? earlier : earlier.filter((v) => !isPrerelease(v));
+  const sameLine = comparable.filter((v) => major(v) === major(version));
   // A primeira versão de uma linha nova (2.0.0 depois da 1.x) compara com a anterior de qualquer linha: senão
   // bastava publicar uma major nova, com a conta roubada, para fugir da comparação.
-  const before = sameLine.length ? sameLine : earlier;
+  const before = sameLine.length ? sameLine : comparable;
   const prev = before.length ? p.versions[before[before.length - 1]] : undefined;
   const signed = hasProvenance(meta);
 

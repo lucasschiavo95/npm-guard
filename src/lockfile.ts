@@ -213,11 +213,32 @@ function pnpmKey(key: string, v5: boolean): [string, string] | null {
   return name && version ? [name, version] : null;
 }
 
+/**
+ * O pnpm 10+ pode gravar mais de um documento YAML no mesmo arquivo, separados por `---`: o primeiro com as
+ * `configDependencies` e o próprio pnpm (`packageManagerDependencies`), o segundo com as dependências do projeto.
+ * Cada documento é lido por inteiro; ler só o primeiro deixava de fora quase todo o lockfile.
+ */
 function parsePnpmLock(text: string): ParsedLock {
-  const lines = text.split(/\r?\n/);
-  const lockfileVersion = Number(unquote(text.match(/^lockfileVersion:\s*(.+)$/m)?.[1] ?? "0")) || 0;
-  const v5 = lockfileVersion < 6;
   const c = new Collector();
+  let lockfileVersion = 0;
+  let doc: string[] = [];
+  const flush = () => {
+    if (doc.some((l) => /^lockfileVersion:/.test(l))) lockfileVersion = Math.max(lockfileVersion, parsePnpmDoc(doc, c));
+    doc = [];
+  };
+  for (const line of text.split(/\r?\n/)) {
+    if (/^---\s*$/.test(line)) flush();
+    else doc.push(line);
+  }
+  flush();
+  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "pnpm", knowsDev: true };
+}
+
+/** Um documento do pnpm-lock.yaml: guarda os pacotes em `c` e devolve o lockfileVersion dele. */
+function parsePnpmDoc(lines: string[], c: Collector): number {
+  const line = lines.find((l) => /^lockfileVersion:/.test(l)) ?? "";
+  const lockfileVersion = Number(unquote(line.slice("lockfileVersion:".length))) || 0;
+  const v5 = lockfileVersion < 6;
 
   // v9 não marca dev por pacote: dev é o que só é alcançável a partir das devDependencies dos importers.
   const prodReachable = lockfileVersion >= 9 ? pnpmProdSet(lines) : null;
@@ -227,6 +248,8 @@ function parsePnpmLock(text: string): ParsedLock {
     if (!nv) continue;
     const [name, version] = nv;
     const resolution = b.fields.get("resolution") ?? "";
+    // Pasta local do próprio repositório (`file:./pacote`): é código que está no PR, como o `link` do npm.
+    if (/^\{\s*directory:/.test(resolution)) continue;
     // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
     if (/\b(tarball|commit|repo|directory|type):/.test(resolution) || !/integrity:/.test(resolution)) {
       c.skip(name, version, outside(resolution), resolution);
@@ -236,8 +259,11 @@ function parsePnpmLock(text: string): ParsedLock {
     const dev = prodReachable ? !prodReachable.has(`${name}@${version}`) : b.fields.get("dev") === "true";
     c.add({ name, version, integrity: sha512(integrity), dev, platformSpecific: b.fields.has("os") || b.fields.has("cpu") });
   }
-  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "pnpm", knowsDev: true };
+  return lockfileVersion;
 }
+
+/** Seções dos importers que a instalação de produção também instala (e executa): o pnpm e as dependências de configuração. */
+const PROD_KINDS = new Set(["dependencies", "optionalDependencies", "configDependencies", "packageManagerDependencies"]);
 
 /** pnpm v9: nome@versão de tudo que as dependências de produção dos importers alcançam (pela seção snapshots). */
 function pnpmProdSet(lines: string[]): Set<string> {
@@ -258,7 +284,7 @@ function pnpmProdSet(lines: string[]): Set<string> {
     const t = line.trim();
     if (ind === 4) kind = t.replace(/:$/, "");
     else if (ind === 6) dep = unquote(t.replace(/:$/, ""));
-    else if (ind === 8 && t.startsWith("version:") && (kind === "dependencies" || kind === "optionalDependencies")) {
+    else if (ind === 8 && t.startsWith("version:") && PROD_KINDS.has(kind)) {
       const v = unquote(t.slice("version:".length));
       if (!v.startsWith("link:")) roots.push(ref(dep, v));
     }
