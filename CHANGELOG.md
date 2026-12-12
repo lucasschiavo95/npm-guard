@@ -1,5 +1,13 @@
 # Changelog
 
+## Não publicado
+Regras novas tiradas de 721 amostras reais de malware do npm ([acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset), 2024 a 2026), analisadas só como texto. O cache local de análises é refeito.
+
+- **`exfil-endpoint`** (40 pontos): o código ou o script de instalação cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, `oast.*`, webhook.site, requestbin, pipedream, canarytokens, webhook do Discord com id). Estava em 131 das amostras e em nenhum de 3.000 pacotes legítimos.
+- **`hidden-code`** (40 pontos): uma instrução que começa depois de 150 espaços na mesma linha, fora da tela no editor e no diff, como no ataque ao `@react-native-aria` (2025). Espaços dentro de textos não contam.
+- **`new-install-script`** (30 pontos): numa atualização, a versão nova tem script de instalação e a anterior não tinha nenhum (Toptal, `is`, `vant`, Shai-Hulud). Somado ao `install-script`, sai como ALTO.
+- Resultado nas amostras: bibliotecas comprometidas comparadas com a versão anterior passaram de 137 para 180 de 206 em ALTO; pacotes criados para atacar, no dia da descoberta, de 350 para 363 de 499 em ALTO (481 com alerta).
+
 ## 0.5.10
 Correções achadas ao rodar em mais projetos reais e no pacote publicado em Windows, macOS e Linux. O cache local de análises é refeito.
 
