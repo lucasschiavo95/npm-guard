@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # O commander 14 exige Node 20 e o 15 exige Node 22.12; o npm-guard promete Node 18+ (engines).
+      # O teste test/engines.test.mjs falha se uma dependência exigir mais do que isso.
+      - dependency-name: commander
+        versions: [">=14"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

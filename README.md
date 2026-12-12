@@ -73,7 +73,7 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 
 ## O que ele faz
 
-- 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), senhas, cookies e cartões salvos no navegador (e a chave que os decifra: Keychain, DPAPI), dados de carteiras de criptomoedas, persistência (cron, LaunchAgents, systemd, chave Run, `.bashrc`), leitura da área de transferência junto de endereço de carteira, malware que se espalha sozinho (publica no npm e busca os pacotes do mantenedor ou injeta script de instalação, como o Shai-Hulud), runner do GitHub registrado pelo pacote, base64 + execução, ofuscação.
+- 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), senhas, cookies e cartões salvos no navegador (e a chave que os decifra: Keychain, DPAPI), dados de carteiras de criptomoedas, persistência (cron, LaunchAgents, systemd, chave Run; `.bashrc` quando surge numa versão nova), leitura da área de transferência junto de endereço de carteira, malware que se espalha sozinho (publica no npm e busca os pacotes do mantenedor ou injeta script de instalação, como o Shai-Hulud), runner do GitHub registrado pelo pacote, base64 + execução, ofuscação.
 - 🔀 **Diff entre versões**: o sinal mais forte contra ataques de supply chain é um pacote que **passa a fazer algo novo** numa atualização. O npm-guard compara cada versão com a anterior.
 - 📦 **Projeto inteiro de uma vez**: lê `package-lock.json` (v1, v2 e v3), `pnpm-lock.yaml` (v5, v6 e v9, inclusive com vários documentos, do pnpm 10+), `yarn.lock` (yarn 1 e yarn 2+) e `bun.lock` (Bun 1.2+), analisa tudo em paralelo e mostra só o que merece atenção.
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
@@ -248,7 +248,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 |---|---|
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
 | Publica no npm **e** busca os pacotes do mantenedor ou injeta script de instalação, no mesmo arquivo (malware que se espalha, como o Shai-Hulud) | 50 |
-| Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `npm publish` ou código ofuscado | 30 cada |
+| Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, `npm publish` ou código ofuscado | 30 cada |
 | Registra a máquina como runner do GitHub Actions ou cria workflow com `toJSON(secrets)` | 40 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
 | Senhas, cookies ou cartões salvos no navegador (`Login Data`, `logins.json`, `key4.db`…) ou a chave que os decifra (Keychain, DPAPI, chaveiro do Linux) | 30 |
@@ -257,9 +257,9 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
-| Persistência: cron, `schtasks`, LaunchAgents, systemd, chave Run do registro, `.bashrc`/`.zshrc` | 25 |
+| Persistência: cron, `schtasks`, LaunchAgents, systemd, chave Run do registro (`.bashrc`/`.zshrc` só contam quando surgem numa versão nova) | 25 |
 | Endereços de carteira de mais de uma criptomoeda no mesmo arquivo | 25 |
-| Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks) | 25 |
+| Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks) **e** rede, no mesmo arquivo | 25 |
 | Identificadores ofuscados (estilo `_0x…`) | 25 |
 | Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
 | O script de instalação executa um arquivo que baixa, decodifica ou executa comandos | 30 |
@@ -306,9 +306,9 @@ npm test          # compila e roda os testes
 npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+); o CI exige 90% das linhas
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São 214 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São mais de 400 testes, cobrindo:
 
-- **Ataques reais**: reproduções de 7 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
+- **Ataques reais**: reproduções de 9 incidentes conhecidos, passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 
   | Incidente | O que denuncia |
   |---|---|
@@ -317,6 +317,8 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
   | coa / rc (2021) | `preinstall` novo + código ofuscado |
   | nx "s1ngularity" (2025) | `postinstall` novo + lê `~/.ssh`/`.npmrc` + envia `process.env` pela rede |
   | Shai-Hulud (2025) | `postinstall` executa um arquivo grande demais para analisar |
+  | Shai-Hulud, a parte que se espalha (2025) | publica no npm e busca os pacotes do mantenedor + TruffleHog + workflow com `toJSON(secrets)` |
+  | Shai-Hulud 2.0 (2025) | `preinstall` novo + registra a máquina como runner do GitHub + sem o provenance de antes |
   | chalk / debug (2025) | versão nova passou a ter código ofuscado |
   | axios / plain-crypto-js (2026) | axios sem o provenance das versões anteriores + dependência nova com dropper ofuscado |
 
@@ -324,11 +326,15 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Tarballs montados para enganar**: o leitor de tar segue as regras do tar que o npm usa para instalar (tipos de arquivo, blocos de zeros, tamanhos em base-256, cabeçalhos PAX, checksum inválido); código em arquivo sem extensão `.js` carregado por `main`, `bin`, `exports` ou `require` é analisado.
 - **Scripts de instalação escondidos**: script que só existe no `package.json` de dentro do tarball, `binding.gyp` que executa comandos (o npm roda o `node-gyp` sozinho) e scripts de dependências embutidas (`bundleDependencies`).
 - **Arquivos ilegíveis**: código escondido depois de milhares de parênteses aninhados (que estoura a pilha do parser) ou em sintaxe que o parser não lê (Flow, JSX) continua sendo analisado, como texto.
-- **Pontuação, typosquatting, tarball e lockfile** (v1, v2 e v3).
+- **Roubo de dados e malware que se espalha**: senhas do navegador, carteiras de criptomoedas, troca de endereço na área de transferência, persistência, publicação no npm e runner do GitHub, cada regra com casos que devem alertar e casos legítimos medidos em projetos reais (axios, @sentry/node, dotenvx, nx, webpack, @octokit, puppeteer, playwright).
+- **Pontuação, typosquatting, tarball e lockfile** (`package-lock.json` v1, v2 e v3, `pnpm-lock.yaml`, `yarn.lock` clássico e Berry, `bun.lock`).
 - **`scan` ponta a ponta**: diff entre versões, `--base`, allowlist, lockfile adulterado, cache e falha de um pacote sem derrubar o resto.
 - **Entradas estranhas**: allowlist editada à mão, pacotes chamados `constructor` ou `toString`, `bun.lockb` binário, registry que não responde, PR com centenas de alertas e o script que comenta no PR.
 - **Precisão e `baseline`**: prosa e URLs não viram "arquivo sensível", uma atualização que mantém o comportamento não alerta, uma que passa a ler `~/.ssh` alerta ALTO, e o `baseline` aceita ferramentas de build mas não pacotes com sinal forte.
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
+- **Documentação e dependências**: cada sinal tem de estar explicado em [docs/ALERTAS.md](docs/ALERTAS.md) com os pontos certos, e nenhuma dependência pode exigir um Node mais novo do que o npm-guard promete.
+
+O CI roda tudo em Linux, Windows e macOS, com Node 18 a 24, inclusive um scan real e a própria GitHub Action. Depois de cada publicação, e uma vez por semana, outro workflow instala o pacote do npm nos três sistemas e nas quatro versões do Node e testa todos os comandos.
 
 > As fixtures são **sintéticas e inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório. Os incidentes acima são reproduções dos padrões descritos nos relatórios públicos, não os pacotes originais (que o npm já removeu).
 
@@ -343,8 +349,9 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Só analisa JavaScript**: os `.js`, `.cjs` e `.mjs`, os arquivos que os scripts de instalação executam e os que o Node pode carregar como JavaScript (`main`, `bin`, `exports` e `require` com texto fixo, de qualquer extensão). Um `require` com nome montado em tempo de execução não é seguido. Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
+- **A regra de worm vê o jeito comum de publicar.** `worm-publish` pega `npm publish` (e equivalentes) junto com a busca de pacotes do mantenedor ou a troca do script de instalação. Um malware que publique chamando a API do registry direto (`PUT` no pacote), sem o CLI, não é pego por ela; os outros sinais (token, rede, script de instalação novo) continuam valendo.
 - **Dependências fora do registry npm** (git, URL, outros registries) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
-- **Validado contra reproduções, não contra os pacotes originais.** Os 7 ataques reais dos testes são reconstruídos a partir dos relatórios públicos, porque o npm já removeu os pacotes maliciosos. Num projeto real com 1.092 pacotes populares, os sinais novos de publicação e de compilação em tempo de execução não mudaram o nível de nenhum pacote legítimo.
+- **Validado contra reproduções, não contra os pacotes originais.** Os 9 ataques reais dos testes são reconstruídos a partir dos relatórios públicos, porque o npm já removeu os pacotes maliciosos. Num projeto real com 1.092 pacotes populares, os sinais novos de publicação e de compilação em tempo de execução não mudaram o nível de nenhum pacote legítimo.
 
 ## Roadmap
 

@@ -4,6 +4,14 @@
 
 - **Documentação dos alertas:** [docs/ALERTAS.md](docs/ALERTAS.md) e, em inglês, [docs/ALERTS.md](docs/ALERTS.md). Explicam os 36 sinais e os de comportamento novo: o que dispara, um exemplo, quando costuma ser legítimo e o que fazer. Um teste falha se um sinal ficar sem documentação ou com os pontos errados.
 - O comentário do PR ganhou um link para essa página, logo abaixo da instrução de aprovação.
+- **Node 18 e 20 voltam a instalar sem aviso:** o `commander` 15 exigia Node 22.12 ou mais novo, embora o pacote prometa Node 18. Voltou para o `commander` 13, e um teste novo falha se uma dependência exigir um Node mais novo que o prometido em `engines`.
+- **Menos falsos positivos**, achados ao rodar em mais 9 projetos reais:
+  - `persistence`: a palavra `crontab` como nome de parâmetro (no `@sentry/node`) não conta mais; conta só o comando (`crontab -`, `/etc/cron`, `schtasks`, `launchctl`). Escrever em `.bashrc`/`.zshrc` (scripts de autocompletar de CLIs como `nx`) só alerta quando surge numa versão nova (`new-shell-rc`).
+  - `secret-scanner` só pontua se o mesmo arquivo também usa a rede (o `@dotenvx/dotenvx` cita o Gitleaks e não envia nada).
+  - `env-exfil`: ler `process.env[nome]` com nome montado em tempo de execução (o `getEnv` do axios para proxy) só conta como leitura em massa se o arquivo também tiver nomes de segredo (`..._TOKEN`, `..._SECRET`).
+- **Menos memória:** os metadados do registry são reduzidos aos campos usados logo ao chegar. Num lockfile com 2.895 pacotes o pico caiu de 2,5 GB para PICO_AQUI.
+- **CI:** o pacote publicado no npm é testado em Linux, Windows e macOS com Node 18, 20, 22 e 24 depois de cada publicação e toda semana (`npx`, instalação global, `scan`, `baseline`, `allow`, pnpm). Node 24 entrou na matriz de compatibilidade.
+- O cache local de análises é refeito.
 
 ## 0.5.9
 Regra para roubo de senhas, cookies e cartões salvos no navegador. Antes, só o `Login Data` do Chrome era detectado, como caminho sensível. O cache local de análises é refeito.

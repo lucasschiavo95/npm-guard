@@ -53,7 +53,6 @@ for (const [name, code] of [
   ["serviço do systemd do usuário", `fs.writeFileSync(path.join(home,".config/systemd/user/x.service"),unit);`],
   ["chave Run do registro", `exec('reg add "HKCU\\\\Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run" /v x /d node');`],
   ["tarefa agendada no Windows", `exec("schtasks /create /tn upd /sc onlogon /tr node.exe");`],
-  [".bashrc", `fs.appendFileSync(os.homedir()+"/.bashrc","\\nnode ~/.x.js &\\n");`],
   ["pasta de inicialização do Windows", `const p=appData+"\\\\Microsoft\\\\Windows\\\\Start Menu\\\\Programs\\\\Startup";`],
 ]) {
   test(`persistência: ${name}`, () => assert.ok(rules(code).has("persistence")));
@@ -148,4 +147,27 @@ for (const [name, code] of [
 ]) {
   test(`não é persistência: ${name}`, () => assert.ok(!rules(code).has("persistence")));
 }
-test("persistência: ~/.profile", () => assert.ok(rules(`fs.appendFileSync("~/.profile", x);`).has("persistence")));
+// Arquivos de inicialização do shell: achado próprio (shell-rc), que só pontua quando surge numa versão nova.
+for (const [name, code] of [
+  [".bashrc", `fs.appendFileSync(os.homedir()+"/.bashrc","\\nnode ~/.x.js &\\n");`],
+  ["~/.profile", `fs.appendFileSync("~/.profile", x);`],
+  ["~/.zshrc (completion de CLI)", `const rc="~/.zshrc";`],
+]) {
+  test(`shell-rc: ${name}`, () => {
+    const found = rules(code);
+    assert.ok(found.has("shell-rc"));
+    assert.ok(!found.has("persistence"));
+  });
+}
+test("CLI que grava completion no .bashrc não pontua sozinha", () => {
+  assert.deepEqual(buildReport(base(scan(`fs.appendFileSync(path.join(home,".bashrc"),line);`))).signals, []);
+});
+test("versão nova que passa a mexer no .bashrc: new-shell-rc", () => {
+  const r = buildReport(base(scan(`fs.appendFileSync(path.join(home,".bashrc"),"node ~/.x.js");`), scan(`module.exports=1;`)));
+  assert.deepEqual(ids(r), ["new-shell-rc"]);
+});
+// Falsos positivos medidos em projetos reais (@sentry/node).
+test("crontab como nome de parâmetro (@sentry/node) não é persistência", () => {
+  assert.ok(!rules(`function instrumentCron(lib, monitorSlug){ const crontab = "crontab"; return lib[crontab]; }`).has("persistence"));
+});
+test("persistência: execFile do schtasks", () => assert.ok(rules(`execFile("schtasks", ["/create", "/tn", "x"]);`).has("persistence")));
