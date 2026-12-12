@@ -51,6 +51,11 @@ const SIGNALS = {
   },
   "code-load": { points: 10, reason: () => t("Compila e executa código em tempo de execução (vm / module._compile)", "Compiles and runs code at runtime (vm / module._compile)") },
   "sensitive-path": { points: 25, reason: () => t("Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)", "References sensitive files (.ssh, .npmrc, .aws…)") },
+  "browser-credentials": {
+    points: 30,
+    reason: () => t("Lê senhas, cookies ou cartões salvos no navegador, ou a chave que os decifra (Login Data, logins.json, Keychain, DPAPI…)",
+      "Reads passwords, cookies or cards saved in the browser, or the key that decrypts them (Login Data, logins.json, Keychain, DPAPI…)"),
+  },
   "wallet-path": {
     points: 30,
     reason: () => t("Referencia dados de carteiras de criptomoedas (extensões de navegador, Exodus, Electrum, keystore…)",
@@ -119,7 +124,7 @@ const SIGNALS = {
 } as const;
 
 /** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
-const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "wallet-path", "persistence", "npm-publish", "obfuscation"] as const;
+const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "browser-credentials", "wallet-path", "persistence", "npm-publish", "obfuscation"] as const;
 const NEW_BEHAVIOR_POINTS = 30;
 const newBehaviorReason = (version: string, r: string) =>
   t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
@@ -290,6 +295,7 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("eval"))) add("eval", count(cur, "eval"));
   if (!has(cur, "eval") && fresh(rule("code-load"))) add("code-load");
   if (fresh(rule("sensitive-path"))) add("sensitive-path");
+  if (fresh(rule("browser-credentials"))) add("browser-credentials");
   if (fresh(rule("wallet-path"))) add("wallet-path");
   if (fresh(rule("persistence"))) add("persistence");
   if (fresh(rule("obfuscation"))) add("obfuscation");
