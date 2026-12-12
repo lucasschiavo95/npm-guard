@@ -41,7 +41,7 @@ function ourView(tgz) {
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const tarballOf = async (name) => {
-  const meta = await (await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}/latest`)).json();
+  const meta = await (await fetch(`https://registry.npmjs.org/${name.replace(/\//g, "%2f")}/latest`)).json();
   return Buffer.from(await (await fetch(meta.dist.tarball)).arrayBuffer());
 };
 
