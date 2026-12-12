@@ -97,7 +97,8 @@ withLockOptions(program.command("scan [lockfile]"))
     const failLevel = o.failOn ? parseLevel(o.failOn) : null;
     if (minLevel < 0) badLevel("--min", o.min, true);
     if (failLevel !== null && failLevel < 1) badLevel("--fail-on", o.failOn!, false);
-    const showProgress = !o.json && !o.markdown && !process.env.CI;
+    // Só num terminal: num pipe ou arquivo (npm-guard scan | tee log), o "\r" não apaga a linha e o progresso vira uma linha enorme.
+    const showProgress = !o.json && !o.markdown && !process.env.CI && !!process.stderr.isTTY;
     try {
       const result = await scanLockfile(file, {
         ...lockScanOptions(o),
