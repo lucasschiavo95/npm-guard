@@ -2,6 +2,9 @@
 
 ## Não publicado
 
+## 0.5.2
+Correções de segurança: fecha formas de carregar `child_process` e módulos de rede sem que o analisador visse, compara o provenance da primeira versão de uma major nova e avisa quando um PR troca o registry. Quem usa a 0.5.1 deve atualizar.
+
 - **Segurança:** `child_process` e módulos de rede carregados sem escrever `require("…")` passavam sem alerta: `process.getBuiltinModule("child_process")` (Node 22.3+), `createRequire(import.meta.url)("child_process")`, `require` guardado com outro nome (`const r = require`), `require.call`/`require.apply`, template com texto fixo (`` `child_${"process"}` ``) e `process.binding("spawn_sync")`. Agora contam como `require`.
 - `new Worker(código, { eval: true })` conta como `eval`, e `globalThis.process.env` como `process.env`.
 - **Segurança:** a primeira versão de uma major nova não era comparada com nenhuma anterior para o selo de provenance: bastava publicar uma `2.0.0` com a conta roubada para não haver alerta. Agora ela compara com a versão anterior, de qualquer linha.
