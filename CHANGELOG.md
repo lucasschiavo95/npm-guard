@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.15
 
 - **`package-lock.json` sem `resolved`** (npm com `omit-lockfile-registry-resolved`, como no repositório do próprio npm): essas dependências eram puladas como "sem URL de origem". O npm as instala do registry configurado, então agora são analisadas a partir do npm; fora do npm, aparecem como pacote privado. No lockfile do npm/cli, de 252 para 782 pacotes analisados.
 
