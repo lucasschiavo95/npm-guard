@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- O progresso (`analisando 12/198`) só aparece num terminal. Com a saída redirecionada (`npm-guard scan | tee log`, `> arquivo`) ele virava uma linha enorme no log.
+
 ## 0.5.11
 Regras novas tiradas de 721 amostras reais de malware do npm ([acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset), 2024 a 2026), analisadas só como texto. O cache local de análises é refeito.
 
