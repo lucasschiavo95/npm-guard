@@ -68,8 +68,14 @@ jobs:
       - name: npx --version
         working-directory: ${{ runner.temp }}/app
         run: |
-          got="$(npx -y "$PKG" --version)"
-          want="$(npm view "$PKG" version)"
+          # O registry do npm demora a propagar uma versão nova entre servidores: o `npm view` da espera pode
+          # vê-la e o `npx` logo depois, não (ETARGET). Tenta de novo; depois disso ela fica no cache do npx.
+          for i in $(seq 1 10); do
+            got="$(npx -y --prefer-online "$PKG" --version 2>/dev/null || true)"
+            [ -n "$got" ] && break
+            echo "npx ainda não achou $PKG (tentativa $i)"; sleep 15
+          done
+          want="$(npm view "$PKG" version --prefer-online)"
           echo "npx: $got / npm: $want"
           test "$got" = "$want"
 
