@@ -100,8 +100,8 @@ export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry
 
 /** Analisa uma entrada (ou reaproveita o cache) e aplica a allowlist. Erros ficam na própria entrada. */
 async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: boolean): Promise<void> {
-  // A integridade do lockfile entra na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
-  const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
+  // A integridade e a URL do lockfile entram na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
+  const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
   const hit = cache.reports[key];
   const fresh = hit && Date.now() - hit.at < cacheTtlMs;
   // Um pacote atualizado precisa do diff; só reaproveita o cache se ele já foi comparado com a mesma versão.
@@ -114,6 +114,7 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
       e.report = await scanPackage(`${e.dep.name}@${e.dep.version}`, {
         metadataOnly: e.dep.platformSpecific,
         lockIntegrity: e.dep.integrity,
+        lockResolved: e.dep.resolved,
         diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
       });
       e.report.findings = e.report.findings.slice(0, LIMITS.storedFindings);

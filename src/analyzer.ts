@@ -140,6 +140,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
 
   const parsed = parse(file.content);
   if ("error" in parsed) {
+    // Arquivo lido só porque o Node poderia carregá-lo (ex.: um .ts num `exports`): se nem é JavaScript, não roda.
+    if (parsed.error === "syntax" && file.loose) return [];
     // "unparseable" sozinho não pontua (Flow e JSX em .js são legítimos); o que o texto mostra, sim.
     findings.push({ rule: parsed.error === "depth" ? "too-deep" : "unparseable", file: file.path });
     return findings.concat(textFindings(file));

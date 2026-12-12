@@ -34,6 +34,7 @@ node dist/cli.js scan package-lock.json
 - **Mensagens nos dois idiomas**: todo texto para o usuário passa por `t("português", "english")` (`src/i18n.ts`).
 - **Mudanças de comportamento entram no [CHANGELOG.md](CHANGELOG.md)**, na seção "Não publicado".
 - **Pesos e motivos dos sinais ficam na tabela `SIGNALS` de `src/score.ts`**; `buildReport` só decide quando cada sinal entra. Mudou um peso? Atualize também a tabela de pontuação do README.
+- **O leitor de tar (`src/tarball.ts`) tem de ler o que o npm instala.** Mexeu nele? Rode o teste diferencial contra o tar do npm: `npm run build && npm install --no-save tar@7 && node scripts/compare-tar.mjs lodash express` (deve terminar com 0 diferenças).
 - Mudou uma regra de detecção ou um peso? Aumente `RULES_VERSION` em `src/cache.ts` para invalidar os resultados em cache.
 - **Quanto cada saída mostra** (motivos por pacote, ocorrências, tamanho do comentário de PR…) fica em `LIMITS`, em `src/summary.ts`; o que terminal, Markdown e SARIF listam vem de `summarize()`, para as três concordarem.
 - O compilador roda com verificações extras (`noUnusedLocals`, `noImplicitReturns`…): `npm test` falha se sobrar variável ou parâmetro sem uso.
@@ -56,4 +57,4 @@ Thanks for your interest! Issues and pull requests are welcome, in English or Po
 
 Development: Node.js 18+, then `npm install` and `npm test`.
 
-Project rules: never execute analyzed code (read and parse only), keep runtime dependencies minimal, add a test for every rule (one case that should alert and one similar legitimate case that should not), keep malware fixtures synthetic and inert, write user-facing text with `t(pt, en)`, and record behavior changes in the CHANGELOG.
+Project rules: never execute analyzed code (read and parse only), keep runtime dependencies minimal, add a test for every rule (one case that should alert and one similar legitimate case that should not), keep malware fixtures synthetic and inert, write user-facing text with `t(pt, en)`, record behavior changes in the CHANGELOG, and after changing the tar reader run `node scripts/compare-tar.mjs` (it needs `npm install --no-save tar@7`) to check it still reads what npm installs.
