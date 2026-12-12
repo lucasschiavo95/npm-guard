@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.13
 
 O cache local de análises é refeito; as versões vistas em cada lockfile (base do diff) são mantidas.
 
