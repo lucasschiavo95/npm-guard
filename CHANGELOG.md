@@ -1,6 +1,7 @@
 # Changelog
 
-## Não publicado
+## 0.5.10
+Correções achadas ao rodar em mais projetos reais e no pacote publicado em Windows, macOS e Linux. O cache local de análises é refeito.
 
 - **Documentação dos alertas:** [docs/ALERTAS.md](docs/ALERTAS.md) e, em inglês, [docs/ALERTS.md](docs/ALERTS.md). Explicam os 36 sinais e os de comportamento novo: o que dispara, um exemplo, quando costuma ser legítimo e o que fazer. Um teste falha se um sinal ficar sem documentação ou com os pontos errados.
 - O comentário do PR ganhou um link para essa página, logo abaixo da instrução de aprovação.
@@ -11,7 +12,6 @@
   - `env-exfil`: ler `process.env[nome]` com nome montado em tempo de execução (o `getEnv` do axios para proxy) só conta como leitura em massa se o arquivo também tiver nomes de segredo (`..._TOKEN`, `..._SECRET`).
 - **Menos memória:** os metadados do registry são reduzidos aos campos usados logo ao chegar. Num lockfile com 2.895 pacotes o pico caiu de 2,5 GB para PICO_AQUI.
 - **CI:** o pacote publicado no npm é testado em Linux, Windows e macOS com Node 18, 20, 22 e 24 depois de cada publicação e toda semana (`npx`, instalação global, `scan`, `baseline`, `allow`, pnpm). Node 24 entrou na matriz de compatibilidade.
-- O cache local de análises é refeito.
 
 ## 0.5.9
 Regra para roubo de senhas, cookies e cartões salvos no navegador. Antes, só o `Login Data` do Chrome era detectado, como caminho sensível. O cache local de análises é refeito.
