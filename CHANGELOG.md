@@ -2,6 +2,9 @@
 
 ## Não publicado
 
+## 0.5.3
+Correções de segurança: o `pnpm-lock.yaml` do pnpm 10+ (com mais de um documento YAML) era lido só em parte, e deixava de fora as dependências do projeto. Também detecta o construtor de funções, as bibliotecas de HTTP e o `npx` na instalação. Quem usa a 0.5.2 deve atualizar.
+
 - **Segurança:** `pnpm-lock.yaml` com mais de um documento YAML (o pnpm 10+ grava o próprio pnpm e as `configDependencies` num primeiro documento, separado por `---`) só tinha o primeiro documento lido. No lockfile do Vite, eram 17 de 1.217 pacotes: as dependências do projeto não eram analisadas, nem as que um PR adicionasse. Agora todos os documentos são lidos.
 - Dependência do pnpm que é uma pasta do próprio repositório (`file:./pacote`, `{directory: …}`) não aparece mais como "fora do registry": é código que está no PR, como o `link` do npm.
 - No modo `--base` (PR), a lista de dependências não analisadas mostra só as que o PR trouxe; as que já estavam na base (um patch do yarn, por exemplo) apareciam em todo PR.
