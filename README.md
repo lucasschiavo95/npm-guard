@@ -257,7 +257,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | O script de instalação executa um arquivo ilegível (binário, cifrado, grande ou aninhado demais) | 25 |
 | Arquivo JS grande demais para analisar (novo ou alterado desde a versão anterior) | 20 |
 | `child_process` | 20 |
-| Script de instalação que baixa ou executa comandos (`curl`, `wget`, `sh`…) | 20 |
+| Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`…) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Publicada por uma conta que nunca tinha publicado o pacote (sem provenance) | 15 |

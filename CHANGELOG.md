@@ -2,6 +2,10 @@
 
 ## Não publicado
 
+- **Segurança:** o construtor de funções alcançado sem escrever `Function` não contava como `eval`: `(function(){}).constructor("…")()`, `[].constructor.constructor("…")` e o `AsyncFunction` de `Object.getPrototypeOf(async function(){}).constructor`. Agora conta, também quando guardado num nome.
+- **Segurança:** bibliotecas de HTTP (`axios`, `node-fetch`, `got`, `request`, `superagent`, `needle`, `cross-fetch`, `isomorphic-fetch`, `phin`, `ky`, `socket.io-client`) não contavam como rede, e `axios.post(url, process.env)` não dava `env-exfil`. Agora contam como os módulos de rede do Node.
+- **Segurança:** script de instalação que roda `npx`, `bunx`, `pnpm dlx`, `yarn dlx`, `npm exec` ou `npm install` baixa e executa pacotes que não estão no lockfile e não foram analisados. Agora conta como script perigoso.
+
 ## 0.5.2
 Correções de segurança: fecha formas de carregar `child_process` e módulos de rede sem que o analisador visse, compara o provenance da primeira versão de uma major nova e avisa quando um PR troca o registry. Quem usa a 0.5.1 deve atualizar.
 

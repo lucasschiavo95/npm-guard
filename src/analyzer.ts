@@ -5,7 +5,9 @@ import type { SourceFile } from "./tarball.js";
 import { t } from "./i18n.js";
 
 const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
-const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises"]);
+/** Bibliotecas de HTTP mais usadas: um `require("axios")` faz o mesmo que um `require("https")`. */
+const NETWORK_LIBS = ["axios", "node-fetch", "got", "request", "superagent", "needle", "cross-fetch", "isomorphic-fetch", "phin", "ky", "socket.io-client"];
+const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises", ...NETWORK_LIBS]);
 const EXEC_MODULES = new Set(["child_process", "node:child_process"]);
 // Só conta como "arquivo sensível" quando a string é um CAMINHO (ou um nome de arquivo inteiro), não prosa ou URL
 // que apenas contém o texto (ex.: "docs.aws.amazon.com", "Loads variables from .env file").
@@ -56,8 +58,8 @@ function parse(code: string): Parsed {
  */
 const TEXT_RULES: [rule: string, re: RegExp][] = [
   ["child_process", /\bchild_process\b/],
-  ["network", /(\brequire\s*\(|\bimport\s*\(|\bgetBuiltinModule\s*\(|\bfrom)\s*['"`](node:)?(net|http|https|http2|dns|dgram|tls|undici|ws)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
-  ["eval", /\beval\s*\(|\bnew\s+Function\s*\(|\bnew\s+module\.constructor\b/],
+  ["network", /(\brequire\s*\(|\bimport\s*\(|\bgetBuiltinModule\s*\(|\bfrom)\s*['"`](node:)?(net|http|https|http2|dns|dgram|tls|undici|ws|axios|node-fetch|got|request|superagent|needle|cross-fetch|isomorphic-fetch|phin|ky|socket\.io-client)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
+  ["eval", /\beval\s*\(|\bnew\s+Function\s*\(|\bnew\s+module\.constructor\b|\.constructor\.constructor\s*\(|\}\s*\)\.constructor\s*\(/],
   ["code-load", /\.(_compile|runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+vm\.Script\b/],
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
 ];
@@ -159,8 +161,22 @@ function isLoader(n: acorn.AnyNode, aliases: Set<string>): boolean {
   return isRequireRef(n) || isGetBuiltin(n) || isCreateRequire(n) || (n.type === "Identifier" && aliases.has(n.name));
 }
 
-/** Nomes que guardam um carregador: `const r = require`, `const load = createRequire(import.meta.url)`… */
-function loaderAliases(ast: acorn.Node): Set<string> {
+/**
+ * O construtor de funções alcançado sem escrever `Function`: `(function(){}).constructor`, `[].constructor.constructor`,
+ * `Object.getPrototypeOf(async function(){}).constructor` (AsyncFunction). Chamado com um texto, é um `eval`.
+ */
+function isFunctionCtor(n: acorn.AnyNode, aliases: Set<string>): boolean {
+  if (n.type === "Identifier") return aliases.has(n.name);
+  if (n.type !== "MemberExpression" || propName(n) !== "constructor") return false;
+  const o = n.object;
+  const fnLiteral = (x: acorn.AnyNode | undefined) => x?.type === "FunctionExpression" || x?.type === "ArrowFunctionExpression";
+  return fnLiteral(o) || (o.type === "MemberExpression" && propName(o) === "constructor") ||
+    (o.type === "CallExpression" && calleeName(o.callee) === "getPrototypeOf" && fnLiteral(o.arguments[0] as acorn.AnyNode));
+}
+
+/** Nomes que guardam uma referência: `const r = require`, `const load = createRequire(import.meta.url)`,
+ *  `const AF = (async () => {}).constructor`… */
+function aliasesOf(ast: acorn.Node, isRef: (n: acorn.AnyNode, aliases: Set<string>) => boolean): Set<string> {
   const aliases = new Set<string>();
   // Repete até estabilizar: `const a = require; const b = a;` em qualquer ordem no arquivo.
   for (let size = -1; size !== aliases.size; ) {
@@ -168,11 +184,11 @@ function loaderAliases(ast: acorn.Node): Set<string> {
     walk.simple(ast, {
       VariableDeclarator(n) {
         const d = n as acorn.VariableDeclarator;
-        if (d.id.type === "Identifier" && d.init && isLoader(d.init, aliases)) aliases.add(d.id.name);
+        if (d.id.type === "Identifier" && d.init && isRef(d.init as acorn.AnyNode, aliases)) aliases.add(d.id.name);
       },
       AssignmentExpression(n) {
         const a = n as acorn.AssignmentExpression;
-        if (a.left.type === "Identifier" && isLoader(a.right, aliases)) aliases.add(a.left.name);
+        if (a.left.type === "Identifier" && isRef(a.right as acorn.AnyNode, aliases)) aliases.add(a.left.name);
       },
     });
   }
@@ -210,8 +226,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
   }
   const ast = parsed.ast;
   let aliases: Set<string>;
+  let ctors: Set<string>;
   try {
-    aliases = loaderAliases(ast);
+    aliases = aliasesOf(ast, isLoader);
+    ctors = aliasesOf(ast, isFunctionCtor);
   } catch (e) {
     if (!tooDeep(e)) throw e;
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
@@ -239,6 +257,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           }
           if (isGlobalRef(callee, "eval")) add("eval", node);
           if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
+          if (isFunctionCtor(callee, ctors)) add("eval", node, "Function() via .constructor");
           if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
           // Compilar código em tempo de execução por outras portas: m._compile(src), vm.runInThisContext…
           // Carregadores legítimos (jiti, pirates, babel/register) fazem isso; vale menos que eval.
@@ -273,6 +292,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         case "NewExpression":
           if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
+          if (isFunctionCtor(node.callee, ctors)) add("eval", node, "new Function() via .constructor");
           if (node.callee.type === "MemberExpression" && propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
           // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
           if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
