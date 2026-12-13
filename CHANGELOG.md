@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **`check --diff` compara com a versão da mesma linha**: a versão anterior era a publicada logo antes, por data. Num pacote que mantém duas linhas, uma correção da linha antiga era comparada com a linha nova: `check debug@2.6.9 --diff` comparava com a 3.0.1, publicada um mês antes, e dava ALTO 65. Agora a comparação é com a maior versão menor que ela entre as publicadas antes (a 2.6.8), e a versão final é comparada com a última prévia dela (2.0.0 com 2.0.0-rc.2). O `scan` do lockfile não era afetado: ele compara com a versão que estava no lockfile.
+
 ## 0.5.23
 
 - **Domínio novo numa biblioteca que já usava rede** (`new-endpoint`, 40 pontos): o backdoor do `xrpl` (2025) e do `@solana/web3.js` (2024) só acrescentou um `fetch("https://…")` para um domínio criado dias antes, levando a chave privada, e dava BAIXO. Agora o endereço escrito numa chamada de rede (`fetch`, `axios`, `https.request`, `WebSocket`…) entra no diff: um domínio que a versão anterior não chamava dá MÉDIO, e ALTO contando a idade da versão. Subdomínios do mesmo domínio, `localhost`, a rede local e `example.com` não contam.

@@ -130,11 +130,15 @@ export function versionsByDate(p: Packument): string[] {
     .sort((a, b) => at(a) - at(b));
 }
 
-/** Versão publicada imediatamente antes de `version`, pela ordem de publicação. */
+/** A versão de onde se atualizaria para `version`: a maior menor que ela, entre as publicadas antes dela. */
 export function previousVersion(p: Packument, version: string): string | null {
   const ordered = versionsByDate(p);
   const i = ordered.indexOf(version);
-  return i > 0 ? ordered[i - 1] : null;
+  if (i <= 0) return null;
+  // De onde se atualizaria para esta: a maior versão menor que ela, entre as publicadas antes. Por data apenas, um
+  // patch de uma linha antiga (debug 2.6.9, em 2017) seria comparado com a 3.0.1 de outra linha, publicada um mês antes.
+  // A 2.0.0 é comparada com a 2.0.0-rc.3, se houver: só o que mudou desde a última prévia pontua.
+  return ordered.slice(0, i).filter((v) => compareVersions(v, version) < 0).sort(compareVersions).at(-1) ?? null;
 }
 
 /** Compara versões semver (suficiente para escolher "a maior"), inclusive pré-releases: beta.9 < beta.10 < (final). */
