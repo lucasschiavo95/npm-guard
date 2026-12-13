@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.24
 
 - **O npm-guard não se acusa mais**: instalado como dependência de um projeto, a v0.5.23 dava ALTO 100 a si mesma e reprovava o PR. O motivo de dois alertas citava `toJSON(secrets)` e `webhook.site`, que são o que as regras procuram, e a lista de extensões de carteira deixava um ID sozinho num pedaço do texto. Os textos mudaram (as regras, não), e um teste novo analisa o próprio pacote a cada build.
 - **`check --diff` compara com a versão da mesma linha**: a versão anterior era a publicada logo antes, por data. Num pacote que mantém duas linhas, uma correção da linha antiga era comparada com a linha nova: `check debug@2.6.9 --diff` comparava com a 3.0.1, publicada um mês antes, e dava ALTO 65. Agora a comparação é com a maior versão menor que ela entre as publicadas antes (a 2.6.8), e a versão final é comparada com a última prévia dela (2.0.0 com 2.0.0-rc.2). O `scan` do lockfile não era afetado: ele compara com a versão que estava no lockfile.
