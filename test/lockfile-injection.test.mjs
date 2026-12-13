@@ -79,6 +79,14 @@ test("PR troca o resolved por outro tarball do próprio registry: a dependência
   assert.equal(r2.entries[0].report.level, "ALTO");
 });
 
+test("lockfile antigo com integridade sha1 não acusa adulteração; sha512 diferente da publicada, sim", async () => {
+  const sha1 = lock({ lodash: { integrity: "sha1-hX/Kv8M5fSYluCKCYuhqp6ARsF0=" } });
+  const r = await scanLockfile(sha1.file, opts());
+  assert.ok(!r.entries[0].report.signals.some((s) => s.id === "lock-mismatch"), r.entries[0].report.signals.map((s) => s.id).join());
+  const bad = lock({ lodash: { integrity: "sha1-hX/Kv8M5fSYluCKCYuhqp6ARsF0= " + reg.integrity("lodash-evil", "1.0.0") } });
+  assert.ok((await scanLockfile(bad.file, opts())).entries[0].report.signals.some((s) => s.id === "lock-mismatch"));
+});
+
 test("tirar o resolved e a integridade (omit-lockfile-registry-resolved) ou trocar o host do espelho não é origem alterada", async () => {
   const { classify, markChangedSources } = await import("../dist/scan-lock.js");
   const dep = (extra) => ({ name: "a", version: "1.0.0", dev: false, platformSpecific: false, ...extra });

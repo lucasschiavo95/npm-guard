@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **Falso "lockfile adulterado" em `package-lock.json` antigo**: lockfiles do npm 5/6 guardam a integridade em sha1 (o `shasum`), e o registry publica sha512 até para as versões antigas. A comparação dava **ALTO 50** que a allowlist não silencia (ex.: `minimist@0.0.8` com o sha1 legítimo). Agora, como já era no yarn, no pnpm e no bun, só a sha512 do lockfile é comparada. A URL do lockfile continua sendo conferida com a publicada.
+
 ## 0.5.18
 
 - **Comentário do PR em monorepo**: com um job por lockfile (`matrix` com a entrada `lockfile`), todos os jobs usavam o mesmo comentário, e o último a terminar sobrescrevia os outros. No teste de ponta a ponta, o PR ficou com "✅ Nenhuma dependência pede atenção" do `apps/web` enquanto o job do `apps/api` reprovava com ALTO. Agora cada lockfile de subpasta tem o seu comentário, com o caminho no título; o da raiz continua no comentário de sempre. O README mostra como configurar um monorepo.

@@ -126,12 +126,14 @@ function parseNpmLock(text: string): ParsedLock {
       // No lockfile v1, git e pasta local vêm sem `resolved` e com a origem no `version`: esses continuam de fora.
       if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/.test(v.version))
         return c.skip(name, v.version, outside(v.version), v.version);
-      return c.add({ name, version: v.version, integrity: v.integrity, dev: v.dev === true,
+      return c.add({ name, version: v.version, integrity: sha512(v.integrity), dev: v.dev === true,
         platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu), mirror: true });
     }
     const mirror = !resolved.startsWith(REGISTRY_PREFIX);
     if (mirror && !viaMirror(resolved, name, v.version, v.integrity)) return c.skip(name, v.version, outside(resolved), resolved);
-    c.add({ name, version: v.version, integrity: v.integrity, resolved, dev: v.dev === true,
+    // Como no yarn e no pnpm, só o sha512: lockfiles antigos guardam sha1 (o `shasum`), e o registry publica
+    // sha512 até para as versões antigas, então comparar os dois daria "lockfile adulterado" falso.
+    c.add({ name, version: v.version, integrity: sha512(v.integrity), resolved, dev: v.dev === true,
       platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu), ...(mirror ? { mirror } : {}) });
   };
 

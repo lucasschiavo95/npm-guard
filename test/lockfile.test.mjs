@@ -78,6 +78,17 @@ test("mesma versão em vários lugares da árvore: uma entrada, dev só se todas
   assert.equal(deps[0].dev, false);
 });
 
+test("integridade sha1 de lockfile antigo não é comparada; de várias, vale a sha512", () => {
+  const sha1 = "sha1-hX/Kv8M5fSYluCKCYuhqp6ARsF0=";
+  const v1 = parseLockfile(write({ lockfileVersion: 1, dependencies: {
+    minimist: { version: "0.0.8", resolved: "https://registry.npmjs.org/minimist/-/minimist-0.0.8.tgz", integrity: sha1 } } }));
+  assert.equal(v1.deps[0].integrity, undefined, "o registry publica sha512 até para a 0.0.8: comparar com sha1 acusaria adulteração falsa");
+  const v3 = parseLockfile(write({ lockfileVersion: 3, packages: { "": {},
+    ...lockEntry("a", "1.0.0", { integrity: `${sha1} sha512-abc` }),
+    ...lockEntry("b", "1.0.0", { integrity: "sha512-def" }) } }));
+  assert.deepEqual(v3.deps.map((d) => d.integrity), ["sha512-abc", "sha512-def"]);
+});
+
 test("lockfile v1 (árvore aninhada)", () => {
   const lock = {
     lockfileVersion: 1,
