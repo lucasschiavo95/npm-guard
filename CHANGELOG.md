@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.21
 
 - **Dependência nova de pacote estabelecido**: adicionar `vite`, `next`, `prisma` ou `playwright` a um projeto dava ALTO pelo que essas ferramentas sempre fizeram (processos, rede, eval). Agora uma dependência nova (ou do primeiro scan) de um pacote com mais de 100 mil downloads por semana e mais de um ano é comparada com uma versão do próprio pacote publicada pelo menos 14 dias antes: só pontua o que esta versão trouxe, como numa atualização. Os 14 dias garantem que uma versão maliciosa nunca sirva de referência para outra da mesma leva. O comentário do PR e o terminal mostram com qual versão comparou; o `check` sem `--diff` faz o mesmo. Nos pacotes legítimos, dependência nova em ALTO caiu de 32 para 3 (de 563); nas bibliotecas comprometidas da Datadog, no pior caso (todas tratadas como estabelecidas), ALTO de 207 para 206, e 217 antes e depois com `min-age: 3`.
 - **Downloads consultados em lote**: a API de downloads do npm limita o número de requisições, e uma resposta que falhava mudava o resultado. O scan agora pergunta por até 128 pacotes sem escopo de uma vez, e uma só vez por pacote em cada execução.
