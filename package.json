@@ -1,7 +1,7 @@
 {
   "name": "@lucasschiavo95/npm-guard",
   "version": "0.5.20",
-  "description": "Detecta sinais de malware em pacotes npm e comenta nos PRs só o que as dependências mudaram",
+  "description": "Detecta pacotes npm maliciosos antes de chegarem ao projeto: análise estática, diff entre versões, malware conhecido (OSV), quarentena de versões novas, integridade do lockfile, provenance e typosquatting. CLI e GitHub Action para npm, pnpm, yarn e bun",
   "keywords": [
     "npm",
     "security",
@@ -13,6 +13,8 @@
     "yarn",
     "pnpm",
     "typosquatting",
+    "osv",
+    "bun",
     "sarif",
     "github-action",
     "cli"
