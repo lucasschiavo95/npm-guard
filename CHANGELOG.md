@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.22
 
 - **Downloads que travam no meio são repetidos**: o limite de tempo valia também para a leitura do corpo da resposta, mas a leitura acontecia fora das novas tentativas, então um tarball ou packument grande que travava no meio do download falhava de vez (`nx`, `@prisma/client`). Agora o pedido inteiro, leitura incluída, é repetido, com até 3 minutos por tentativa para tarballs e packuments.
 - **Workflow de pacotes legítimos mais estável**: antes de reprovar, o que subiu de nível é analisado mais uma vez. Uma falha de rede passageira não se repete; uma mudança de regra, sim.
