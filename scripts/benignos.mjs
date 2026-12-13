@@ -138,9 +138,22 @@ if (flag("--rebase")) {
   process.exit(0);
 }
 
-if (opt("--salvar")) writeFileSync(opt("--salvar"), JSON.stringify({ gerado: base.gerado, fonte: base.fonte, resumo: summarize(rows), pacotes: rows }, null, 1) + "\n");
-
 const before = new Map(base.pacotes.map((r) => [`${r.name}@${r.version}`, r]));
+const rose = (r) => {
+  const b = before.get(`${r.name}@${r.version}`);
+  return !r.error && b && !b.error && CENARIOS.some((c) => r[c] && b[c] && RANK[r[c].level] > RANK[b[c].level]);
+};
+// Uma falha de rede passageira (downloads que não vieram, tarball que estourou o tempo) pode subir um pacote de
+// nível; uma mudança de regra sobe sempre. Antes de reprovar, o que subiu é analisado mais uma vez.
+const again = rows.filter(rose);
+if (again.length) {
+  const second = new Map((await mapLimit(again, 4, scanOne)).map((r) => [`${r.name}@${r.version}`, r]));
+  for (let i = 0; i < rows.length; i++) {
+    const r2 = second.get(`${rows[i].name}@${rows[i].version}`);
+    if (r2 && !rose(r2)) rows[i] = r2;
+  }
+}
+
 const piores = [], melhores = [], novosErros = [];
 for (const r of rows) {
   const b = before.get(`${r.name}@${r.version}`);
@@ -153,6 +166,7 @@ for (const r of rows) {
     if (d > 0) piores.push(line); else if (d < 0) melhores.push(line);
   }
 }
+if (opt("--salvar")) writeFileSync(opt("--salvar"), JSON.stringify({ gerado: base.gerado, fonte: base.fonte, resumo: summarize(rows), pacotes: rows }, null, 1) + "\n");
 const now = summarize(rows);
 const fmt = (s) => CENARIOS.map((c) => `${c}: ALTO ${s[c].ALTO} · MÉDIO ${s[c]["MÉDIO"]} · BAIXO ${s[c].BAIXO}`).join("  |  ");
 if (flag("--json")) console.log(JSON.stringify({ base: base.resumo, agora: now, piores, melhores, novosErros }, null, 2));

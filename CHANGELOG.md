@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado
+
+- **Downloads que travam no meio são repetidos**: o limite de tempo valia também para a leitura do corpo da resposta, mas a leitura acontecia fora das novas tentativas, então um tarball ou packument grande que travava no meio do download falhava de vez (`nx`, `@prisma/client`). Agora o pedido inteiro, leitura incluída, é repetido, com até 3 minutos por tentativa para tarballs e packuments.
+- **Workflow de pacotes legítimos mais estável**: antes de reprovar, o que subiu de nível é analisado mais uma vez. Uma falha de rede passageira não se repete; uma mudança de regra, sim.
+- **README: provenance não prova legitimidade.** Das 219 bibliotecas comprometidas do acervo da Datadog, 20 (todas de 2026) saíram pelo CI do próprio projeto, com provenance. Um desconto para versões publicadas pelo mesmo repositório e workflow foi medido e descartado: tiraria de ALTO 7 dessas versões.
+
 ## 0.5.21
 
 - **Dependência nova de pacote estabelecido**: adicionar `vite`, `next`, `prisma` ou `playwright` a um projeto dava ALTO pelo que essas ferramentas sempre fizeram (processos, rede, eval). Agora uma dependência nova (ou do primeiro scan) de um pacote com mais de 100 mil downloads por semana e mais de um ano é comparada com uma versão do próprio pacote publicada pelo menos 14 dias antes: só pontua o que esta versão trouxe, como numa atualização. Os 14 dias garantem que uma versão maliciosa nunca sirva de referência para outra da mesma leva. O comentário do PR e o terminal mostram com qual versão comparou; o `check` sem `--diff` faz o mesmo. Nos pacotes legítimos, dependência nova em ALTO caiu de 32 para 3 (de 563); nas bibliotecas comprometidas da Datadog, no pior caso (todas tratadas como estabelecidas), ALTO de 207 para 206, e 217 antes e depois com `min-age: 3`.

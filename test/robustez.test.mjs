@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analyzeFile } from "../dist/analyzer.js";
 import { addAllow, isAllowed, loadConfig } from "../dist/config.js";
-import { fetchRetry } from "../dist/http.js";
+import { fetchBody, fetchRetry, FinalError } from "../dist/http.js";
 import { parseLockfile } from "../dist/lockfile.js";
 import { c, renderMarkdown, terminalSafe } from "../dist/report.js";
 import { classify, scanLockfile } from "../dist/scan-lock.js";
@@ -149,6 +149,35 @@ test("fetchRetry: repete em 5xx e devolve a resposta boa", async () => {
   try {
     const res = await fetchRetry("https://registry.npmjs.org/x", 3, 1000);
     assert.equal(res.status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("fetchBody: um download que trava no meio é repetido, inclusive a leitura do corpo", async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    // 1ª tentativa: o cabeçalho chega, o corpo quebra no meio; 2ª: tudo certo.
+    if (calls === 1) return new Response(new ReadableStream({ pull(c) { c.error(new Error("conexão caiu")); } }));
+    return new Response("conteúdo");
+  };
+  try {
+    assert.equal(await fetchBody("https://registry.npmjs.org/x", (r) => r.text(), 3, 1000), "conteúdo");
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("fetchBody: FinalError (404) não é repetido", async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response("", { status: 404 }); };
+  try {
+    await assert.rejects(fetchBody("https://registry.npmjs.org/x", async (r) => { if (!r.ok) throw new FinalError("404"); }, 3, 1000), FinalError);
+    assert.equal(calls, 1);
   } finally {
     globalThis.fetch = original;
   }

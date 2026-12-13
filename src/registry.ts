@@ -1,4 +1,4 @@
-import { fetchRetry } from "./http.js";
+import { fetchBody, fetchRetry, FinalError } from "./http.js";
 import { t } from "./i18n.js";
 
 const REGISTRY = "https://registry.npmjs.org";
@@ -50,7 +50,7 @@ function compact(p: Packument): Packument {
 }
 
 /** O pacote, ou a versão, não está no registry npm (num lockfile de mirror: pacote privado). */
-export class NotOnNpm extends Error {}
+export class NotOnNpm extends FinalError {}
 
 // Vários pacotes do lockfile compartilham o mesmo nome em versões diferentes:
 // guardamos a promessa para baixar cada packument uma única vez por execução.
@@ -59,12 +59,11 @@ const packumentCache = new Map<string, Promise<Packument>>();
 export function fetchPackument(name: string): Promise<Packument> {
   let p = packumentCache.get(name);
   if (!p) {
-    p = (async () => {
-      const res = await fetchRetry(`${REGISTRY}/${name.replace(/\//g, "%2f")}`);
+    p = fetchBody(`${REGISTRY}/${name.replace(/\//g, "%2f")}`, async (res) => {
       if (res.status === 404) throw new NotOnNpm(t(`Pacote "${name}" não existe no npm.`, `Package "${name}" does not exist on npm.`));
-      if (!res.ok) throw new Error(t(`Registry respondeu ${res.status} para ${name}`, `Registry answered ${res.status} for ${name}`));
+      if (!res.ok) throw new FinalError(t(`Registry respondeu ${res.status} para ${name}`, `Registry answered ${res.status} for ${name}`));
       return compact((await res.json()) as Packument);
-    })();
+    });
     packumentCache.set(name, p);
     p.catch(() => packumentCache.delete(name)); // não guarda falhas
   }

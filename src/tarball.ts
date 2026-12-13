@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { fetchRetry } from "./http.js";
+import { fetchBody, FinalError } from "./http.js";
 import * as zlib from "node:zlib";
 import { gunzipSync } from "node:zlib";
 import { t } from "./i18n.js";
@@ -25,10 +25,11 @@ const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_BYTES = 50 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 400 * 1024 * 1024;
 
-export async function downloadTarball(url: string): Promise<Buffer> {
-  const res = await fetchRetry(url);
-  if (!res.ok) throw new Error(t(`Falha ao baixar tarball (${res.status})`, `Failed to download tarball (${res.status})`));
-  return Buffer.from(await res.arrayBuffer());
+export function downloadTarball(url: string): Promise<Buffer> {
+  return fetchBody(url, async (res) => {
+    if (!res.ok) throw new FinalError(t(`Falha ao baixar tarball (${res.status})`, `Failed to download tarball (${res.status})`));
+    return Buffer.from(await res.arrayBuffer());
+  });
 }
 
 /** Confere o hash sha512 contra o `dist.integrity` publicado no registry. */
