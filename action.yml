@@ -54,8 +54,11 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
 
+    # Restaurar e salvar em passos separados: o actions/cache só salva no fim de um job que passou, e um PR com
+    # alerta reprova o job, justamente o PR que recebe os próximos commits (como o `npm-guard allow`).
     - name: Restaurar cache do npm-guard
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.npm-guard
         key: npm-guard-${{ runner.os }}-${{ hashFiles(steps.lock.outputs.path) }}
@@ -136,6 +139,14 @@ runs:
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Salvar cache do npm-guard
+      if: steps.cache.outputs.cache-hit != 'true'
+      continue-on-error: true # outro job do mesmo lockfile pode ter salvo antes: o cache é só aceleração
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.npm-guard
+        key: ${{ steps.cache.outputs.cache-primary-key }}
 
     - name: Comentar no PR
       if: inputs.comment == 'true' && github.event_name == 'pull_request' && steps.scan.outputs.report != ''
