@@ -11,6 +11,7 @@ import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from 
 import { setLang, t } from "./i18n.js";
 import { renderSarif } from "./sarif.js";
 import { LEVEL_RANK } from "./types.js";
+import { withReleaseAge } from "./score.js";
 
 // --lang é lido antes de montar os comandos: os textos da ajuda (--help) já saem no idioma escolhido.
 const langArg = process.argv.findIndex((a) => a === "--lang" || a.startsWith("--lang="));
@@ -32,13 +33,27 @@ function badLevel(option: string, value: string, allowLow: boolean): never {
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
 /** Opções comuns aos comandos que leem um lockfile inteiro (scan e baseline). */
-interface LockCliOptions { concurrency: string; cache: boolean; prod?: boolean }
+/** `--min-age`: dias de quarentena (número >= 0). Valor inválido encerra com código 2, como os níveis. */
+function parseMinAge(v: string | undefined): number | undefined {
+  if (v === undefined || v === "") return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) {
+    console.error(t(`--min-age deve ser um número de dias (ex.: 3), não "${v}".`, `--min-age must be a number of days (e.g. 3), not "${v}".`));
+    process.exit(2);
+  }
+  return n || undefined;
+}
+const MIN_AGE_HELP = () => t("quarentena: versão publicada há menos dias que isso é risco ALTO", "quarantine: a version published fewer days ago than this is HIGH risk");
+
+interface LockCliOptions { concurrency: string; cache: boolean; prod?: boolean; minAge?: string }
 const withLockOptions = (cmd: Command) =>
   cmd
     .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
     .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
-    .option("--prod", t("ignora devDependencies", "ignores devDependencies"));
-const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod });
+    .option("--prod", t("ignora devDependencies", "ignores devDependencies"))
+    .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP());
+const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod,
+  minAgeDays: parseMinAge(o.minAge) });
 
 const program = new Command();
 program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
@@ -51,13 +66,15 @@ program
   .option("-v, --verbose", t("mostra cada ocorrência com arquivo e linha", "shows each occurrence with file and line"))
   .option("--diff", t("compara também com a versão anterior (mais lento, mais preciso)", "also compares with the previous version (slower, more precise)"))
   .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se o risco for >= nivel (medio|alto)", "exits with code 1 if the risk is >= level (medium|high)"))
-  .action(async (pkgs: string[], o: { json?: boolean; verbose?: boolean; diff?: boolean; failOn?: string }) => {
+  .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP())
+  .action(async (pkgs: string[], o: { json?: boolean; verbose?: boolean; diff?: boolean; failOn?: string; minAge?: string }) => {
     if (o.failOn && parseLevel(o.failOn) < 1) badLevel("--fail-on", o.failOn, false);
+    const minAgeDays = parseMinAge(o.minAge);
     let worst = 0;
     const reports = [];
     for (const spec of pkgs) {
       try {
-        const r = await scanPackage(spec, { diff: o.diff });
+        const r = withReleaseAge(await scanPackage(spec, { diff: o.diff }), { minAgeDays });
         reports.push(r);
         if (!o.json) printReport(r, !!o.verbose);
         worst = Math.max(worst, LEVEL_RANK[r.level]);

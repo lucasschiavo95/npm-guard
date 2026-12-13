@@ -35,4 +35,6 @@ export interface Report {
   comparedWith?: string;
   /** true quando o tarball não foi baixado (pacotes de binário por plataforma). */
   metadataOnly?: boolean;
+  /** Quando esta versão foi publicada (ISO): a idade é calculada a cada scan, fora do cache. */
+  publishedAt?: string;
 }

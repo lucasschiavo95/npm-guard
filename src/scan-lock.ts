@@ -5,7 +5,7 @@ import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from ".
 import { mapLimit } from "./pool.js";
 import { forgetPackument, NotOnNpm } from "./registry.js";
 import { scanPackage } from "./scan.js";
-import { NEVER_BASELINE, NEW_BEHAVIOR_IDS, TAMPER_SIGNALS } from "./score.js";
+import { NEVER_BASELINE, NEW_BEHAVIOR_IDS, TAMPER_SIGNALS, withReleaseAge } from "./score.js";
 import type { Report } from "./types.js";
 import { LIMITS } from "./summary.js";
 import { t } from "./i18n.js";
@@ -54,6 +54,8 @@ export interface LockScanOptions {
   prodOnly: boolean;
   /** Lockfile de referência (ex.: o da branch base do PR): analisa só o que é novo ou mudou em relação a ele. */
   baseLock?: string;
+  /** Quarentena: versões publicadas há menos dias que isso são risco ALTO (0 ou ausente: desligada). */
+  minAgeDays?: number;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -161,7 +163,7 @@ export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry
 }
 
 /** Analisa uma entrada (ou reaproveita o cache) e aplica a allowlist. Erros ficam na própria entrada. */
-async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: boolean): Promise<void> {
+async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: boolean, minAgeDays?: number): Promise<void> {
   // A integridade e a URL do lockfile entram na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
   const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
   const hit = cache.reports[key];
@@ -184,6 +186,8 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
       e.report.findings = e.report.findings.slice(0, LIMITS.storedFindings);
       cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom };
     }
+    // A idade da versão muda com o tempo: entra depois do cache, num relatório novo (o guardado fica sem ela).
+    e.report = withReleaseAge(e.report, { minAgeDays });
     // Aprovar não silencia divergência de integridade: isso nunca é "comportamento esperado".
     const tampered = e.report.signals.some((s) => TAMPER_SIGNALS.has(s.id));
     e.allowed = isAllowed(cfg, e.dep.name, e.dep.version) && !tampered;
@@ -224,7 +228,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
 
   let done = 0;
   await mapLimit(entries, opts.concurrency, async (e) => {
-    await scanEntry(e, cache, cfg, opts.useCache);
+    await scanEntry(e, cache, cfg, opts.useCache, opts.minAgeDays);
     const left = pending.get(e.dep.name)! - 1;
     pending.set(e.dep.name, left);
     if (left === 0) forgetPackument(e.dep.name);

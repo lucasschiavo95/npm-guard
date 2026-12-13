@@ -73,6 +73,20 @@ Signs of **how** the version was published. Stolen accounts usually publish from
 
 ---
 
+### `recent-release`
+**20 points.** The version was published less than 72 hours ago.
+
+- **Why:** almost every malicious version is found and removed from npm within hours or a few days (chalk/debug and nx in 2025 stayed up for a few hours). On its own it stays LOW; added to another signal (install script, publishing without provenance), it raises the level.
+- **Legitimate when:** almost always: every new version goes through this. Dependabot opens PRs right after a release.
+- **What to do:** if there are other signals, wait a day or two before merging. `baseline` does not accept recently published versions.
+
+### `release-quarantine`
+**50 points.** With the quarantine on (`min-age` in the Action, `--min-age` in the terminal), the version was published fewer days ago than configured.
+
+- **Why:** the same idea as `recent-release`, but as a rule: no version gets in before npm and the community have time to catch an attack.
+- **Legitimate when:** almost always; it is a wait, not an accusation.
+- **What to do:** wait for the period to pass and re-run the job, or, if the update is urgent (a security fix, for example), review it and approve with `npm-guard allow`.
+
 ## Metadata
 
 Weak on their own; they add up with other signals.

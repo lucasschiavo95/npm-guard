@@ -36,6 +36,16 @@ const SIGNALS = {
     points: 15,
     reason: (who: string) => t(`Publicada por "${who}", que nunca tinha publicado este pacote`, `Published by "${who}", who had never published this package`),
   },
+  "recent-release": {
+    points: 20,
+    reason: (age: string) => t(`Versão publicada há ${age}: versões maliciosas costumam ser removidas do npm em horas ou poucos dias`,
+      `Version published ${age} ago: malicious versions are usually removed from npm within hours or a few days`),
+  },
+  "release-quarantine": {
+    points: 50,
+    reason: (age: string, days: number) => t(`Versão publicada há ${age}, menos que a quarentena de ${days} dia(s) (min-age): espere ou revise e aprove`,
+      `Version published ${age} ago, less than the ${days}-day quarantine (min-age): wait or review and approve`),
+  },
   deprecated: { points: 5, reason: () => t("Versão marcada como deprecated", "Version marked as deprecated") },
   "integrity-mismatch": { points: 50, reason: () => t("Hash do tarball NÃO confere com o registry", "Tarball hash does NOT match the registry") },
   "lock-mismatch": {
@@ -161,8 +171,11 @@ export const signalPoints = (id: string): number | undefined =>
 const TAMPER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch", "lock-url-mismatch"];
 export const TAMPER_SIGNALS: ReadonlySet<string> = new Set(TAMPER);
 
-/** Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. */
-const NEVER: readonly SignalId[] = [...TAMPER, "typosquat", "install-script-dangerous"];
+/**
+ * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
+ * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
+ */
+const NEVER: readonly SignalId[] = [...TAMPER, "typosquat", "install-script-dangerous", "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
 export interface ScoreInput {
@@ -375,5 +388,42 @@ export function buildReport(i: ScoreInput): Report {
     findings: i.findings,
     filesScanned: i.filesScanned,
     metadataOnly: i.metadataOnly || undefined,
+    publishedAt: i.packument.time?.[i.version],
   };
+}
+
+/** O mesmo relatório com outros sinais: pontuação e nível recalculados. Não altera o original (que pode estar no cache). */
+export function withSignals(r: Report, signals: Signal[]): Report {
+  const score = Math.min(100, signals.reduce((a, x) => a + x.points, 0));
+  return { ...r, signals: [...signals].sort((a, b) => b.points - a.points), score, level: levelOf(score) };
+}
+
+/** Janela em que uma versão conta como recém-publicada, mesmo sem `min-age`. */
+export const RECENT_RELEASE_HOURS = 72;
+const AGE_SIGNALS = new Set(["recent-release", "release-quarantine"]);
+
+function formatAge(hours: number): string {
+  if (hours < 1) return t("menos de 1 hora", "less than 1 hour");
+  if (hours < 48) { const h = Math.floor(hours); return h === 1 ? t("1 hora", "1 hour") : t(`${h} horas`, `${h} hours`); }
+  const d = Math.floor(hours / 24);
+  return t(`${d} dias`, `${d} days`);
+}
+
+/**
+ * Idade da versão, calculada na hora (o relatório fica até 7 dias no cache: a idade guardada nele envelhece).
+ * Quase toda versão maliciosa (chalk/debug, nx, Shai-Hulud) é descoberta e removida em horas ou poucos dias:
+ * - até 72 h, `recent-release` (20 pontos) só soma com os outros sinais;
+ * - com `minAgeDays` (a quarentena), uma versão mais nova que isso é ALTO sozinha (`release-quarantine`).
+ */
+export function withReleaseAge(r: Report, o: { minAgeDays?: number; now?: number } = {}): Report {
+  const base = r.signals.filter((s) => !AGE_SIGNALS.has(s.id));
+  const at = Date.parse(r.publishedAt ?? "");
+  const extra: Signal[] = [];
+  if (Number.isFinite(at)) {
+    const hours = Math.max(0, ((o.now ?? Date.now()) - at) / 3_600_000);
+    if (o.minAgeDays && hours < o.minAgeDays * 24) extra.push(signal("release-quarantine", formatAge(hours), o.minAgeDays));
+    else if (hours < RECENT_RELEASE_HOURS) extra.push(signal("recent-release", formatAge(hours)));
+  }
+  if (!extra.length && base.length === r.signals.length) return r;
+  return withSignals(r, [...base, ...extra]);
 }

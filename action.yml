@@ -15,6 +15,9 @@ inputs:
   min-level:
     description: "Nível mínimo mostrado no relatório: baixo, medio ou alto."
     default: "medio"
+  min-age:
+    description: "Quarentena em dias: versão publicada há menos tempo que isso é risco ALTO (ex.: 3). Vazio ou 0: desligada (versões de até 72 h ainda somam pontos)."
+    default: ""
   comment:
     description: "Comenta o resultado no PR (true ou false). O relatório sempre vai para o resumo do job."
     default: "true"
@@ -93,6 +96,7 @@ runs:
         LOCKFILE: ${{ steps.lock.outputs.path }}
         FAIL_ON: ${{ inputs.fail-on }}
         MIN_LEVEL: ${{ inputs.min-level }}
+        MIN_AGE: ${{ inputs.min-age }}
         BASE_LOCK: ${{ steps.base.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         NPM_GUARD_LANG: ${{ inputs.lang }}
@@ -103,6 +107,7 @@ runs:
         if [ -n "$BASE_LOCK" ]; then args+=(--base "$BASE_LOCK"); fi
         if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
         if [ -n "$SARIF" ]; then args+=(--sarif "$SARIF"); fi
+        if [ -n "$MIN_AGE" ]; then args+=(--min-age "$MIN_AGE"); fi
         set +e
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" > "$report"
         code=$?

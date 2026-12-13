@@ -81,6 +81,7 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
 - 🔐 **Verificação de integridade do lockfile**: compara o hash e a URL do tarball (`resolved`) do lockfile com os publicados no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**. No PR, um pacote que passa a vir de **fora do registry** (o `resolved` trocado por uma URL própria, a chamada _lockfile injection_) também alerta e reprova o `--fail-on`.
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
+- ⏳ **Quarentena para versões recém-publicadas**: quase todo malware é removido do npm em horas ou poucos dias. Versões de até 72 horas somam pontos aos outros sinais, e com `min-age: 3` nenhuma versão com menos de 3 dias entra sem revisão.
 - 🔤 **Typosquatting**: compara cada nome novo com os **5 mil pacotes mais baixados** do npm (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
 - 🚨 **SARIF**: os alertas podem ir para a aba Security do GitHub, apontando a linha no lockfile.
@@ -130,6 +131,7 @@ npm-guard scan
 | `--min <nivel>` | Nível mínimo mostrado: `baixo`, `medio` (padrão) ou `alto` |
 | `--prod` | Ignora `devDependencies` |
 | `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile |
+| `--min-age <dias>` | Quarentena: versão publicada há menos dias que isso é risco **ALTO** (ex.: `3`) |
 | `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` (ou, com `--base`, um que passou a vir de fora do registry); 2 se algum pacote não pôde ser analisado |
 | `--json` / `--markdown` | Saída para outras ferramentas / comentário de PR |
 | `--sarif <arquivo>` | Também grava os alertas em SARIF (aba Security do GitHub) |
@@ -202,6 +204,7 @@ jobs:
 | `lockfile` | o que existir na raiz | Caminho do `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock`, relativo à raiz do repositório |
 | `fail-on` | `none` | Reprova o job se houver dependência não aprovada com risco >= `medio` ou `alto` |
 | `min-level` | `medio` | Nível mínimo mostrado no relatório |
+| `min-age` | — | Quarentena em dias: versão publicada há menos tempo que isso reprova como **ALTO** até ser aprovada ou envelhecer (recomendado: `3`) |
 | `comment` | `true` | Comenta no PR (o resumo do job é sempre gerado) |
 | `node-version` | `22` | Versão do Node usada para rodar o npm-guard |
 | `lang` | o do runner (inglês) | Idioma do relatório e do comentário: `pt` ou `en` |
@@ -277,6 +280,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
 | Senhas, cookies ou cartões salvos no navegador (`Login Data`, `logins.json`, `key4.db`…) ou a chave que os decifra (Keychain, DPAPI, chaveiro do Linux) | 30 |
 | Referência a dados de carteiras de criptomoedas (extensões de navegador, Exodus, Electrum, keystore do Ethereum…) | 30 |
+| Versão publicada há menos dias que a quarentena (`--min-age`) | 50 |
 | Versão saiu **sem o selo de provenance** que a anterior da mesma linha (ou, na primeira de uma major nova, a anterior) tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
@@ -294,6 +298,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Publicada por uma conta que nunca tinha publicado o pacote (sem provenance) | 15 |
+| Versão publicada há menos de 72 horas | 20 |
 | Pacote com menos de 30 dias | 15 |
 | Módulos de rede | 10 |
 | Compila código em tempo de execução (`vm`, `module._compile`) | 10 |
@@ -368,7 +373,7 @@ O CI roda tudo em Linux, Windows e macOS, com Node 18 a 24, inclusive um scan re
 O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontuação baixa **não prova** que o pacote é seguro.
 
 - **Falsos positivos no primeiro scan.** Sem versão anterior para comparar, ferramentas de build aparecem como risco. Em projetos recém-criados com os geradores oficiais, o primeiro scan mostrou **4 alertas no Vite** (198 pacotes), **5 no Next.js** (440) e **21 no Expo** (457), todos de bibliotecas conhecidas e legítimas (compiladores, SDKs que leem um token e chamam a própria API). Rode `npm-guard baseline` depois de revisar: a partir daí só o que **mudar** volta a alertar.
-- **O `baseline` aceita o que já está no lockfile.** Um pacote já comprometido hoje, sem sinal forte, seria aceito. Por isso ele deixa de fora os pacotes com sinal forte.
+- **O `baseline` aceita o que já está no lockfile.** Um pacote já comprometido hoje, sem sinal forte, seria aceito. Por isso ele deixa de fora os pacotes com sinal forte, as versões publicadas há menos de 72 horas e as que perderam o selo de provenance.
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
 - **O diff é por pacote, não por arquivo.** Numa versão nova, um comportamento que o pacote já tinha em algum arquivo (rede, `child_process`…) não pontua de novo quando aparece num arquivo novo. Isso evita alarme a cada atualização de ferramentas de build, mas uma biblioteca que já executa processos pode ganhar mais um sem alerta; os sinais combinados no mesmo arquivo (`env-exfil`, `decode-exec`) e os de publicação continuam valendo.
 - **Só analisa JavaScript**: os `.js`, `.cjs` e `.mjs`, os arquivos que os scripts de instalação executam e os que o Node pode carregar como JavaScript (`main`, `bin`, `exports` e `require` com texto fixo, de qualquer extensão). Um `require` com nome montado em tempo de execução não é seguido. Arquivos acima de 5 MB (bundles como o do `plotly.js`) são verificados só como texto, até 50 MB; acima disso, não são lidos. Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.

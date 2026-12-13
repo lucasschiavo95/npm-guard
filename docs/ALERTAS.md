@@ -73,6 +73,20 @@ Sinais de **como** a versão foi publicada. Contas roubadas costumam publicar do
 
 ---
 
+### `recent-release`
+**20 pontos.** A versão foi publicada há menos de 72 horas.
+
+- **Por quê:** quase toda versão maliciosa é descoberta e removida do npm em horas ou poucos dias (chalk/debug e nx em 2025 ficaram no ar por poucas horas). Sozinho, não passa de BAIXO; somado a outro sinal (script de instalação, publicação sem provenance), sobe o nível.
+- **Legítimo quando:** quase sempre: toda versão nova passa por aqui. O Dependabot abre PRs logo depois do lançamento.
+- **O que fazer:** se houver outros sinais, espere um ou dois dias antes de mesclar. O `baseline` não aceita versões recém-publicadas.
+
+### `release-quarantine`
+**50 pontos.** Com a quarentena ligada (`min-age` na Action, `--min-age` no terminal), a versão foi publicada há menos dias que o configurado.
+
+- **Por quê:** é a mesma ideia do `recent-release`, mas como regra: nenhuma versão entra antes de o npm e a comunidade terem tempo de pegar um ataque.
+- **Legítimo quando:** quase sempre; é uma espera, não uma acusação.
+- **O que fazer:** espere passar o prazo e rode o job de novo, ou, se a atualização for urgente (uma correção de segurança, por exemplo), revise e aprove com `npm-guard allow`.
+
 ## Metadados
 
 Sinais fracos sozinhos, que somam com os outros.

@@ -81,6 +81,7 @@ HIGH   100  widget@1.0.1  [updated from 1.0.0]
 - 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
 - 🔐 **Lockfile integrity check**: compares the lockfile hash and tarball URL (`resolved`) with the ones published in the registry. A mismatch is HIGH risk and **the allowlist cannot silence it**. On a PR, a package that starts coming from **outside the registry** (its `resolved` swapped for another URL, known as _lockfile injection_) also alerts and fails `--fail-on`.
 - 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
+- ⏳ **Quarantine for freshly published versions**: almost all malware is removed from npm within hours or a few days. Versions up to 72 hours old add points to the other signals, and with `min-age: 3` no version younger than 3 days gets in without review.
 - 🔤 **Typosquatting**: compares every new name with the **5,000 most downloaded** npm packages (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
 - 🚨 **SARIF**: alerts can go to GitHub's Security tab, pointing at the line in the lockfile.
@@ -130,6 +131,7 @@ npm-guard scan
 | `--min <level>` | Minimum level shown: `low`, `medium` (default) or `high` |
 | `--prod` | Ignore `devDependencies` |
 | `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile |
+| `--min-age <days>` | Quarantine: a version published fewer days ago than this is **HIGH** risk (e.g. `3`) |
 | `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medium` or `high` (or, with `--base`, one that started coming from outside the registry); 2 if some package could not be analyzed |
 | `--json` / `--markdown` | Output for other tools / PR comment |
 | `--sarif <file>` | Also writes the alerts as SARIF (GitHub Security tab) |
@@ -201,6 +203,7 @@ jobs:
 | `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, relative to the repository root |
 | `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medium` or `high` |
 | `min-level` | `medio` | Minimum level shown in the report (`low`, `medium` or `high`) |
+| `min-age` | — | Quarantine in days: a version published more recently than this fails as **HIGH** until it is approved or gets older (recommended: `3`) |
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
 | `node-version` | `22` | Node version used to run npm-guard |
 | `lang` | the runner's (English) | Report and comment language: `en` or `pt` |
@@ -276,6 +279,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
 | Passwords, cookies or cards saved in the browser (`Login Data`, `logins.json`, `key4.db`…) or the key that decrypts them (Keychain, DPAPI, Linux keyring) | 30 |
 | Reference to cryptocurrency wallet data (browser extensions, Exodus, Electrum, Ethereum keystore…) | 30 |
+| Version published fewer days ago than the quarantine (`--min-age`) | 50 |
 | Version published **without the provenance badge** the previous one in the same line (or, for the first of a new major, the previous one) had | 30 |
 | Name close to a popular package | 30 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
@@ -293,6 +297,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Decodes base64 **and** executes, in the same file | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Published by an account that never published the package before (no provenance) | 15 |
+| Version published less than 72 hours ago | 20 |
 | Package younger than 30 days | 15 |
 | Network modules | 10 |
 | Compiles code at runtime (`vm`, `module._compile`) | 10 |
@@ -367,7 +372,7 @@ CI runs everything on Linux, Windows and macOS, with Node 18 to 24, including a 
 npm-guard is a **heuristic**: a high score calls for manual review; a low score **does not prove** the package is safe.
 
 - **False positives on the first scan.** With no previous version to compare, build tools show up as risky. On projects freshly created with the official generators, the first scan showed **4 alerts on Vite** (198 packages), **5 on Next.js** (440) and **21 on Expo** (457), all from well-known, legitimate libraries (compilers, SDKs that read a token and call their own API). Run `npm-guard baseline` after reviewing: from then on only what **changes** alerts again.
-- **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals.
+- **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals, versions published less than 72 hours ago and versions that lost the provenance badge.
 - **It does not tell intent apart.** It sees behavior. A compromised version of a legitimate library shows the same signals as the original; the **diff** is what helps.
 - **The diff is per package, not per file.** In a new version, a behavior the package already had in some file (network, `child_process`…) does not score again when it shows up in a new file. That avoids alarms on every build-tool update, but a library that already runs processes can gain another one without an alert; signals combined in the same file (`env-exfil`, `decode-exec`) and the publishing signals still apply.
 - **JavaScript only**: `.js`, `.cjs` and `.mjs` files, the files install scripts run, and the ones Node can load as JavaScript (`main`, `bin`, `exports` and `require` with a fixed string, any extension). A `require` whose name is built at runtime is not followed. Files over 5 MB (bundles like `plotly.js`'s) are checked as text only, up to 50 MB; above that, they are not read. Binaries and WASM are not inspected, and per-platform binary packages (`@esbuild/*`) only get their metadata analyzed.
