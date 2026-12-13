@@ -1,0 +1,11364 @@
+{
+ "gerado": "2026-12-13",
+ "fonte": "top 500 de src/popular.ts + 78 pacotes pesados",
+ "resumo": {
+  "total": 563,
+  "erros": 0,
+  "novo": {
+   "analisados": 563,
+   "ALTO": 32,
+   "MÉDIO": 28,
+   "BAIXO": 503,
+   "sinaisEmAlertas": {
+    "network": 43,
+    "child_process": 39,
+    "eval": 31,
+    "env-exfil": 27,
+    "install-script": 22,
+    "encoded-blob": 19,
+    "sensitive-path": 14,
+    "decode-exec": 12,
+    "decode-spawn": 4,
+    "new-publisher": 3,
+    "code-load": 2,
+    "skipped-file": 2,
+    "persistence": 1,
+    "deprecated": 1,
+    "install-script-dangerous": 1,
+    "no-repo": 1
+   }
+  },
+  "menor": {
+   "analisados": 481,
+   "ALTO": 0,
+   "MÉDIO": 3,
+   "BAIXO": 478,
+   "sinaisEmAlertas": {
+    "network": 1,
+    "new-network": 1,
+    "env-exfil": 1,
+    "install-script": 1
+   }
+  },
+  "major": {
+   "analisados": 452,
+   "ALTO": 13,
+   "MÉDIO": 14,
+   "BAIXO": 425,
+   "sinaisEmAlertas": {
+    "install-script": 11,
+    "new-network": 7,
+    "eval": 6,
+    "env-exfil": 6,
+    "network": 6,
+    "new-sensitive-path": 4,
+    "sensitive-path": 4,
+    "child_process": 4,
+    "encoded-blob": 4,
+    "new-child_process": 4,
+    "new-install-script": 3,
+    "decode-exec": 2,
+    "new-publisher": 1,
+    "new-bin-behavior": 1,
+    "decode-spawn": 1,
+    "new-shell-rc": 1,
+    "skipped-file": 1,
+    "install-script-dangerous": 1,
+    "no-repo": 1
+   }
+  }
+ },
+ "pacotes": [
+  {
+   "name": "semver",
+   "version": "7.8.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.8.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "minimatch",
+   "version": "11.0.13",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "11.0.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.2.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ansi-styles",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.2.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "debug",
+   "version": "4.4.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.4.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.2.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "brace-expansion",
+   "version": "5.1.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lru-cache",
+   "version": "11.6.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "11.5.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.4.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "commander",
+   "version": "15.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "15.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "14.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ms",
+   "version": "2.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "string-width",
+   "version": "9.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "picomatch",
+   "version": "4.0.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "strip-ansi",
+   "version": "7.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ansi-regex",
+   "version": "6.6.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "supports-color",
+   "version": "11.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tslib",
+   "version": "2.9.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "2.8.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "1.14.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "@types/node",
+   "version": "26.6.12",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "26.6.11",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "25.9.13",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "chalk",
+   "version": "6.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.6.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "wrap-ansi",
+   "version": "10.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "emoji-regex",
+   "version": "11.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "balanced-match",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "type-fest",
+   "version": "6.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ajv",
+   "version": "8.20.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "8.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "glob",
+   "version": "15.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "15.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "14.0.9",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "eslint-visitor-keys",
+   "version": "5.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "undici-types",
+   "version": "8.14.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.14.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.30.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "escape-string-regexp",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "readable-stream",
+   "version": "4.8.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.6.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "react-is",
+   "version": "19.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "19.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "18.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "source-map",
+   "version": "0.8.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "network",
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "0.7.6",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "which",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "json-schema-traverse",
+   "version": "1.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "entities",
+   "version": "9.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "major": {
+    "prev": "8.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "p-limit",
+   "version": "7.3.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "color-name",
+   "version": "2.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "zod",
+   "version": "4.6.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.6.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.25.76",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ignore",
+   "version": "7.0.17",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.0.16",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "color-convert",
+   "version": "3.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "safe-buffer",
+   "version": "5.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "typescript",
+   "version": "7.0.2",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "decode-spawn",
+     "network",
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "6.0.3",
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "new-network",
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "iconv-lite",
+   "version": "0.7.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.7.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "esbuild",
+   "version": "0.28.2",
+   "novo": {
+    "level": "ALTO",
+    "score": 80,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "install-script",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "0.28.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "yallist",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "glob-parent",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "find-up",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "isexe",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mime-db",
+   "version": "1.54.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.53.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "postcss",
+   "version": "8.5.35",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.5.34",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.39",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "path-key",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "locate-path",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "p-locate",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "has-flag",
+   "version": "5.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ws",
+   "version": "8.23.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "8.23.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.5.15",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mime-types",
+   "version": "3.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.35",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "signal-exit",
+   "version": "4.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "js-yaml",
+   "version": "5.6.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.5.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.3.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/parser",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.19",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@esbuild/linux-x64",
+   "version": "0.28.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.28.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "nanoid",
+   "version": "6.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.1.16",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "magic-string",
+   "version": "1.4.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.4.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.30.21",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "yargs-parser",
+   "version": "22.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "21.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "agent-base",
+   "version": "9.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "major": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "yargs",
+   "version": "18.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "18.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "17.7.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "https-proxy-agent",
+   "version": "9.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "9.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "uuid",
+   "version": "14.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "14.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "13.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/types",
+   "version": "8.1.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.18",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jridgewell/trace-mapping",
+   "version": "0.3.31",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.3.30",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "string_decoder",
+   "version": "1.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.11.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "argparse",
+   "version": "3.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "isarray",
+   "version": "2.0.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "content-type",
+   "version": "3.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "cliui",
+   "version": "9.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "9.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "js-tokens",
+   "version": "10.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "cross-spawn",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "major": {
+    "prev": "7.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-validator-identifier",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "8.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-fullwidth-code-point",
+   "version": "5.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/code-frame",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jridgewell/sourcemap-codec",
+   "version": "1.6.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.5.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "whatwg-url",
+   "version": "17.3.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "17.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "16.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "shebang-regex",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "picocolors",
+   "version": "1.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "undici",
+   "version": "8.14.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "encoded-blob",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "8.14.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.30.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "webidl-conversions",
+   "version": "8.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "acorn",
+   "version": "8.19.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "8.19.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.4.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "shebang-command",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "pnpm",
+   "version": "12.29.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "encoded-blob",
+     "env-exfil",
+     "install-script",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "12.28.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "11.29.1",
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "install-script",
+     "new-install-script"
+    ]
+   }
+  },
+  {
+   "name": "cookie",
+   "version": "2.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "hasown",
+   "version": "2.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tr46",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "detect-libc",
+   "version": "2.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "2.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-string-parser",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "path-to-regexp",
+   "version": "9.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "9.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.4.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "globals",
+   "version": "17.15.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "17.14.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "16.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@types/estree",
+   "version": "1.0.11",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.52",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "yaml",
+   "version": "2.9.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.9.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.10.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "json5",
+   "version": "2.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "2.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.2",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "minipass",
+   "version": "7.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "resolve-from",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "function-bind",
+   "version": "1.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "pretty-format",
+   "version": "30.5.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "30.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "29.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/generator",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.19",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "source-map-js",
+   "version": "1.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.6.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "resolve",
+   "version": "1.22.14",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.22.13",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.7.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fast-deep-equal",
+   "version": "3.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "convert-source-map",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "1.9.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "tinyglobby",
+   "version": "0.2.17",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.2.16",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "es-module-lexer",
+   "version": "3.0.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "3.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "negotiator",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.6.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "path-exists",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "inherits",
+   "version": "2.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fs-extra",
+   "version": "11.4.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "11.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "estree-walker",
+   "version": "3.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "graceful-fs",
+   "version": "4.2.12",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.2.11",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jridgewell/resolve-uri",
+   "version": "3.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "get-intrinsic",
+   "version": "1.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/traverse",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.18",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "es-errors",
+   "version": "1.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fdir",
+   "version": "6.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.4.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/runtime",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.19",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "caniuse-lite",
+   "version": "1.0.30001833",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "1.0.30001832",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.3.0",
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   }
+  },
+  {
+   "name": "has-symbols",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "gopd",
+   "version": "1.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "estraverse",
+   "version": "5.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "chokidar",
+   "version": "6.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jridgewell/gen-mapping",
+   "version": "0.3.13",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.3.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "node-fetch",
+   "version": "3.3.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "3.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "statuses",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "escalade",
+   "version": "3.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "punycode",
+   "version": "2.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.4.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-stream",
+   "version": "4.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "strip-json-comments",
+   "version": "5.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "get-stream",
+   "version": "9.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "9.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/template",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "readdirp",
+   "version": "5.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "es-define-property",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "scheduler",
+   "version": "0.28.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.27.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "vite",
+   "version": "8.4.2",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "8.4.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.3.8",
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "new-sensitive-path",
+     "sensitive-path"
+    ]
+   }
+  },
+  {
+   "name": "math-intrinsics",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "electron-to-chromium",
+   "version": "1.5.506",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.5.505",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "get-proto",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "dotenv",
+   "version": "18.0.10",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "18.0.9",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "17.4.2",
+    "level": "MÉDIO",
+    "score": 30,
+    "signals": [
+     "child_process",
+     "new-bin-behavior"
+    ]
+   }
+  },
+  {
+   "name": "call-bind-apply-helpers",
+   "version": "1.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "dunder-proto",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "browserslist",
+   "version": "4.29.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.29.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.2.8",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "path-scurry",
+   "version": "4.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "yocto-queue",
+   "version": "1.2.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "node-releases",
+   "version": "2.0.69",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.68",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.77",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "eslint-scope",
+   "version": "9.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "9.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "y18n",
+   "version": "5.0.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@oxc-project/types",
+   "version": "0.162.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.161.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "onetime",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "qs",
+   "version": "6.17.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "6.17.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.2.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "@babel/core",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.19",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "react",
+   "version": "19.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "19.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "18.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jiti",
+   "version": "2.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "code-load",
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "2.6.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.21.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "update-browserslist-db",
+   "version": "1.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "1.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "side-channel",
+   "version": "1.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "baseline-browser-mapping",
+   "version": "2.11.44",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.11.43",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-glob",
+   "version": "4.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-compilation-targets",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helpers",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.19",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-module-imports",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/compat-data",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-module-transforms",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lightningcss",
+   "version": "1.33.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.32.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "camelcase",
+   "version": "10.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "buffer",
+   "version": "6.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.7.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "csstype",
+   "version": "3.2.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.2.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.6.21",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "parse5",
+   "version": "8.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "8.1.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "7.3.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "safer-buffer",
+   "version": "2.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "react-dom",
+   "version": "19.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "19.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "18.3.1",
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   }
+  },
+  {
+   "name": "object-inspect",
+   "version": "1.14.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.13.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-globals",
+   "version": "8.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jsesc",
+   "version": "3.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.5.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "http-errors",
+   "version": "2.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "1.8.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "@babel/helper-validator-option",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "side-channel-list",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "once",
+   "version": "1.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tinyexec",
+   "version": "1.5.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "1.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "execa",
+   "version": "10.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "10.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.6.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jose",
+   "version": "6.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "base64-js",
+   "version": "1.5.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.8",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/types",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "call-bound",
+   "version": "1.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "encodeurl",
+   "version": "3.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "form-data",
+   "version": "4.0.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "4.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "object-assign",
+   "version": "4.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "aria-query",
+   "version": "5.3.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "minimist",
+   "version": "1.2.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "has-tostringtag",
+   "version": "1.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/react-slot",
+   "version": "1.5.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.5.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "side-channel-weakmap",
+   "version": "1.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "accepts",
+   "version": "1.3.9",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "1.3.8",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "@typescript-eslint/typescript-estree",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/visitor-keys",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@rolldown/pluginutils",
+   "version": "1.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fast-uri",
+   "version": "4.2.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.2.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.9",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "require-from-string",
+   "version": "2.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "code-load"
+    ]
+   },
+   "menor": {
+    "prev": "2.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@types/react",
+   "version": "19.3.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "19.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "18.3.32",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "open",
+   "version": "11.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "11.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-number",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "type-is",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "side-channel-map",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "depd",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "major": {
+    "prev": "1.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "keyv",
+   "version": "6.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-core-module",
+   "version": "2.18.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.17.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "content-disposition",
+   "version": "3.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "finalhandler",
+   "version": "2.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fill-range",
+   "version": "7.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "espree",
+   "version": "11.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "11.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "util-deprecate",
+   "version": "1.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lightningcss-linux-x64-gnu",
+   "version": "1.33.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.32.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "get-caller-file",
+   "version": "2.0.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ini",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "universalify",
+   "version": "2.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@opentelemetry/core",
+   "version": "3.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.12.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "braces",
+   "version": "3.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "on-finished",
+   "version": "2.4.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.4.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@babel/helper-plugin-utils",
+   "version": "8.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.29.17",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jridgewell/remapping",
+   "version": "2.3.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/scope-manager",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "npm-run-path",
+   "version": "6.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fresh",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "send",
+   "version": "1.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.19.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "to-regex-range",
+   "version": "5.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "serve-static",
+   "version": "2.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.16.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "es-set-tostringtag",
+   "version": "2.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "media-typer",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "raw-body",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "chai",
+   "version": "6.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.3.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mime",
+   "version": "4.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fast-json-stable-stringify",
+   "version": "2.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@vitest/spy",
+   "version": "5.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "human-signals",
+   "version": "8.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "rimraf",
+   "version": "6.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ipaddr.js",
+   "version": "2.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.9.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "strip-bom",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "micromatch",
+   "version": "4.0.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "whatwg-mimetype",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/react-primitive",
+   "version": "2.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "flatted",
+   "version": "3.6.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "gensync",
+   "version": "0.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "no-repo"
+    ]
+   }
+  },
+  {
+   "name": "cookie-signature",
+   "version": "1.2.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-wsl",
+   "version": "3.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint-community/eslint-utils",
+   "version": "4.10.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "esutils",
+   "version": "2.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fast-glob",
+   "version": "3.3.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "uri-js",
+   "version": "4.4.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "eslint",
+   "version": "10.17.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.16.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.39.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "imurmurhash",
+   "version": "0.1.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "http-proxy-agent",
+   "version": "9.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "9.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@smithy/types",
+   "version": "4.21.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.20.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.7.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "pathe",
+   "version": "2.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "file-entry-cache",
+   "version": "11.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "11.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "body-parser",
+   "version": "2.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.20.9",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ajv-formats",
+   "version": "3.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "eventemitter3",
+   "version": "5.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@types/react-dom",
+   "version": "19.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "19.2.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "18.3.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/utils",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lodash",
+   "version": "4.18.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "4.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.10.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "flat-cache",
+   "version": "6.1.23",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.1.22",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-docker",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "std-env",
+   "version": "4.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ci-info",
+   "version": "4.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.9.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "bytes",
+   "version": "3.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "express",
+   "version": "5.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "5.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.22.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "setprototypeof",
+   "version": "1.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "range-parser",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "diff",
+   "version": "9.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@types/json-schema",
+   "version": "7.0.15",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.0.14",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@standard-schema/spec",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "dom-accessibility-api",
+   "version": "0.7.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "callsites",
+   "version": "4.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "enhanced-resolve",
+   "version": "5.27.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.27.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "pako",
+   "version": "3.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tough-cookie",
+   "version": "6.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "playwright-core",
+   "version": "1.66.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 90,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "env-exfil",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.65.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.18.0",
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "decode-exec"
+    ]
+   }
+  },
+  {
+   "name": "esquery",
+   "version": "1.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "supports-preserve-symlinks-flag",
+   "version": "1.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "require-directory",
+   "version": "2.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "concat-map",
+   "version": "0.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "0.0.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "path-parse",
+   "version": "1.0.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tapable",
+   "version": "2.3.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "2.3.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "levn",
+   "version": "0.4.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "type-check",
+   "version": "0.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "esrecurse",
+   "version": "4.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jest/types",
+   "version": "30.5.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "30.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "29.6.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "parse-json",
+   "version": "8.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "optionator",
+   "version": "0.9.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.9.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "natural-compare",
+   "version": "1.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "toidentifier",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fast-levenshtein",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "strip-final-newline",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "merge-descriptors",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jsonfile",
+   "version": "6.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "prelude-ls",
+   "version": "1.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "import-fresh",
+   "version": "4.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "source-map-support",
+   "version": "0.5.21",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "0.5.20",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "vitest",
+   "version": "5.1.2",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "5.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.12",
+    "level": "ALTO",
+    "score": 70,
+    "signals": [
+     "eval",
+     "new-sensitive-path",
+     "sensitive-path"
+    ]
+   }
+  },
+  {
+   "name": "prettier",
+   "version": "3.10.2",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "encoded-blob",
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "3.10.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.8.8",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-plain-obj",
+   "version": "4.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fastq",
+   "version": "1.20.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.20.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/react-compose-refs",
+   "version": "1.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "es-object-atoms",
+   "version": "1.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/types",
+   "version": "3.975.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.975.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "deep-is",
+   "version": "0.1.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint-community/regexpp",
+   "version": "4.12.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.12.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "postcss-selector-parser",
+   "version": "7.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@vitest/mocker",
+   "version": "5.1.2",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "decode-exec",
+     "encoded-blob",
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "5.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "acorn-jsx",
+   "version": "5.3.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "escape-html",
+   "version": "1.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@vitest/pretty-format",
+   "version": "5.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/parser",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mdn-data",
+   "version": "2.38.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.38.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "word-wrap",
+   "version": "1.2.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tailwindcss",
+   "version": "4.3.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.4.19",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tinyrainbow",
+   "version": "3.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@vitest/utils",
+   "version": "5.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint/js",
+   "version": "10.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.39.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "json-stable-stringify-without-jsonify",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@opentelemetry/resources",
+   "version": "3.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "3.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.12.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "reusify",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/tsconfig-utils",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "assertion-error",
+   "version": "2.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "make-dir",
+   "version": "5.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "normalize-path",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/type-utils",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@humanwhocodes/module-importer",
+   "version": "1.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@jest/schemas",
+   "version": "30.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "30.4.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "29.6.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-unicode-supported",
+   "version": "2.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-extglob",
+   "version": "2.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "etag",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.8.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ee-first",
+   "version": "1.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "css-tree",
+   "version": "3.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "restore-cursor",
+   "version": "5.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "parent-module",
+   "version": "3.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "playwright",
+   "version": "1.66.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 90,
+    "signals": [
+     "child_process",
+     "decode-spawn",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.65.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.18.0",
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-spawn",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network",
+     "new-child_process",
+     "new-network"
+    ]
+   }
+  },
+  {
+   "name": "@opentelemetry/api-logs",
+   "version": "0.223.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.222.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "cosmiconfig",
+   "version": "10.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "10.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.2",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "@typescript-eslint/eslint-plugin",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.18.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@typescript-eslint/project-service",
+   "version": "8.75.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "8.74.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "unpipe",
+   "version": "1.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ansi-escapes",
+   "version": "7.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "obug",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "asynckit",
+   "version": "0.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "combined-stream",
+   "version": "1.0.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "slash",
+   "version": "5.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "cli-cursor",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ieee754",
+   "version": "1.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@nodelib/fs.walk",
+   "version": "3.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@nodelib/fs.scandir",
+   "version": "4.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "delayed-stream",
+   "version": "1.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "clsx",
+   "version": "2.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@nodelib/fs.stat",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint/core",
+   "version": "1.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.17.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "run-parallel",
+   "version": "1.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "domutils",
+   "version": "4.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "4.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "parseurl",
+   "version": "1.3.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-arrayish",
+   "version": "0.3.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "kleur",
+   "version": "4.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "vary",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "wrappy",
+   "version": "1.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "0.0.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "@types/unist",
+   "version": "3.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.11",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jest-worker",
+   "version": "30.5.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "30.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "29.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lines-and-columns",
+   "version": "2.0.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "rolldown",
+   "version": "1.5.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 35,
+    "signals": [
+     "encoded-blob",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.4.0",
+    "level": "MÉDIO",
+    "score": 40,
+    "signals": [
+     "network",
+     "new-network"
+    ]
+   },
+   "major": {
+    "prev": "0.15.1",
+    "level": "ALTO",
+    "score": 65,
+    "signals": [
+     "encoded-blob",
+     "eval",
+     "network",
+     "new-network"
+    ]
+   }
+  },
+  {
+   "name": "dequal",
+   "version": "2.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "queue-microtask",
+   "version": "1.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "domhandler",
+   "version": "6.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "proxy-addr",
+   "version": "2.0.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "expect-type",
+   "version": "1.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.20.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "merge2",
+   "version": "1.4.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.3.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "sharp",
+   "version": "0.35.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "0.35.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "retry",
+   "version": "0.13.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "0.12.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@types/chai",
+   "version": "5.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.3.20",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mkdirp",
+   "version": "3.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tinybench",
+   "version": "6.2.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "6.2.4",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "major": {
+    "prev": "5.1.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "saxes",
+   "version": "6.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "fflate",
+   "version": "0.8.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "0.8.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@sinclair/typebox",
+   "version": "0.34.52",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "0.34.51",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "call-bind",
+   "version": "1.0.9",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.8",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "proxy-from-env",
+   "version": "2.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "dom-serializer",
+   "version": "3.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "get-tsconfig",
+   "version": "4.14.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.14.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "buffer-from",
+   "version": "1.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "define-lazy-prop",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "rollup",
+   "version": "4.71.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 35,
+    "signals": [
+     "child_process",
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "4.70.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.30.0",
+    "level": "MÉDIO",
+    "score": 30,
+    "signals": [
+     "new-child_process"
+    ]
+   }
+  },
+  {
+   "name": "has-property-descriptors",
+   "version": "1.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "forwarded",
+   "version": "0.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@humanwhocodes/retry",
+   "version": "0.4.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.4.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/react-context",
+   "version": "1.3.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jsdom",
+   "version": "31.3.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "31.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "30.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "loose-envify",
+   "version": "1.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint/plugin-kit",
+   "version": "0.7.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.7.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/token-providers",
+   "version": "3.1189.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1188.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "doctrine",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/core",
+   "version": "3.981.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.981.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tsconfig-paths",
+   "version": "4.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.15.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "cjs-module-lexer",
+   "version": "2.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "2.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.4.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint/config-array",
+   "version": "0.23.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.23.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "gaxios",
+   "version": "8.4.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "8.3.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "define-data-property",
+   "version": "1.1.4",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tldts-core",
+   "version": "7.6.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.6.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.1.86",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "json-parse-even-better-errors",
+   "version": "6.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint/config-helpers",
+   "version": "0.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@opentelemetry/semantic-conventions",
+   "version": "1.45.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.44.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.26.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "html-encoding-sniffer",
+   "version": "7.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jest-util",
+   "version": "30.5.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "30.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "29.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@eslint/object-schema",
+   "version": "3.0.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "extend",
+   "version": "3.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ts-api-utils",
+   "version": "2.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.4.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@humanfs/node",
+   "version": "0.17.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.16.8",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tar-stream",
+   "version": "3.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "json-buffer",
+   "version": "3.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.11",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "data-urls",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "which-typed-array",
+   "version": "1.1.24",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.23",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "object-keys",
+   "version": "1.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.6.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lodash.merge",
+   "version": "4.6.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "4.6.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.3.2",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "@eslint/eslintrc",
+   "version": "3.3.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.3.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@smithy/node-http-handler",
+   "version": "4.14.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "4.14.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.3.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/primitive",
+   "version": "1.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "log-symbols",
+   "version": "7.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "esprima",
+   "version": "4.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "code-load"
+    ]
+   },
+   "menor": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.3",
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "code-load"
+    ]
+   }
+  },
+  {
+   "name": "@vitest/expect",
+   "version": "5.1.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "use-sync-external-store",
+   "version": "1.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "end-of-stream",
+   "version": "1.4.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.4.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@opentelemetry/api",
+   "version": "1.10.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.9.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.21.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@rolldown/binding-linux-x64-gnu",
+   "version": "1.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.15.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "indent-string",
+   "version": "6.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tldts",
+   "version": "7.6.8",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.6.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.1.86",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "d3-array",
+   "version": "3.2.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.12.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "define-properties",
+   "version": "1.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@smithy/core",
+   "version": "3.42.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 60,
+    "signals": [
+     "env-exfil",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "3.42.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.5.7",
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "env-exfil",
+     "network",
+     "new-network",
+     "new-sensitive-path",
+     "sensitive-path"
+    ]
+   }
+  },
+  {
+   "name": "chownr",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "slice-ansi",
+   "version": "10.0.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@noble/hashes",
+   "version": "2.5.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "2.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.8.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "domelementtype",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@humanfs/core",
+   "version": "0.20.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.19.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/credential-provider-web-identity",
+   "version": "3.972.94",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.972.93",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "set-function-length",
+   "version": "1.2.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@swc/helpers",
+   "version": "0.5.24",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.5.23",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "core-util-is",
+   "version": "1.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "split2",
+   "version": "4.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/credential-provider-node",
+   "version": "3.972.102",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.972.101",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/react-use-layout-effect",
+   "version": "1.1.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "anymatch",
+   "version": "3.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "2.0.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "is-regex",
+   "version": "1.2.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "p-try",
+   "version": "3.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@img/sharp-libvips-linux-x64",
+   "version": "1.3.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "rxjs",
+   "version": "7.8.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "7.8.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.6.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "xmlchars",
+   "version": "2.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "2.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.3.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@floating-ui/dom",
+   "version": "1.8.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.7.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.5.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "xml-name-validator",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@opentelemetry/instrumentation",
+   "version": "0.302.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.301.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "for-each",
+   "version": "0.3.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "schema-utils",
+   "version": "4.8.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.8.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "gcp-metadata",
+   "version": "9.3.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "9.2.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "w3c-xmlserializer",
+   "version": "6.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@floating-ui/core",
+   "version": "1.8.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.7.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.7.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@img/sharp-linux-x64",
+   "version": "0.35.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.35.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "available-typed-arrays",
+   "version": "1.0.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/credential-provider-env",
+   "version": "3.972.88",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.972.87",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-typed-array",
+   "version": "1.1.15",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.14",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "resolve-pkg-maps",
+   "version": "1.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "async",
+   "version": "3.2.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.2.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.6.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@radix-ui/react-use-controllable-state",
+   "version": "1.3.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "htmlparser2",
+   "version": "12.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "11.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "tsx",
+   "version": "4.23.16",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "4.23.15",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.14.0",
+    "level": "ALTO",
+    "score": 65,
+    "signals": [
+     "env-exfil",
+     "network",
+     "new-network"
+    ]
+   }
+  },
+  {
+   "name": "env-paths",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@img/colour",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "decimal.js",
+   "version": "10.6.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "why-is-node-running",
+   "version": "3.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "3.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "possible-typed-array-names",
+   "version": "1.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-callable",
+   "version": "1.2.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "1.2.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "write-file-atomic",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mimic-fn",
+   "version": "5.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 5,
+    "signals": [
+     "deprecated"
+    ]
+   },
+   "major": {
+    "prev": "4.0.0",
+    "level": "BAIXO",
+    "score": 5,
+    "signals": [
+     "deprecated"
+    ]
+   }
+  },
+  {
+   "name": "axios",
+   "version": "1.22.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 35,
+    "signals": [
+     "env-exfil",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.21.1",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "env-exfil"
+    ]
+   },
+   "major": {
+    "prev": "0.36.0",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "env-exfil"
+    ]
+   }
+  },
+  {
+   "name": "@aws-sdk/credential-provider-ini",
+   "version": "3.973.35",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.973.34",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@floating-ui/utils",
+   "version": "0.2.12",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "0.2.11",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/nested-clients",
+   "version": "3.998.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.998.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "is-promise",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "google-auth-library",
+   "version": "11.4.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 30,
+    "signals": [
+     "child_process",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "11.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.9.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "follow-redirects",
+   "version": "1.16.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.16.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@smithy/signature-v4",
+   "version": "5.7.6",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.7.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "sprintf-js",
+   "version": "1.1.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "xtend",
+   "version": "4.0.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.0.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@vitejs/plugin-react",
+   "version": "6.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "6.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.2.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "merge-stream",
+   "version": "2.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "1.0.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "data-uri-to-buffer",
+   "version": "8.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/credential-provider-sso",
+   "version": "3.973.32",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.973.31",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "kind-of",
+   "version": "6.0.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "menor": {
+    "prev": "6.0.2",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "5.1.0",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "@emnapi/runtime",
+   "version": "1.11.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "1.11.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.45.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@smithy/fetch-http-handler",
+   "version": "5.8.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "5.8.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lucide-react",
+   "version": "1.91.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.90.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.577.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@smithy/util-utf8",
+   "version": "4.5.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.5.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "hosted-git-info",
+   "version": "10.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mute-stream",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ip-address",
+   "version": "10.7.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.7.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.0.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "strip-indent",
+   "version": "4.1.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "deepmerge",
+   "version": "4.3.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jackspeak",
+   "version": "4.2.3",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.2.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.4.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "get-east-asian-width",
+   "version": "1.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.6.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@swc/core",
+   "version": "1.16.30",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "child_process",
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "1.16.22",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "puppeteer",
+   "version": "26.1.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "26.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "25.19.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@playwright/test",
+   "version": "1.66.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "1.65.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.1111.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "electron",
+   "version": "45.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "45.6.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "44.12.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "prisma",
+   "version": "7.10.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "install-script",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "7.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.19.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@prisma/client",
+   "version": "7.10.1",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "encoded-blob"
+    ]
+   },
+   "menor": {
+    "prev": "7.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.19.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "next",
+   "version": "16.5.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "16.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "15.5.29",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "webpack",
+   "version": "5.113.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "encoded-blob",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "5.112.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "4.47.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "turbo",
+   "version": "2.11.14",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "2.11.13",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.13.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "nx",
+   "version": "24.1.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "install-script",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "24.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "23.3.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@biomejs/biome",
+   "version": "2.6.11",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "2.6.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.9.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "husky",
+   "version": "9.1.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "9.1.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "8.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "lint-staged",
+   "version": "17.7.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "17.6.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "16.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "nodemon",
+   "version": "3.1.14",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "3.1.13",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.0.22",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "pm2",
+   "version": "7.1.4",
+   "novo": {
+    "level": "ALTO",
+    "score": 95,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "eval",
+     "network",
+     "persistence"
+    ]
+   },
+   "menor": {
+    "prev": "7.1.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.14",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "ts-node",
+   "version": "10.9.2",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 30,
+    "signals": [
+     "child_process",
+     "code-load"
+    ]
+   },
+   "menor": {
+    "prev": "10.9.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "jest",
+   "version": "30.5.2",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "30.5.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "29.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "mocha",
+   "version": "12.0.3",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 35,
+    "signals": [
+     "child_process",
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "12.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "11.8.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "cypress",
+   "version": "16.5.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 95,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "eval",
+     "install-script",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "16.5.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "15.21.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "bcrypt",
+   "version": "6.0.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 35,
+    "signals": [
+     "encoded-blob",
+     "install-script"
+    ]
+   },
+   "major": {
+    "prev": "5.1.1",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  },
+  {
+   "name": "sqlite3",
+   "version": "6.0.1",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 40,
+    "signals": [
+     "install-script",
+     "new-publisher"
+    ]
+   },
+   "major": {
+    "prev": "5.1.7",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "new-publisher"
+    ]
+   }
+  },
+  {
+   "name": "better-sqlite3",
+   "version": "13.2.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   },
+   "menor": {
+    "prev": "13.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "12.11.1",
+    "level": "BAIXO",
+    "score": 15,
+    "signals": [
+     "eval"
+    ]
+   }
+  },
+  {
+   "name": "canvas",
+   "version": "3.2.5",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "install-script",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "3.2.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.11.2",
+    "level": "ALTO",
+    "score": 65,
+    "signals": [
+     "install-script",
+     "network",
+     "new-network"
+    ]
+   }
+  },
+  {
+   "name": "node-gyp",
+   "version": "13.2.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "13.1.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "12.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@mapbox/node-pre-gyp",
+   "version": "2.0.3",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "2.0.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.0.11",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "node-sass",
+   "version": "9.0.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 40,
+    "signals": [
+     "deprecated",
+     "install-script",
+     "network"
+    ]
+   },
+   "major": {
+    "prev": "8.0.0",
+    "level": "BAIXO",
+    "score": 5,
+    "signals": [
+     "deprecated"
+    ]
+   }
+  },
+  {
+   "name": "sass",
+   "version": "1.109.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "skipped-file"
+    ]
+   },
+   "menor": {
+    "prev": "1.108.2",
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "skipped-file"
+    ]
+   },
+   "major": {
+    "prev": "0.5.0",
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "skipped-file"
+    ]
+   }
+  },
+  {
+   "name": "fsevents",
+   "version": "2.3.3",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "2.3.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.2.13",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  },
+  {
+   "name": "cross-env",
+   "version": "10.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "10.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.0.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "concurrently",
+   "version": "10.1.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "10.0.7",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.2.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "npm-run-all",
+   "version": "4.1.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "4.1.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@aws-sdk/client-s3",
+   "version": "3.1189.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "3.1188.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "firebase",
+   "version": "13.5.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "encoded-blob",
+     "env-exfil",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "13.4.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "12.19.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "firebase-tools",
+   "version": "15.39.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 95,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "15.38.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "14.27.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@sentry/node",
+   "version": "11.27.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 65,
+    "signals": [
+     "child_process",
+     "encoded-blob",
+     "env-exfil",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "11.26.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "10.78.0",
+    "level": "ALTO",
+    "score": 85,
+    "signals": [
+     "child_process",
+     "encoded-blob",
+     "env-exfil",
+     "new-child_process"
+    ]
+   }
+  },
+  {
+   "name": "@sentry/cli",
+   "version": "4.8.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "4.7.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.8.4",
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "decode-exec",
+     "encoded-blob",
+     "eval",
+     "new-sensitive-path",
+     "new-shell-rc",
+     "sensitive-path"
+    ]
+   }
+  },
+  {
+   "name": "@datadog/native-metrics",
+   "version": "4.0.0",
+   "novo": {
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "newrelic",
+   "version": "14.14.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 70,
+    "signals": [
+     "child_process",
+     "env-exfil",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "14.13.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "13.20.0",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "env-exfil"
+    ]
+   }
+  },
+  {
+   "name": "dd-trace",
+   "version": "6.28.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 90,
+    "signals": [
+     "child_process",
+     "decode-spawn",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "6.27.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "5.139.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "core-js",
+   "version": "3.51.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 40,
+    "signals": [
+     "eval",
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "3.50.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.6.12",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "protobufjs",
+   "version": "8.8.1",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "8.8.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "7.6.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@grpc/grpc-js",
+   "version": "1.14.7",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.14.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.8.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "aws-cdk",
+   "version": "2.1150.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path",
+     "skipped-file"
+    ]
+   },
+   "menor": {
+    "prev": "2.1149.0",
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "skipped-file"
+    ]
+   },
+   "major": {
+    "prev": "1.204.0",
+    "level": "MÉDIO",
+    "score": 40,
+    "signals": [
+     "decode-exec",
+     "skipped-file"
+    ]
+   }
+  },
+  {
+   "name": "serverless",
+   "version": "4.49.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "install-script",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "4.48.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.40.0",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  },
+  {
+   "name": "vercel",
+   "version": "69.1.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "69.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "68.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "wrangler",
+   "version": "4.173.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path",
+     "skipped-file"
+    ]
+   },
+   "menor": {
+    "prev": "4.173.0",
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "skipped-file"
+    ]
+   },
+   "major": {
+    "prev": "3.114.17",
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "skipped-file"
+    ]
+   }
+  },
+  {
+   "name": "@angular/cli",
+   "version": "22.3.1",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "code-load",
+     "decode-spawn",
+     "env-exfil",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "22.3.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "21.2.33",
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "decode-spawn"
+    ]
+   }
+  },
+  {
+   "name": "@nestjs/cli",
+   "version": "12.0.15",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "12.0.14",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "11.0.24",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "react-native",
+   "version": "0.89.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "child_process",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "0.88.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "expo",
+   "version": "58.1.3",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "child_process",
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "58.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "57.0.34",
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "eval",
+     "network",
+     "new-child_process",
+     "new-network"
+    ]
+   }
+  },
+  {
+   "name": "@tailwindcss/oxide",
+   "version": "4.3.5",
+   "novo": {
+    "level": "BAIXO",
+    "score": 20,
+    "signals": [
+     "child_process"
+    ]
+   },
+   "menor": {
+    "prev": "4.3.4",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@parcel/watcher",
+   "version": "2.6.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 45,
+    "signals": [
+     "child_process",
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "2.5.6",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "1.12.1",
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "install-script",
+     "new-install-script"
+    ]
+   }
+  },
+  {
+   "name": "msw",
+   "version": "3.0.10",
+   "novo": {
+    "level": "BAIXO",
+    "score": 10,
+    "signals": [
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "3.0.9",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.15.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "nodemailer",
+   "version": "10.6.6",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 30,
+    "signals": [
+     "child_process",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "10.6.5",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "9.1.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "socket.io",
+   "version": "4.8.4",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "eval",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "4.8.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "3.1.2",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "drizzle-kit",
+   "version": "0.31.11",
+   "novo": {
+    "level": "ALTO",
+    "score": 100,
+    "signals": [
+     "child_process",
+     "decode-exec",
+     "encoded-blob",
+     "env-exfil",
+     "eval",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "0.31.10",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "@apminsight/native-stats",
+   "version": "2.0.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "install-script",
+     "install-script-dangerous",
+     "no-repo"
+    ]
+   },
+   "major": {
+    "prev": "1.0.0",
+    "level": "MÉDIO",
+    "score": 30,
+    "signals": [
+     "install-script-dangerous",
+     "no-repo"
+    ]
+   }
+  },
+  {
+   "name": "node-pty",
+   "version": "1.1.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 55,
+    "signals": [
+     "child_process",
+     "install-script",
+     "network"
+    ]
+   },
+   "menor": {
+    "prev": "1.0.0",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "major": {
+    "prev": "0.10.1",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  },
+  {
+   "name": "keytar",
+   "version": "7.9.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "7.8.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.0.1",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  },
+  {
+   "name": "re2",
+   "version": "1.27.2",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "1.27.1",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.9.0",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  },
+  {
+   "name": "cpu-features",
+   "version": "0.0.10",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "0.0.9",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
+  },
+  {
+   "name": "ssh2",
+   "version": "1.17.0",
+   "novo": {
+    "level": "ALTO",
+    "score": 95,
+    "signals": [
+     "child_process",
+     "eval",
+     "install-script",
+     "network",
+     "sensitive-path"
+    ]
+   },
+   "menor": {
+    "prev": "1.16.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "0.8.9",
+    "level": "ALTO",
+    "score": 70,
+    "signals": [
+     "eval",
+     "install-script",
+     "new-install-script"
+    ]
+   }
+  },
+  {
+   "name": "kerberos",
+   "version": "7.1.0",
+   "novo": {
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   },
+   "menor": {
+    "prev": "7.0.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "2.2.2",
+    "level": "MÉDIO",
+    "score": 25,
+    "signals": [
+     "install-script"
+    ]
+   }
+  }
+ ]
+}

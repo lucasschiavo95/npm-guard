@@ -1,0 +1,29 @@
+# Alarmes falsos em pacotes legítimos: analisa ~560 versões fixadas (os 500 pacotes mais baixados do npm e uma lista
+# de ferramentas grandes, nativas e de linha de comando) nos três cenários de um PR e reprova se algum caso subir de
+# nível em relação a bench/benignos.json. Precisa da rede (registry npm), por isso fica fora da suíte offline.
+# Mudou uma regra de propósito? Rode "node scripts/benignos.mjs --rebase" e mande o benignos.json novo no PR.
+name: Pacotes legítimos
+
+on:
+  pull_request:
+    paths: [src/**, scripts/benignos.mjs, bench/**, package-lock.json]
+  schedule:
+    - cron: "17 5 * * 1" # segunda-feira: pega mudança no registry (versão removida, publicador) que afete a base
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benignos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node scripts/benignos.mjs

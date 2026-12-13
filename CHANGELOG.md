@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado
+
+- **Alarmes falsos medidos e travados**: um workflow novo (`Pacotes legítimos`) analisa 563 versões fixadas de pacotes legítimos (os 500 mais baixados do npm e mais 63 ferramentas grandes, nativas ou de linha de comando) nos três cenários de um PR: dependência nova, atualização dentro da major e atualização de major. Reprova se algum caso subir de nível em relação a `bench/benignos.json`, roda nos PRs que mexem nas regras e toda semana. Hoje: atualização dentro da major, nenhum ALTO em 481; de major, 13 ALTO em 452 (2,9%); dependência nova, 32 ALTO em 563 (5,7%), quase todos ferramentas de build, CLIs de deploy e SDKs de observabilidade. Rode `node scripts/benignos.mjs` (depois do build) para conferir, `--rebase` para gravar uma mudança de regra intencional e `--update` para trocar as versões.
+- **README: quarentena com Dependabot e Renovate**: com `min-age`, os PRs do Dependabot e do Renovate reprovam, porque eles abrem o PR no dia em que a versão sai. O README mostra como dar a eles a mesma espera (`cooldown` e `minimumReleaseAge`).
+- A descrição do pacote no npm cita a consulta ao OSV e a quarentena.
+
 ## 0.5.20
 
 - **Quarentena para versões recém-publicadas**: quase toda versão maliciosa é descoberta e removida do npm em horas ou poucos dias (chalk/debug, nx, Shai-Hulud). Agora a idade da versão conta:

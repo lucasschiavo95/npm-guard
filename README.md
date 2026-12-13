@@ -215,6 +215,22 @@ jobs:
 
 O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
 
+**Quarentena com Dependabot ou Renovate**: eles abrem o PR no mesmo dia em que a versão sai, então, com `min-age`, todo PR deles reprova, e o job não roda de novo sozinho quando a versão envelhece. Configure neles a mesma espera, para o PR já chegar fora da quarentena:
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+```
+
+No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-age` só segura o que chega por outro caminho, como um PR feito à mão. Uma correção de segurança urgente também espera: aprove a versão com `npm-guard allow` ou tire o pacote da espera (`cooldown.exclude` no Dependabot, `packageRules` no Renovate).
+
 **PRs de fork**: o GitHub dá ao workflow um token só de leitura nos PRs que vêm de um fork, então a Action não consegue comentar no PR. A análise roda do mesmo jeito: o relatório fica no **resumo do job** (aba Checks do PR) e o `fail-on` continua reprovando. Os PRs do Dependabot recebem as permissões do workflow e comentam normalmente.
 
 **Cache**: as análises ficam em cache por lockfile (`actions/cache`), salvo mesmo quando o job reprova: o próximo push do mesmo PR reaproveita o que já foi analisado. Num PR com 1.295 dependências novas, 110 s na primeira vez e 4 s no push seguinte.
@@ -369,7 +385,7 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Segurança do comentário de PR**: nada vindo do lockfile vira link, imagem, menção ou HTML.
 - **Documentação e dependências**: cada sinal tem de estar explicado em [docs/ALERTAS.md](docs/ALERTAS.md) com os pontos certos, e nenhuma dependência pode exigir um Node mais novo do que o npm-guard promete.
 
-O CI roda tudo em Linux, Windows e macOS, com Node 18 a 24, inclusive um scan real e a própria GitHub Action. Depois de cada publicação, e uma vez por semana, outro workflow instala o pacote do npm nos três sistemas e nas quatro versões do Node e testa todos os comandos.
+O CI roda tudo em Linux, Windows e macOS, com Node 18 a 24, inclusive um scan real e a própria GitHub Action. Um workflow à parte mede os alarmes falsos em 563 pacotes legítimos reais, com versões fixas, e reprova se algum subir de nível (ver [Limitações](#limitações-leia-antes-de-confiar)). Depois de cada publicação, e uma vez por semana, outro workflow instala o pacote do npm nos três sistemas e nas quatro versões do Node e testa todos os comandos.
 
 > As fixtures são **sintéticas e inertes**: nunca são executadas, só lidas pelo parser, e usam hosts `.invalid`. Não há malware real no repositório. Os incidentes acima são reproduções dos padrões descritos nos relatórios públicos, não os pacotes originais (que o npm já removeu).
 
@@ -378,6 +394,10 @@ O CI roda tudo em Linux, Windows e macOS, com Node 18 a 24, inclusive um scan re
 O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontuação baixa **não prova** que o pacote é seguro.
 
 - **Falsos positivos no primeiro scan.** Sem versão anterior para comparar, ferramentas de build aparecem como risco. Em projetos recém-criados com os geradores oficiais, o primeiro scan mostrou **4 alertas no Vite** (198 pacotes), **5 no Next.js** (440) e **21 no Expo** (457), todos de bibliotecas conhecidas e legítimas (compiladores, SDKs que leem um token e chamam a própria API). Rode `npm-guard baseline` depois de revisar: a partir daí só o que **mudar** volta a alertar.
+- **Alarmes falsos medidos em pacotes legítimos.** Um workflow analisa 563 versões fixadas (os 500 pacotes mais baixados do npm e mais 63 ferramentas grandes, nativas ou de linha de comando) nos três cenários de um PR, e reprova se algum caso subir de nível (`scripts/benignos.mjs`, base em `bench/benignos.json`):
+  - **atualização dentro da major**, o PR típico do Dependabot: **nenhum ALTO** e 3 MÉDIO em 481;
+  - **atualização de major**: 13 ALTO (2,9%) e 14 MÉDIO em 452, quase sempre um script de instalação novo, ou rede e leitura de arquivos sensíveis que a versão nova passou a ter (pnpm 11 → 12, vite 7 → 8, @sentry/cli 3 → 4);
+  - **dependência nova**, sem versão anterior: 32 ALTO (5,7%) e 28 MÉDIO em 563. Entre os 500 mais baixados, quase todos bibliotecas pequenas, são 9 ALTO (1,8%); o resto vem de ferramentas de build, CLIs de deploy e SDKs de observabilidade (next, prisma, wrangler, dd-trace), que de fato executam processos, usam a rede e leem variáveis de ambiente. Ao adicionar uma delas, revise e aprove com `npm-guard allow`.
 - **O `baseline` aceita o que já está no lockfile.** Um pacote já comprometido hoje, sem sinal forte, seria aceito. Por isso ele deixa de fora os pacotes com sinal forte, as versões publicadas há menos de 72 horas e as que perderam o selo de provenance.
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
 - **O diff é por pacote, não por arquivo.** Numa versão nova, um comportamento que o pacote já tinha em algum arquivo (rede, `child_process`…) não pontua de novo quando aparece num arquivo novo. Isso evita alarme a cada atualização de ferramentas de build, mas uma biblioteca que já executa processos pode ganhar mais um sem alerta; os sinais combinados no mesmo arquivo (`env-exfil`, `decode-exec`) e os de publicação continuam valendo.
