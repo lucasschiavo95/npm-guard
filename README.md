@@ -209,6 +209,10 @@ jobs:
 
 O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
 
+**PRs de fork**: o GitHub dá ao workflow um token só de leitura nos PRs que vêm de um fork, então a Action não consegue comentar no PR. A análise roda do mesmo jeito: o relatório fica no **resumo do job** (aba Checks do PR) e o `fail-on` continua reprovando. Os PRs do Dependabot recebem as permissões do workflow e comentam normalmente.
+
+**Cache**: as análises ficam em cache por lockfile (`actions/cache`), salvo mesmo quando o job reprova: o próximo push do mesmo PR reaproveita o que já foi analisado. Num PR com 1.295 dependências novas, 110 s na primeira vez e 4 s no push seguinte.
+
 **Monorepo com vários lockfiles**: um job por lockfile, com `matrix`. Cada lockfile tem o seu comentário no PR (com o caminho no título), e um não sobrescreve o outro:
 
 ```yaml
@@ -375,9 +379,10 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Mirror do registry** (Artifactory, Nexus, Verdaccio, npmmirror): o pacote é analisado a partir do npm, desde que o lockfile traga o hash sha512, e esse hash tem de ser o publicado no npm (senão é risco alto). O mesmo vale para o `package-lock.json` sem `resolved` (opção `omit-lockfile-registry-resolved` do npm). Pacote **privado** do mirror, que não está no npm, aparece na lista de não analisados. Se nada pôde ser analisado, o resultado avisa em vez de dizer que está tudo certo.
 - **Testado contra malware real, com ressalvas.** Rodou em 721 amostras do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset) (2024 a 2026), lidas só como texto, numa máquina isolada:
   - **bibliotecas legítimas comprometidas**, comparadas com a versão anterior, como num PR: **180 de 206 em ALTO** e 195 (95%) com alerta;
-  - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **363 de 499 em ALTO** e 481 (96%) com alerta. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;
+  - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **364 de 499 em ALTO** e 481 (96%) com alerta. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;
   - **não pega um backdoor acrescentado a uma biblioteca que já usava rede**, como no `xrpl` e no `@solana/web3.js`, que passaram a mandar chaves privadas para um domínio novo;
   - o acervo foi montado principalmente com o GuardDog, outra ferramenta de detecção, então os números podem favorecer quem procura padrões parecidos. As 9 reproduções de ataques dos testes automáticos são reconstruídas a partir dos relatórios públicos.
+- **Testado numa Action de verdade**, num repositório de teste no GitHub, com PRs reais: dependência comum, dependência com script de instalação (reprova e depois é aprovada no `.npm-guard.json`), PR do Dependabot, monorepo com pnpm e yarn em subpastas (um job por lockfile), lockfile adulterado (o `resolved` e a integridade trocados: ALTO 100, reprova e aparece no Code scanning) e PR com 1.295 dependências novas. Os problemas encontrados ali (a troca de origem no lockfile que passava sem análise, o alerta que não aparecia no Code scanning, o comentário de um lockfile sobrescrito pelo de outro e o cache que não era salvo num PR reprovado) foram corrigidos.
 - **Testado em projetos reais.** Rodou em 24 projetos (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia, Astro, React, Prettier, Docusaurus, Ghost, Hono, Express, ESLint, opencode, npm/cli e o repositório do Vite), mais de 35 mil pacotes nos quatro formatos de lockfile, sem nenhum erro e com memória limitada a 1 GB, e em 5 PRs simulados (o lockfile atual comparado com o de meses antes, em React, Strapi, Prettier, opencode e npm/cli). Os falsos positivos encontrados nesses testes foram corrigidos; as regras de carteiras, worm, persistência, varredura de segredos e senhas do navegador não acusaram nenhum pacote legítimo, e as de serviço de coleta e código escondido não dispararam em nenhum de 3.000 pacotes legítimos.
 
 ## Roadmap

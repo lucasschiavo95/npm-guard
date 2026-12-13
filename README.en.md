@@ -208,6 +208,10 @@ jobs:
 
 The same comment is **updated** on every push instead of opening a new one.
 
+**Fork PRs**: GitHub gives the workflow a read-only token on PRs that come from a fork, so the Action cannot comment on the PR. The scan still runs: the report goes to the **job summary** (the PR's Checks tab) and `fail-on` still fails the job. Dependabot PRs get the workflow's permissions and comment normally.
+
+**Cache**: scan results are cached per lockfile (`actions/cache`), saved even when the job fails: the next push to the same PR reuses what was already analyzed. On a PR with 1,295 new dependencies, 110 s the first time and 4 s on the next push.
+
 **Monorepo with several lockfiles**: one job per lockfile, with a `matrix`. Each lockfile gets its own PR comment (with the path in the title), and one does not overwrite another:
 
 ```yaml
@@ -374,9 +378,10 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **Registry mirrors** (Artifactory, Nexus, Verdaccio, npmmirror): the package is analyzed from npm, as long as the lockfile has the sha512 hash, and that hash must be the one published on npm (otherwise it is high risk). The same goes for a `package-lock.json` without `resolved` (npm's `omit-lockfile-registry-resolved` option). A **private** package on the mirror, not on npm, shows up in the not-analyzed list. If nothing could be analyzed, the result warns instead of saying all is well.
 - **Tested against real malware, with caveats.** It ran on 721 samples from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset) (2024 to 2026), read as text only, on an isolated machine:
   - **compromised legitimate libraries**, compared with the previous version, as in a PR: **180 of 206 HIGH** and 195 (95%) with an alert;
-  - **packages made to attack**, scored as on the day they were found: **363 of 499 HIGH** and 481 (96%) with an alert. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;
+  - **packages made to attack**, scored as on the day they were found: **364 of 499 HIGH** and 481 (96%) with an alert. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;
   - **it does not catch a backdoor added to a library that already used the network**, as in `xrpl` and `@solana/web3.js`, which started sending private keys to a new domain;
   - the dataset was built mostly with GuardDog, another detection tool, so the numbers may favor tools that look for similar patterns. The 9 attack reproductions in the automated tests are rebuilt from public reports.
+- **Tested in a real Action**, in a test repository on GitHub, with real PRs: a common dependency, a dependency with an install script (fails, then gets approved in `.npm-guard.json`), a Dependabot PR, a monorepo with pnpm and yarn in subfolders (one job per lockfile), a tampered lockfile (`resolved` and integrity swapped: HIGH 100, fails the job and shows up in Code scanning) and a PR with 1,295 new dependencies. The problems found there (a lockfile source swap that skipped analysis, an alert that did not show up in Code scanning, one lockfile's comment overwritten by another's, and the cache not being saved on a failing PR) were fixed.
 - **Tested on real projects.** It ran on 24 projects (Next.js, Vite, Expo, T3, Outline, Strapi, shadcn/ui, n8n, SvelteKit, NestJS, Excalidraw, Jest, Elysia, Astro, React, Prettier, Docusaurus, Ghost, Hono, Express, ESLint, opencode, npm/cli and the Vite repository), over 35,000 packages across the four lockfile formats, with no errors and memory capped at 1 GB, and on 5 simulated PRs (the current lockfile compared with one from months earlier, in React, Strapi, Prettier, opencode and npm/cli). The false positives found in these tests were fixed; the wallet, worm, persistence, secret-scanning and browser-password rules flagged no legitimate package, and the data-collection and hidden-code rules fired on none of 3,000 legitimate packages.
 
 ## Roadmap

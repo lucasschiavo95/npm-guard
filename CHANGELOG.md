@@ -4,6 +4,7 @@
 
 - **Comentário do PR em monorepo**: com um job por lockfile (`matrix` com a entrada `lockfile`), todos os jobs usavam o mesmo comentário, e o último a terminar sobrescrevia os outros. No teste de ponta a ponta, o PR ficou com "✅ Nenhuma dependência pede atenção" do `apps/web` enquanto o job do `apps/api` reprovava com ALTO. Agora cada lockfile de subpasta tem o seu comentário, com o caminho no título; o da raiz continua no comentário de sempre. O README mostra como configurar um monorepo.
 - **Cache da Action num PR com alerta**: o `actions/cache` só salva no fim de um job que passou. Num PR que reprova, cada novo push (como o commit do `npm-guard allow`) analisava tudo de novo: no teste com um PR de 1.295 dependências, 109 s a cada push. Agora o cache é salvo logo depois da análise, passe o job ou não.
+- **README**: PRs de fork (o relatório fica no resumo do job), o cache da Action e o teste de ponta a ponta numa Action real.
 
 ## 0.5.17
 
