@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **Comentário do PR em monorepo**: com um job por lockfile (`matrix` com a entrada `lockfile`), todos os jobs usavam o mesmo comentário, e o último a terminar sobrescrevia os outros. No teste de ponta a ponta, o PR ficou com "✅ Nenhuma dependência pede atenção" do `apps/web` enquanto o job do `apps/api` reprovava com ALTO. Agora cada lockfile de subpasta tem o seu comentário, com o caminho no título; o da raiz continua no comentário de sempre. O README mostra como configurar um monorepo.
+
 ## 0.5.17
 
 - **Lockfile adulterado em PR sem mudar a versão**: no modo PR (`--base`, usado pela Action), uma dependência com a mesma versão da base era considerada igual e não era analisada, mesmo que o PR trocasse o `resolved` dela pelo tarball de outro pacote do registry ou trocasse a integridade. Agora ela é analisada e aparece como "origem alterada no lockfile" (ALTO, `fail-on` reprova). Tirar o `resolved` ou a integridade, como o npm faz com `omit-lockfile-registry-resolved`, não conta. Em 5 atualizações reais de lockfile (npm/cli, Docusaurus, Vite, Prettier e React), nenhuma dependência a mais foi analisada.

@@ -155,10 +155,25 @@ const esc = (text: string) =>
 /** Para texto dentro de `código`: só impede que o trecho "escape" do code span. */
 const code = (text: string) => "`" + text.replace(/[`|\r\n<>]/g, "'") + "`";
 
+/** Caminho do lockfile relativo à pasta atual (a raiz do repositório, na Action), com `/`. */
+const relLock = (lockfile: string) => relative(process.cwd(), lockfile).split("\\").join("/");
+
+/**
+ * Marcador do comentário do PR: o comentário com o mesmo marcador é atualizado. Um por lockfile: num monorepo com
+ * um job por pasta, cada job tem o seu comentário (com um marcador só, o último job a terminar sobrescrevia o dos
+ * outros, e um ✅ de uma pasta escondia o 🔴 de outra). O lockfile da raiz mantém o marcador de sempre, para
+ * continuar atualizando os comentários das versões anteriores.
+ */
+export function commentMarker(lockfile: string): string {
+  const rel = relLock(lockfile);
+  return rel.includes("/") ? `<!-- npm-guard lockfile=${rel.replace(/-->|[<>\r\n]/g, "")} -->` : "<!-- npm-guard -->";
+}
+
 /** Relatório para comentário de PR / GitHub Step Summary. O marcador permite atualizar o mesmo comentário. */
 export function renderMarkdown(r: ScanResult, minLevel: number): string {
   const { errors, allowed, shown, injected } = summarize(r, minLevel);
-  const out: string[] = ["<!-- npm-guard -->", "## 🛡️ npm-guard", ""];
+  const marker = commentMarker(r.lockfile);
+  const out: string[] = [marker, marker === "<!-- npm-guard -->" ? "## 🛡️ npm-guard" : `## 🛡️ npm-guard · ${code(relLock(r.lockfile))}`, ""];
 
   out.push(
     r.baseMode

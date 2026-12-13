@@ -209,6 +209,23 @@ jobs:
 
 O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
 
+**Monorepo com vários lockfiles**: um job por lockfile, com `matrix`. Cada lockfile tem o seu comentário no PR (com o caminho no título), e um não sobrescreve o outro:
+
+```yaml
+    strategy:
+      fail-fast: false
+      matrix:
+        lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: lucasschiavo95/npm-guard@v0.5.17
+        with:
+          lockfile: ${{ matrix.lockfile }}
+          fail-on: alto
+```
+
+Com `sarif`, use `category: ${{ matrix.lockfile }}` no `upload-sarif`, para os envios de um lockfile não substituírem os do outro. No `paths` do `on: pull_request`, inclua os lockfiles das subpastas (por exemplo `apps/*/pnpm-lock.yaml`).
+
 ### Alertas na aba Security (SARIF)
 
 Com `sarif`, os alertas também vão para a aba **Security → Code scanning** do repositório, apontando para a linha da dependência no lockfile, ao lado dos alertas do CodeQL:

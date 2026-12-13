@@ -247,6 +247,29 @@ test("comentário do PR: relatório vazio ou ausente não comenta", async () => 
   assert.equal(calls.length, 0);
 });
 
+test("comentário do PR: um por lockfile, os jobs de um monorepo não sobrescrevem o comentário uns dos outros", async () => {
+  const bot = { type: "Bot", login: "github-actions[bot]" };
+  const web = "<!-- npm-guard lockfile=apps/web/pnpm-lock.yaml -->", api = "<!-- npm-guard lockfile=apps/api/yarn.lock -->";
+  const existing = [{ id: 1, user: bot, body: `${MARKER}\nraiz` }, { id: 2, user: bot, body: `${web}\n✅` }];
+  let f = fakeGithub(existing);
+  assert.equal(await postComment({ ...f, context, file: reportFile(`${api}\n🔴`) }), "created", "outro lockfile: comentário novo");
+  f = fakeGithub(existing);
+  assert.equal(await postComment({ ...f, context, file: reportFile(`${web}\nnovo`) }), "updated");
+  assert.equal(f.calls.at(-1)[1].comment_id, 2);
+  f = fakeGithub(existing);
+  assert.equal(await postComment({ ...f, context, file: reportFile(`${MARKER}\nnovo`) }), "updated");
+  assert.equal(f.calls.at(-1)[1].comment_id, 1, "o lockfile da raiz continua no comentário de sempre");
+});
+
+test("relatório de lockfile em subpasta: marcador e título com o caminho; na raiz, os de sempre", () => {
+  const md = (lockfile) => renderMarkdown({ lockfile, totalInLock: 0, baseMode: true, skipped: [], entries: [] }, 1).split("\n");
+  const [m1, h1] = md(join(process.cwd(), "apps", "web", "pnpm-lock.yaml"));
+  assert.equal(m1, "<!-- npm-guard lockfile=apps/web/pnpm-lock.yaml -->");
+  assert.equal(h1, "## 🛡️ npm-guard · `apps/web/pnpm-lock.yaml`");
+  assert.deepEqual(md(join(process.cwd(), "package-lock.json")).slice(0, 2), [MARKER, "## 🛡️ npm-guard"]);
+  assert.equal(md(join(process.cwd(), "a-->b", "yarn.lock"))[0], "<!-- npm-guard lockfile=ab/yarn.lock -->", "o caminho não fecha o comentário HTML");
+});
+
 test("o marcador do script é o mesmo que o relatório escreve", () => {
   assert.ok(renderMarkdown({ lockfile: "x", totalInLock: 0, baseMode: true, skipped: [], entries: [] }, 1).startsWith(MARKER));
 });
