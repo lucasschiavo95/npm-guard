@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.23
 
 - **Domínio novo numa biblioteca que já usava rede** (`new-endpoint`, 40 pontos): o backdoor do `xrpl` (2025) e do `@solana/web3.js` (2024) só acrescentou um `fetch("https://…")` para um domínio criado dias antes, levando a chave privada, e dava BAIXO. Agora o endereço escrito numa chamada de rede (`fetch`, `axios`, `https.request`, `WebSocket`…) entra no diff: um domínio que a versão anterior não chamava dá MÉDIO, e ALTO contando a idade da versão. Subdomínios do mesmo domínio, `localhost`, a rede local e `example.com` não contam.
   - Bibliotecas comprometidas da Datadog, comparadas com a versão anterior: com alerta de 195 para 201 de 206; em ALTO contando a idade, de 194 para 200. Tratando todas como dependência nova de pacote estabelecido (o pior caso), em ALTO de 206 para 212, e sem alerta de 8 para 3.
