@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.19
 
 - **Falso "lockfile adulterado" em `package-lock.json` antigo**: lockfiles do npm 5/6 guardam a integridade em sha1 (o `shasum`), e o registry publica sha512 até para as versões antigas. A comparação dava **ALTO 50** que a allowlist não silencia (ex.: `minimist@0.0.8` com o sha1 legítimo). Agora, como já era no yarn, no pnpm e no bun, só a sha512 do lockfile é comparada. A URL do lockfile continua sendo conferida com a publicada.
 
