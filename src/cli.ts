@@ -79,7 +79,7 @@ program
     const reports = [];
     for (const spec of pkgs) {
       try {
-        let r = withReleaseAge(await scanPackage(spec, { diff: o.diff }), { minAgeDays });
+        let r = withReleaseAge(await scanPackage(spec, { diff: o.diff, establishedDiff: !o.diff }), { minAgeDays });
         if (o.osv) {
           try {
             const ids = (await knownMalicious([{ name: r.name, version: r.version }])).get(`${r.name}@${r.version}`);

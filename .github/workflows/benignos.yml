@@ -27,3 +27,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: node scripts/benignos.mjs
+      # TEMPORÁRIO: imprime o resultado para trocar a base (removido antes do merge).
+      - if: always()
+        run: node scripts/benignos.mjs --salvar /tmp/atual.json > /dev/null || true; echo "BASE64:$(gzip -9c /tmp/atual.json | base64 -w0)"

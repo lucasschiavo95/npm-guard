@@ -21,7 +21,8 @@ const TOOL = `const cp=require("child_process");const http=require("http");eval(
 const reg = installFakeRegistry({
   plain: { "1.0.0": { files: { "index.js": "module.exports=1;" } }, "1.0.1": { files: { "index.js": "module.exports=2;" }, time: ago(5) } },
   old: { "1.0.0": { files: { "index.js": "module.exports=1;" } } },
-  tool: { "1.0.0": { files: { "index.js": TOOL } }, "1.0.1": { files: { "index.js": TOOL }, time: ago(10) } },
+  // Pouco baixado: não é "estabelecido", então a dependência nova é analisada por inteiro (MÉDIO).
+  tool: { _downloads: 5000, "1.0.0": { files: { "index.js": TOOL } }, "1.0.1": { files: { "index.js": TOOL }, time: ago(10) } },
 });
 after(() => reg.restore());
 

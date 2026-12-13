@@ -1,4 +1,4 @@
-import { fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
+import { establishedReference, fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
 import { binOnlyFiles, downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
 import { analyzeAll } from "./analyzer.js";
@@ -60,6 +60,8 @@ export interface ScanOptions {
   lockIntegrity?: string;
   /** URL do tarball registrada no lockfile. */
   lockResolved?: string;
+  /** Dependência nova: se o pacote for estabelecido, compara com uma versão dele de pelo menos 14 dias antes. */
+  establishedDiff?: boolean;
 }
 
 export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise<Report> {
@@ -82,7 +84,8 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   let prevFindings: Finding[] | undefined;
   let prevMeta: { scripts?: Record<string, string> } | undefined;
   let comparedWith: string | undefined;
-  const prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
+  let prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
+  const established = !prev && !!opts.establishedDiff && (prev = establishedReference(packument, version, weeklyDownloads)) !== null;
   if (prev && packument.versions[prev]) {
     const before = await scanVersion(packument, prev);
     prevFindings = before.findings;
@@ -96,5 +99,6 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
     integrityOk: current.integrityOk, prevFindings, prevMeta, lockIntegrity: opts.lockIntegrity, lockResolved: opts.lockResolved,
   });
   if (comparedWith) report.comparedWith = comparedWith;
+  if (comparedWith && established) report.establishedRef = true;
   return report;
 }

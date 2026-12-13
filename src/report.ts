@@ -56,9 +56,12 @@ const levelColor = (l: Level) => (l === "ALTO" ? c.red : l === "MÉDIO" ? c.yell
 export function printReport(r: Report, verbose: boolean): void {
   const color = levelColor(r.level);
   log(`\n${c.bold(one(`${r.name}@${r.version}`))}  →  ${t("risco", "risk")} ${color(`${L(r.level)} (${r.score}/100)`)}`);
-  const compared = r.comparedWith
-    ? t(` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua`, ` · compared with version ${r.comparedWith}: only new behavior scores`)
-    : "";
+  const compared = r.comparedWith && r.establishedRef
+    ? t(` · pacote estabelecido, comparado com a sua versão ${r.comparedWith}: só o que esta versão trouxe pontua`,
+      ` · established package, compared with its version ${r.comparedWith}: only what this version brought scores`)
+    : r.comparedWith
+      ? t(` · comparado com a versão ${r.comparedWith}: só o comportamento novo pontua`, ` · compared with version ${r.comparedWith}: only new behavior scores`)
+      : "";
   log(c.dim(`${r.filesScanned} ${t("arquivos JS analisados", "JS files analyzed")}${compared}\n`));
 
   if (!r.signals.length) log(c.green(t("  Nenhum sinal suspeito encontrado.", "  No suspicious signals found.")));
@@ -122,7 +125,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
     const rep = e.report!;
     const color = levelColor(rep.level);
     const tags: string[] = [];
-    if (e.status === "novo") tags.push(t("novo", "new"));
+    if (e.status === "novo") tags.push(rep.establishedRef ? t(`novo, comparado com a ${one(rep.comparedWith!)}`, `new, compared with ${one(rep.comparedWith!)}`) : t("novo", "new"));
     if (e.status === "origem-alterada") tags.push(t("origem alterada no lockfile", "lockfile source changed"));
     if (e.status === "igual") tags.push(t("já estava no lockfile", "already in the lockfile"));
     if (e.status === "atualizado") tags.push(t(`atualizado de ${one(e.prevVersion ?? "?")}`, `updated from ${one(e.prevVersion ?? "?")}`));
@@ -209,7 +212,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     let listed = 0;
     for (const e of shown) {
       const rep = e.report!;
-      const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : e.status === "origem-alterada" ? t("origem alterada no lockfile", "lockfile source changed") : e.status === "igual" ? t("já estava no lockfile", "already in the lockfile") : "—";
+      const change = e.status === "novo" ? (rep.establishedRef ? t(`nova (comparada com a ${esc(rep.comparedWith!)})`, `new (compared with ${esc(rep.comparedWith!)})`) : t("nova", "new")) : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : e.status === "origem-alterada" ? t("origem alterada no lockfile", "lockfile source changed") : e.status === "igual" ? t("já estava no lockfile", "already in the lockfile") : "—";
       const reasons = rep.signals.slice(0, LIMITS.reasons).map((s) => esc(s.reason)).join("<br>") || "—";
       const more = rep.signals.length > LIMITS.reasons ? t(`<br>… e mais ${rep.signals.length - LIMITS.reasons}`, `<br>… and ${rep.signals.length - LIMITS.reasons} more`) : "";
       const row = `| ${ICON[rep.level]} ${L(rep.level)} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`;

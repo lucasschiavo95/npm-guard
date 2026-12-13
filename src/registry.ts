@@ -101,3 +101,53 @@ export function previousVersion(p: Packument, version: string): string | null {
   const i = ordered.indexOf(version);
   return i > 0 ? ordered[i - 1] : null;
 }
+
+/** Compara versões semver (suficiente para escolher "a maior"), inclusive pré-releases: beta.9 < beta.10 < (final). */
+export function compareVersions(a: string, b: string): number {
+  const [coreA, preA = ""] = a.split("+")[0].split(/-(.*)/s);
+  const [coreB, preB = ""] = b.split("+")[0].split(/-(.*)/s);
+  const na = coreA.split(".").map(Number), nb = coreB.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((na[i] ?? 0) !== (nb[i] ?? 0)) return (na[i] ?? 0) - (nb[i] ?? 0);
+  if (preA === preB) return 0;
+  if (!preA || !preB) return preA ? -1 : 1; // sem pré-release é maior
+  const pa = preA.split("."), pb = preB.split(".");
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if (pa[i] === undefined) return -1;
+    if (pb[i] === undefined) return 1;
+    const numA = /^\d+$/.test(pa[i]), numB = /^\d+$/.test(pb[i]);
+    if (numA && numB && +pa[i] !== +pb[i]) return +pa[i] - +pb[i];
+    if (numA !== numB) return numA ? -1 : 1; // identificador numérico vem antes do texto
+    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+  }
+  return 0;
+}
+
+const DAY = 86_400_000;
+/** Quando uma dependência NOVA é de um pacote estabelecido, e com que folga escolher a versão de referência. */
+export const ESTABLISHED = { weeklyDownloads: 100_000, ageDays: 365, refAgeDays: 14 } as const;
+
+/**
+ * Dependência nova de um pacote estabelecido (muito baixado e publicado há mais de um ano): a versão do próprio
+ * pacote com que comparar, para que pontue só o que ESTA versão trouxe, como numa atualização. Sem isso, adicionar
+ * `vite` ou `next` a um projeto dava ALTO pelo que essas ferramentas sempre fizeram (processos, rede, eval).
+ *
+ * A referência é publicada pelo menos 14 dias antes desta: uma versão maliciosa é removida em horas ou dias, então
+ * nunca serve de referência para outra da mesma leva (o nx publicou várias versões maliciosas em poucas horas). Fica a
+ * maior dessas da mesma linha principal, senão a maior de qualquer linha; uma estável só compara com estáveis, e
+ * versões marcadas como obsoletas ficam de fora. null quando o pacote não se qualifica (pacotes criados para atacar
+ * não têm nem os downloads nem a idade, e continuam analisados por inteiro).
+ */
+export function establishedReference(p: Packument, version: string, weeklyDownloads: number | null): string | null {
+  if ((weeklyDownloads ?? 0) < ESTABLISHED.weeklyDownloads) return null;
+  const at = (v: string) => Date.parse(p.time?.[v] ?? "");
+  const published = at(version);
+  const created = Date.parse(p.time?.created ?? "");
+  // A idade conta até a publicação DESTA versão, não até hoje: o resultado de uma versão não muda com o tempo.
+  if (!Number.isFinite(published) || !Number.isFinite(created) || published - created < ESTABLISHED.ageDays * DAY) return null;
+  const stable = !version.includes("-");
+  const candidates = Object.keys(p.versions ?? {}).filter((v) =>
+    v !== version && (!stable || !v.includes("-")) && !p.versions[v].deprecated &&
+    at(v) <= published - ESTABLISHED.refAgeDays * DAY && compareVersions(v, version) < 0).sort(compareVersions);
+  const major = (v: string) => v.split(".")[0];
+  return candidates.filter((v) => major(v) === major(version)).at(-1) ?? candidates.at(-1) ?? null;
+}

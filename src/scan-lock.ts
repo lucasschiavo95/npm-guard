@@ -1,9 +1,10 @@
 import { dirname, resolve } from "node:path";
+export { compareVersions } from "./registry.js";
 import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
-import { forgetPackument, NotOnNpm } from "./registry.js";
+import { compareVersions, forgetPackument, NotOnNpm } from "./registry.js";
 import { scanPackage } from "./scan.js";
 import { knownMalwareReport, NEVER_BASELINE, NEW_BEHAVIOR_IDS, UNALLOWABLE, withKnownMalware, withReleaseAge } from "./score.js";
 import { knownMalicious } from "./osv.js";
@@ -62,26 +63,6 @@ export interface LockScanOptions {
   /** Consulta o OSV (malware conhecido). Padrão: true. */
   osv?: boolean;
   onProgress?: (done: number, total: number) => void;
-}
-
-/** Compara versões semver (suficiente para escolher "a maior"), inclusive pré-releases: beta.9 < beta.10 < (final). */
-export function compareVersions(a: string, b: string): number {
-  const [coreA, preA = ""] = a.split("+")[0].split(/-(.*)/s);
-  const [coreB, preB = ""] = b.split("+")[0].split(/-(.*)/s);
-  const na = coreA.split(".").map(Number), nb = coreB.split(".").map(Number);
-  for (let i = 0; i < 3; i++) if ((na[i] ?? 0) !== (nb[i] ?? 0)) return (na[i] ?? 0) - (nb[i] ?? 0);
-  if (preA === preB) return 0;
-  if (!preA || !preB) return preA ? -1 : 1; // sem pré-release é maior
-  const pa = preA.split("."), pb = preB.split(".");
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    if (pa[i] === undefined) return -1;
-    if (pb[i] === undefined) return 1;
-    const numA = /^\d+$/.test(pa[i]), numB = /^\d+$/.test(pb[i]);
-    if (numA && numB && +pa[i] !== +pb[i]) return +pa[i] - +pb[i];
-    if (numA !== numB) return numA ? -1 : 1; // identificador numérico vem antes do texto
-    if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
-  }
-  return 0;
 }
 
 /** Nome → versões. Um Map, e não um objeto: há pacotes no npm chamados `constructor` e `tostring`. */
@@ -173,9 +154,12 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
   const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
   const hit = cache.reports[key];
   const fresh = hit && Date.now() - hit.at < cacheTtlMs;
-  // Um pacote atualizado precisa do diff com a MESMA versão; um pacote novo precisa do relatório sem diff (um
-  // relatório comparado com outra versão esconde o que as duas têm em comum, como child_process).
-  const diffedFrom = e.status === "atualizado" ? e.prevVersion : undefined;
+  // Um pacote atualizado precisa do diff com a MESMA versão. Um pacote novo é comparado com uma versão estabelecida
+  // do próprio pacote, quando ele se qualifica (ver establishedReference), e o que já estava no lockfile ("igual")
+  // reaproveita esse mesmo relatório; com a origem alterada no lockfile, nunca. Cada caso tem a sua marca no cache:
+  // um relatório comparado com outra versão esconde o que as duas têm em comum.
+  const established = (e.status === "novo" || e.status === "primeiro-scan" || e.status === "igual") && !e.dep.platformSpecific;
+  const diffedFrom = e.status === "atualizado" ? e.prevVersion : established ? "~estabelecida" : undefined;
   const usable = useCache && fresh && hit.diffedFrom === diffedFrom;
   try {
     if (usable) {
@@ -187,6 +171,7 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
         lockIntegrity: e.dep.integrity,
         lockResolved: e.dep.resolved,
         diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
+        establishedDiff: established,
       });
       e.report.findings = e.report.findings.slice(0, LIMITS.storedFindings);
       cache.reports[key] = { at: Date.now(), report: e.report, diffedFrom };

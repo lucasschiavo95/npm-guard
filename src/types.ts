@@ -35,6 +35,8 @@ export interface Report {
   filesScanned: number;
   /** Versão anterior usada na comparação (só o comportamento novo pontua). */
   comparedWith?: string;
+  /** true quando a comparação é de uma dependência NOVA com uma versão estabelecida do próprio pacote. */
+  establishedRef?: boolean;
   /** true quando o tarball não foi baixado (pacotes de binário por plataforma). */
   metadataOnly?: boolean;
   /** Quando esta versão foi publicada (ISO): a idade é calculada a cada scan, fora do cache. */
