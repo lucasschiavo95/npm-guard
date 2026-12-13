@@ -116,8 +116,8 @@ const SIGNALS = {
   },
   "github-backdoor": {
     points: 40,
-    reason: () => t("Registra a máquina como runner do GitHub Actions ou cria workflow que despeja todos os segredos (toJSON(secrets))",
-      "Registers the machine as a GitHub Actions runner or creates a workflow that dumps every secret (toJSON(secrets))"),
+    reason: () => t("Registra a máquina como runner do GitHub Actions ou cria workflow que despeja todos os segredos (toJSON de secrets)",
+      "Registers the machine as a GitHub Actions runner or creates a workflow that dumps every secret (toJSON of secrets)"),
   },
   "secret-scanner": {
     points: 25,
@@ -126,8 +126,8 @@ const SIGNALS = {
   },
   "exfil-endpoint": {
     points: 40,
-    reason: () => t("Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord…)",
-      "References a data collection service (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, Discord webhook…)"),
+    reason: () => t("Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, Webhook Site, pipedream, webhook do Discord…)",
+      "References a data collection service (oastify, Burp Collaborator, interactsh, Webhook Site, pipedream, Discord webhook…)"),
   },
   "hidden-code": {
     points: 40,

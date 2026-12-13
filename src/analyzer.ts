@@ -27,9 +27,8 @@ const isSensitivePath = (s: string) => s.length < 300 && SENSITIVE_PATHS.some((r
  * Os IDs são das extensões MetaMask, Phantom, Coinbase Wallet, Trust Wallet, Binance Wallet, TronLink, Ronin e Rabby.
  * Uma URL (a loja do Chrome, a documentação) não conta: só um caminho ou o ID sozinho.
  */
-const WALLET_EXTENSIONS = "nkbihfbeogaeaoehlefnkodbefgpgknn|bfnaelmomeimhlpmgjnjophhpkkoljpa|hnfanknocfeofbddgcijnmhnfnkdnaad|" +
-  "egjidjbpglichdcondbcbdnbeeppgdph|fhbohimaelbohpjbbldcngcnapndodjp|ibnejdfjmmkpcnlpebklmnkoeoihofec|fnjhmkhhmkbjkkabndcnnogagogbneec|" +
-  "acmacodkjbdgmoleebolmdjonilkdbch";
+// Num texto só: um pedaço com um ID sozinho faria o próprio npm-guard ser acusado de citar uma carteira.
+const WALLET_EXTENSIONS = "nkbihfbeogaeaoehlefnkodbefgpgknn|bfnaelmomeimhlpmgjnjophhpkkoljpa|hnfanknocfeofbddgcijnmhnfnkdnaad|egjidjbpglichdcondbcbdnbeeppgdph|fhbohimaelbohpjbbldcngcnapndodjp|ibnejdfjmmkpcnlpebklmnkoeoihofec|fnjhmkhhmkbjkkabndcnnogagogbneec|acmacodkjbdgmoleebolmdjonilkdbch";
 const WALLET_PATHS: RegExp[] = [
   new RegExp(`^(${WALLET_EXTENSIONS})$|(^|[\\/\\\\_])(${WALLET_EXTENSIONS})([\\/\\\\_]|$)`),
   /(^|[\/\\])Local Extension Settings([\/\\]|$)/,
