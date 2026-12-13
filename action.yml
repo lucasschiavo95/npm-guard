@@ -15,6 +15,9 @@ inputs:
   min-level:
     description: "Nível mínimo mostrado no relatório: baixo, medio ou alto."
     default: "medio"
+  osv:
+    description: "Consulta a base de malware conhecido do OSV (true ou false). Envia ao api.osv.dev o nome e a versão das dependências do registry npm (nunca as de mirror)."
+    default: "true"
   min-age:
     description: "Quarentena em dias: versão publicada há menos tempo que isso é risco ALTO (ex.: 3). Vazio ou 0: desligada (versões de até 72 h ainda somam pontos)."
     default: ""
@@ -97,6 +100,7 @@ runs:
         FAIL_ON: ${{ inputs.fail-on }}
         MIN_LEVEL: ${{ inputs.min-level }}
         MIN_AGE: ${{ inputs.min-age }}
+        OSV: ${{ inputs.osv }}
         BASE_LOCK: ${{ steps.base.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         NPM_GUARD_LANG: ${{ inputs.lang }}
@@ -108,6 +112,7 @@ runs:
         if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
         if [ -n "$SARIF" ]; then args+=(--sarif "$SARIF"); fi
         if [ -n "$MIN_AGE" ]; then args+=(--min-age "$MIN_AGE"); fi
+        if [ "$OSV" = "false" ]; then args+=(--no-osv); fi
         set +e
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" > "$report"
         code=$?

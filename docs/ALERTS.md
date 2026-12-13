@@ -13,6 +13,7 @@ The code examples are illustrative and inert: they show the pattern the analyzer
 - **After reviewing**, approve with `npm-guard allow package@version` and commit `.npm-guard.json`. The approval only covers that version.
 
 **Contents:**
+[Known malware](#known-malware) ·
 [Integrity](#integrity) ·
 [Publishing](#publishing) ·
 [Metadata](#metadata) ·
@@ -25,6 +26,16 @@ The code examples are illustrative and inert: they show the pattern the analyzer
 [Outside the registry](#outside-the-registry)
 
 ---
+
+## Known malware
+
+### `known-malware`
+**100 points.** The version is in the OpenSSF malicious packages database, queried through the [OSV](https://osv.dev) API (`MAL-…` advisories). The database gathers what npm, GitHub and security companies have already confirmed. The allowlist does not silence it and `baseline` does not accept it.
+
+- **Why:** it catches what code analysis does not, including a package found to be malicious **after** it entered the lockfile: the lookup sends every dependency, not only the ones the PR changed, and one that was already in the lockfile shows up as "already in the lockfile".
+- **Legitimate when:** practically never. A false positive in the database is rare and gets fixed there.
+- **What to do:** do not install it. Remove the dependency or change the version; if it was already installed on a machine or in CI, treat it as an incident (rotate the tokens and keys that were reachable).
+- **Privacy:** the lookup sends `api.osv.dev` the name and version of the npm registry dependencies; mirror ones, which may be private, are not sent. Turn it off with `osv: false` in the Action or `--no-osv` in the terminal.
 
 ## Integrity
 

@@ -13,6 +13,7 @@ Os exemplos de código são ilustrativos e inertos: mostram o padrão que o anal
 - **Depois de revisar**, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`. A aprovação vale só para aquela versão.
 
 **Índice:**
+[Malware conhecido](#malware-conhecido) ·
 [Integridade](#integridade) ·
 [Publicação](#publicação) ·
 [Metadados](#metadados) ·
@@ -25,6 +26,16 @@ Os exemplos de código são ilustrativos e inertos: mostram o padrão que o anal
 [Fora do registry](#fora-do-registry)
 
 ---
+
+## Malware conhecido
+
+### `known-malware`
+**100 pontos.** A versão está na base de pacotes maliciosos da OpenSSF, consultada pela API do [OSV](https://osv.dev) (avisos `MAL-…`). A base junta o que o npm, o GitHub e empresas de segurança já confirmaram. A allowlist não silencia e o `baseline` não aceita.
+
+- **Por quê:** pega o que a análise do código não pega, inclusive um pacote descoberto como malicioso **depois** de entrar no lockfile: a consulta vai com todas as dependências, não só as que o PR mudou, e a que já estava no lockfile aparece como "já estava no lockfile".
+- **Legítimo quando:** praticamente nunca. Um falso positivo da base é raro e é corrigido lá.
+- **O que fazer:** não instale. Remova a dependência ou troque a versão; se ela já foi instalada em alguma máquina ou no CI, trate como incidente (troque os tokens e as chaves que estavam acessíveis).
+- **Privacidade:** a consulta envia ao `api.osv.dev` o nome e a versão das dependências do registry npm; as de mirror, que podem ser privadas, não vão. Desligue com `osv: false` na Action ou `--no-osv` no terminal.
 
 ## Integridade
 

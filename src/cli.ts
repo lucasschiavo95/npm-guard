@@ -11,7 +11,8 @@ import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from 
 import { setLang, t } from "./i18n.js";
 import { renderSarif } from "./sarif.js";
 import { LEVEL_RANK } from "./types.js";
-import { withReleaseAge } from "./score.js";
+import { withKnownMalware, withReleaseAge } from "./score.js";
+import { knownMalicious } from "./osv.js";
 
 // --lang é lido antes de montar os comandos: os textos da ajuda (--help) já saem no idioma escolhido.
 const langArg = process.argv.findIndex((a) => a === "--lang" || a.startsWith("--lang="));
@@ -43,17 +44,20 @@ function parseMinAge(v: string | undefined): number | undefined {
   }
   return n || undefined;
 }
+const OSV_HELP = () => t("não consulta a base de malware conhecido do OSV (envia nome e versão das dependências públicas)",
+  "does not query OSV's known-malware database (sends the name and version of public dependencies)");
 const MIN_AGE_HELP = () => t("quarentena: versão publicada há menos dias que isso é risco ALTO", "quarantine: a version published fewer days ago than this is HIGH risk");
 
-interface LockCliOptions { concurrency: string; cache: boolean; prod?: boolean; minAge?: string }
+interface LockCliOptions { concurrency: string; cache: boolean; prod?: boolean; minAge?: string; osv: boolean }
 const withLockOptions = (cmd: Command) =>
   cmd
     .option("-c, --concurrency <n>", t("downloads em paralelo", "parallel downloads"), "6")
     .option("--no-cache", t("ignora o cache local", "ignores the local cache"))
     .option("--prod", t("ignora devDependencies", "ignores devDependencies"))
-    .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP());
+    .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP())
+    .option("--no-osv", OSV_HELP());
 const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod,
-  minAgeDays: parseMinAge(o.minAge) });
+  minAgeDays: parseMinAge(o.minAge), osv: o.osv });
 
 const program = new Command();
 program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
@@ -67,14 +71,23 @@ program
   .option("--diff", t("compara também com a versão anterior (mais lento, mais preciso)", "also compares with the previous version (slower, more precise)"))
   .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se o risco for >= nivel (medio|alto)", "exits with code 1 if the risk is >= level (medium|high)"))
   .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP())
-  .action(async (pkgs: string[], o: { json?: boolean; verbose?: boolean; diff?: boolean; failOn?: string; minAge?: string }) => {
+  .option("--no-osv", OSV_HELP())
+  .action(async (pkgs: string[], o: { json?: boolean; verbose?: boolean; diff?: boolean; failOn?: string; minAge?: string; osv: boolean }) => {
     if (o.failOn && parseLevel(o.failOn) < 1) badLevel("--fail-on", o.failOn, false);
     const minAgeDays = parseMinAge(o.minAge);
     let worst = 0;
     const reports = [];
     for (const spec of pkgs) {
       try {
-        const r = withReleaseAge(await scanPackage(spec, { diff: o.diff }), { minAgeDays });
+        let r = withReleaseAge(await scanPackage(spec, { diff: o.diff }), { minAgeDays });
+        if (o.osv) {
+          try {
+            const ids = (await knownMalicious([{ name: r.name, version: r.version }])).get(`${r.name}@${r.version}`);
+            if (ids) r = withKnownMalware(r, ids);
+          } catch {
+            console.error(c.yellow(t("Aviso: a consulta ao OSV (malware conhecido) falhou.", "Warning: the OSV lookup (known malware) failed.")));
+          }
+        }
         reports.push(r);
         if (!o.json) printReport(r, !!o.verbose);
         worst = Math.max(worst, LEVEL_RANK[r.level]);

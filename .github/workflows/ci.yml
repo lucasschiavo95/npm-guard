@@ -44,6 +44,15 @@ jobs:
       # Ponta a ponta contra o registry de verdade: as dependências do próprio npm-guard, no sistema de cada máquina.
       - name: Scan real do próprio lockfile
         run: node dist/cli.js scan package-lock.json --all
+      # A base de malware conhecido de verdade: o ansi-regex 6.2.1 (comprometido em setembro de 2025) tem de aparecer.
+      - name: Consulta real ao OSV
+        shell: bash
+        run: |
+          node --input-type=module -e "
+          import { knownMalicious } from './dist/osv.js';
+          const r = await knownMalicious([{ name: 'ansi-regex', version: '6.2.1' }, { name: 'ansi-regex', version: '6.2.0' }]);
+          console.log([...r]);
+          if (!r.get('ansi-regex@6.2.1')?.includes('MAL-2025-46966') || r.has('ansi-regex@6.2.0')) process.exit(1);"
 
   # A Action num runner Windows e num macOS (os passos dela rodam em bash; no Windows, o Git Bash).
   action-os:

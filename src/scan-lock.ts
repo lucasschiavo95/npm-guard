@@ -5,7 +5,8 @@ import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from ".
 import { mapLimit } from "./pool.js";
 import { forgetPackument, NotOnNpm } from "./registry.js";
 import { scanPackage } from "./scan.js";
-import { NEVER_BASELINE, NEW_BEHAVIOR_IDS, TAMPER_SIGNALS, withReleaseAge } from "./score.js";
+import { knownMalwareReport, NEVER_BASELINE, NEW_BEHAVIOR_IDS, UNALLOWABLE, withKnownMalware, withReleaseAge } from "./score.js";
+import { knownMalicious } from "./osv.js";
 import type { Report } from "./types.js";
 import { LIMITS } from "./summary.js";
 import { t } from "./i18n.js";
@@ -46,6 +47,8 @@ export interface ScanResult {
    * clássico de injetar código por um PR que só mexe no lockfile, então elas contam como risco alto.
    */
   newUnanalyzed?: SkippedDep[];
+  /** Consulta à base de malware conhecido do OSV: feita, falhou (sem rede, fora do ar) ou desligada (`--no-osv`). */
+  osv: "ok" | "falhou" | "desligado";
 }
 
 export interface LockScanOptions {
@@ -56,6 +59,8 @@ export interface LockScanOptions {
   baseLock?: string;
   /** Quarentena: versões publicadas há menos dias que isso são risco ALTO (0 ou ausente: desligada). */
   minAgeDays?: number;
+  /** Consulta o OSV (malware conhecido). Padrão: true. */
+  osv?: boolean;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -189,7 +194,7 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
     // A idade da versão muda com o tempo: entra depois do cache, num relatório novo (o guardado fica sem ela).
     e.report = withReleaseAge(e.report, { minAgeDays });
     // Aprovar não silencia divergência de integridade: isso nunca é "comportamento esperado".
-    const tampered = e.report.signals.some((s) => TAMPER_SIGNALS.has(s.id));
+    const tampered = e.report.signals.some((s) => UNALLOWABLE.has(s.id));
     e.allowed = isAllowed(cfg, e.dep.name, e.dep.version) && !tampered;
   } catch (err) {
     if (e.dep.mirror && err instanceof NotOnNpm) e.private = true;
@@ -235,6 +240,8 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
     opts.onProgress?.(++done, entries.length);
   });
 
+  const osv = opts.osv === false ? "desligado" : await checkKnownMalware(deps, entries);
+
   // Novo snapshot: base do diff automático no próximo scan.
   // (No modo --base o snapshot vem do lockfile de referência e não é gravado.)
   if (!baseMode) cache.snapshots[abs] = Object.fromEntries(toSnapshot(deps));
@@ -249,7 +256,36 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
   const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped)];
   return { lockfile: abs, entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,
-    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed };
+    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed, osv };
+}
+
+/**
+ * Consulta o OSV com TODAS as dependências do lockfile, não só as que o PR mudou: um pacote descoberto como
+ * malicioso depois de entrar no lockfile alerta no próximo PR. A que não estava entre as analisadas entra no
+ * resultado como "igual" (já estava no lockfile). Dependências de mirror ficam de fora: podem ser pacotes privados,
+ * e o nome deles não deve sair da empresa. Sem resposta do OSV, a análise segue sem essa camada.
+ */
+async function checkKnownMalware(deps: LockDep[], entries: Entry[]): Promise<"ok" | "falhou"> {
+  let found: Map<string, string[]>;
+  try {
+    found = await knownMalicious(deps.filter((d) => !d.mirror));
+  } catch {
+    return "falhou";
+  }
+  if (!found.size) return "ok";
+  const byKey = new Map(entries.map((e) => [`${e.dep.name}@${e.dep.version}`, e]));
+  for (const [key, ids] of found) {
+    const e = byKey.get(key);
+    if (e) {
+      e.report = e.report ? withKnownMalware(e.report, ids) : knownMalwareReport(e.dep.name, e.dep.version, ids);
+      e.error = undefined;
+      e.allowed = false;
+      continue;
+    }
+    const dep = deps.find((d) => `${d.name}@${d.version}` === key);
+    if (dep) entries.push({ dep, status: "igual", fromCache: false, allowed: false, report: knownMalwareReport(dep.name, dep.version, ids) });
+  }
+  return "ok";
 }
 
 export interface BaselineResult {

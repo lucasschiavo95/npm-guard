@@ -6,6 +6,7 @@
   - `recent-release` (20 pontos): versão publicada há menos de 72 horas. Sozinho fica em BAIXO; somado a outro sinal (script de instalação, publicação sem provenance), sobe o nível.
   - `release-quarantine` (50 pontos, ALTO): com `min-age` na Action (ou `--min-age` no terminal), versão publicada há menos dias que o configurado. Aprova-se com `npm-guard allow` ou esperando o prazo.
   - A idade é calculada a cada scan, fora do cache: o resultado guardado de uma versão não envelhece errado.
+- **Malware conhecido (OSV)**: o scan consulta a base de pacotes maliciosos da OpenSSF pela API do [OSV](https://osv.dev) (avisos `MAL-…`) com **todas** as dependências do lockfile, não só as que o PR mudou. Uma versão listada é ALTO 100 (`known-malware`), que a allowlist não silencia e o `baseline` não aceita; a que já estava no lockfile aparece como "já estava no lockfile". Também no `check`. Pega o que a análise do código não pega, inclusive versões já removidas do npm. As dependências de mirror (que podem ser privadas) não são enviadas; desligue tudo com `osv: false` ou `--no-osv`. Se o OSV não responder, a análise segue e o relatório avisa. O CI consulta o OSV de verdade e confere que o `ansi-regex@6.2.1` (comprometido em setembro de 2025) aparece.
 - **`baseline` mais cauteloso**: não aceita mais versões publicadas há menos de 72 horas nem versões que perderam o selo de provenance. Em 7 lockfiles de projetos reais, nenhum pacote que antes era aceito ficou de fora.
 
 ## 0.5.19

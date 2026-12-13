@@ -32,11 +32,16 @@ export const integrityOf = (buf) => "sha512-" + createHash("sha512").update(buf)
 
 /**
  * packages: { nome: { "1.0.0": { files: {...}, scripts?: {...} }, ... } }
- * Por versão, opcionais: `scripts`, `npmUser` (conta que publicou), `provenance: true` e `time` (ISO da publicação).
- * Chaves opcionais por pacote: `_created` (ISO) e `_downloads` (por semana); padrão: 2020 e 500 mil.
- * Substitui globalThis.fetch por um registry em memória. Devolve { integrity(nome, versao), restore() }.
+ * Por versão, opcionais: `scripts`, `npmUser` (conta que publicou), `provenance: true`, `time` (ISO da publicação)
+ * e `malicious: ["MAL-…"]` (o OSV falso lista a versão como malware conhecido).
+ * Chaves opcionais por pacote: `_created` (ISO), `_downloads` (por semana; padrão: 2020 e 500 mil) e `_malicious`
+ * (versões já removidas do npm que o OSV lista como malware: { "2.0.0": ["MAL-…"] }).
+ * Substitui globalThis.fetch por um registry em memória, e também a API do OSV (`osv: "fora"` faz ela falhar).
+ * Devolve { integrity(nome, versao), osvQueries (o que foi perguntado ao OSV), restore() }.
  */
-export function installFakeRegistry(packages) {
+export function installFakeRegistry(packages, { osv = "ok" } = {}) {
+  const malicious = new Map();
+  const osvQueries = [];
   const tarballs = new Map();
   const packuments = new Map();
   const integrity = new Map();
@@ -46,6 +51,8 @@ export function installFakeRegistry(packages) {
     const pk = { name, "dist-tags": {}, versions: {}, time: { created: versions._created ?? "2020-01-01T00:00:00.000Z" }, maintainers: [{ name: "m1" }, { name: "m2" }] };
     let day = 1;
     downloads.set(name, versions._downloads ?? 500000);
+    // Versões já removidas do npm que o OSV lista como maliciosas: { "2.0.0": ["MAL-…"] }.
+    for (const [v, ids] of Object.entries(versions._malicious ?? {})) malicious.set(`${name}@${v}`, ids);
     for (const [version, spec] of Object.entries(versions).filter(([k]) => !k.startsWith("_"))) {
       const tgz = makeTgz(spec.files);
       const url = `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`;
@@ -62,13 +69,23 @@ export function installFakeRegistry(packages) {
       pk.time[version] = spec.time ?? `2021-01-${String(day).padStart(2, "0")}T00:00:00.000Z`;
       day++;
       pk["dist-tags"].latest = version;
+      if (spec.malicious) malicious.set(`${name}@${version}`, spec.malicious);
     }
     packuments.set(name, pk);
   }
 
   const original = globalThis.fetch;
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
     const url = String(input);
+    if (url === "https://api.osv.dev/v1/querybatch") {
+      if (osv === "fora") return new Response("fora do ar", { status: 503 });
+      const { queries } = JSON.parse(init.body);
+      osvQueries.push(...queries);
+      return Response.json({ results: queries.map((q) => {
+        const ids = malicious.get(`${q.package.name}@${q.version}`);
+        return ids ? { vulns: ids.map((id) => ({ id, modified: "2026-01-01T00:00:00Z" })) } : {};
+      }) });
+    }
     if (url.startsWith("https://api.npmjs.org/downloads/")) {
       const n = decodeURIComponent(url.replace(/^.*\/last-week\//, ""));
       return Response.json({ downloads: downloads.get(n) ?? 500000 });
@@ -81,7 +98,7 @@ export function installFakeRegistry(packages) {
     }
     throw new Error(`fetch inesperado nos testes: ${url}`);
   };
-  return { integrity: (n, v) => integrity.get(`${n}@${v}`), restore: () => (globalThis.fetch = original) };
+  return { integrity: (n, v) => integrity.get(`${n}@${v}`), osvQueries, restore: () => (globalThis.fetch = original) };
 }
 
 /** Escreve um package-lock.json (v3) mínimo e devolve o caminho. */

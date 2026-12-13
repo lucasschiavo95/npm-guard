@@ -81,6 +81,7 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
 - 🔐 **Verificação de integridade do lockfile**: compara o hash e a URL do tarball (`resolved`) do lockfile com os publicados no registry. Divergência é risco ALTO e **a allowlist não consegue silenciar**. No PR, um pacote que passa a vir de **fora do registry** (o `resolved` trocado por uma URL própria, a chamada _lockfile injection_) também alerta e reprova o `--fail-on`.
 - 🪪 **Quem publicou**: alerta quando a versão sai **sem o selo de provenance** que as anteriores tinham (sinal típico de conta roubada, como no ataque ao axios em 2026) ou por uma conta que **nunca tinha publicado** o pacote.
+- ☠️ **Malware conhecido**: consulta a base de pacotes maliciosos da OpenSSF pelo [OSV](https://osv.dev) com **todas** as dependências do lockfile, não só as que o PR mudou. Uma versão descoberta como maliciosa depois de entrar no projeto alerta no próximo PR, e a allowlist não silencia.
 - ⏳ **Quarentena para versões recém-publicadas**: quase todo malware é removido do npm em horas ou poucos dias. Versões de até 72 horas somam pontos aos outros sinais, e com `min-age: 3` nenhuma versão com menos de 3 dias entra sem revisão.
 - 🔤 **Typosquatting**: compara cada nome novo com os **5 mil pacotes mais baixados** do npm (`lodahs`, `crossenv`, `@type/node`).
 - 🌎 **Saída em português ou inglês**, conforme o idioma do sistema (ou `--lang`).
@@ -131,6 +132,7 @@ npm-guard scan
 | `--min <nivel>` | Nível mínimo mostrado: `baixo`, `medio` (padrão) ou `alto` |
 | `--prod` | Ignora `devDependencies` |
 | `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile |
+| `--no-osv` | Não consulta a base de malware conhecido do OSV |
 | `--min-age <dias>` | Quarentena: versão publicada há menos dias que isso é risco **ALTO** (ex.: `3`) |
 | `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` (ou, com `--base`, um que passou a vir de fora do registry); 2 se algum pacote não pôde ser analisado |
 | `--json` / `--markdown` | Saída para outras ferramentas / comentário de PR |
@@ -204,6 +206,7 @@ jobs:
 | `lockfile` | o que existir na raiz | Caminho do `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock`, relativo à raiz do repositório |
 | `fail-on` | `none` | Reprova o job se houver dependência não aprovada com risco >= `medio` ou `alto` |
 | `min-level` | `medio` | Nível mínimo mostrado no relatório |
+| `osv` | `true` | Consulta a base de malware conhecido do OSV (envia nome e versão das dependências do registry npm; as de mirror não vão) |
 | `min-age` | — | Quarentena em dias: versão publicada há menos tempo que isso reprova como **ALTO** até ser aprovada ou envelhecer (recomendado: `3`) |
 | `comment` | `true` | Comenta no PR (o resumo do job é sempre gerado) |
 | `node-version` | `22` | Versão do Node usada para rodar o npm-guard |
@@ -270,6 +273,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 
 | Sinal | Pontos |
 |---|---|
+| Versão listada como **malware conhecido** no OSV (avisos `MAL-…`) | 100 |
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
 | Publica no npm **e** busca os pacotes do mantenedor ou injeta script de instalação, no mesmo arquivo (malware que se espalha, como o Shai-Hulud) | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, `npm publish` ou código ofuscado | 30 cada |
@@ -380,6 +384,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações mais criativas (`plain-crypto-js` × `crypto-js`) não são pegas por essa regra.
 - **A regra de worm vê o jeito comum de publicar.** `worm-publish` pega `npm publish` (e equivalentes) junto com a busca de pacotes do mantenedor ou a troca do script de instalação. Um malware que publique chamando a API do registry direto (`PUT` no pacote), sem o CLI, não é pego por ela; os outros sinais (token, rede, script de instalação novo) continuam valendo.
+- **A consulta ao OSV sai da sua máquina**: envia ao `api.osv.dev` o nome e a versão das dependências do registry npm (as de mirror e as sem URL no lockfile, que podem ser privadas, não vão). Desligue com `--no-osv` ou `osv: false`. Se o OSV não responder, a análise segue sem essa camada e o relatório avisa.
 - **Dependências fora do registry npm** (git, URL, tarball solto) não são analisadas. Num PR (`--base`), as que **passaram** a vir de fora do registry alertam como risco alto; as que já estavam na base são só listadas.
 - **Mirror do registry** (Artifactory, Nexus, Verdaccio, npmmirror): o pacote é analisado a partir do npm, desde que o lockfile traga o hash sha512, e esse hash tem de ser o publicado no npm (senão é risco alto). O mesmo vale para o `package-lock.json` sem `resolved` (opção `omit-lockfile-registry-resolved` do npm). Pacote **privado** do mirror, que não está no npm, aparece na lista de não analisados. Se nada pôde ser analisado, o resultado avisa em vez de dizer que está tudo certo.
 - **Testado contra malware real, com ressalvas.** Rodou em 721 amostras do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset) (2024 a 2026), lidas só como texto, numa máquina isolada:

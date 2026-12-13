@@ -47,6 +47,11 @@ const SIGNALS = {
       `Version published ${age} ago, less than the ${days}-day quarantine (min-age): wait or review and approve`),
   },
   deprecated: { points: 5, reason: () => t("Versão marcada como deprecated", "Version marked as deprecated") },
+  "known-malware": {
+    points: 100,
+    reason: (ids: string) => t(`Versão marcada como maliciosa na base de malware conhecido do OSV (${ids}): não instale`,
+      `Version flagged as malicious in OSV's known-malware database (${ids}): do not install`),
+  },
   "integrity-mismatch": { points: 50, reason: () => t("Hash do tarball NÃO confere com o registry", "Tarball hash does NOT match the registry") },
   "lock-mismatch": {
     points: 50,
@@ -170,12 +175,14 @@ export const signalPoints = (id: string): number | undefined =>
 /** Divergência de integridade: o que foi baixado não é o que foi publicado. A allowlist não silencia. */
 const TAMPER: readonly SignalId[] = ["integrity-mismatch", "lock-mismatch", "lock-url-mismatch"];
 export const TAMPER_SIGNALS: ReadonlySet<string> = new Set(TAMPER);
+/** Sinais que a allowlist não silencia: o pacote baixado não é o publicado, ou o publicado é malware confirmado. */
+export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malware"]);
 
 /**
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "typosquat", "install-script-dangerous", "provenance-lost", "recent-release", "release-quarantine"];
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "install-script-dangerous", "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
 export interface ScoreInput {
@@ -426,4 +433,16 @@ export function withReleaseAge(r: Report, o: { minAgeDays?: number; now?: number
   }
   if (!extra.length && base.length === r.signals.length) return r;
   return withSignals(r, [...base, ...extra]);
+}
+
+const knownIds = (ids: string[]) => ids.slice(0, 3).join(", ") + (ids.length > 3 ? ", …" : "");
+
+/** O relatório com o sinal `known-malware` (ids do OSV). */
+export function withKnownMalware(r: Report, ids: string[]): Report {
+  return withSignals(r, [...r.signals.filter((s) => s.id !== "known-malware"), signal("known-malware", knownIds(ids))]);
+}
+
+/** Relatório de uma versão que não foi analisada agora (já estava no lockfile), mas que o OSV lista como maliciosa. */
+export function knownMalwareReport(name: string, version: string, ids: string[]): Report {
+  return withKnownMalware({ name, version, score: 0, level: "BAIXO", signals: [], findings: [], filesScanned: 0, metadataOnly: true }, ids);
 }

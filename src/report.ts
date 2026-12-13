@@ -81,6 +81,10 @@ const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta 
   "Note: a heuristic, not a guarantee. A high score calls for manual review; a low one does not prove it is safe.");
 
 /** Fora do modo --base, nada analisado e algo pulado: um "tudo certo" ali seria falso (ex.: lockfile de registry próprio). */
+/** No modo PR, as entradas "igual" são só as que o OSV acusou (já estavam no lockfile): não contam como mudança do PR. */
+const changedCount = (r: ScanResult) => r.entries.filter((e) => e.status !== "igual").length;
+const OSV_FAILED = () => t("A consulta à base de malware conhecido (OSV) falhou; o resto da análise rodou normalmente.",
+  "The known-malware lookup (OSV) failed; the rest of the analysis ran normally.");
 const nothingAnalyzed = (r: ScanResult) => !r.baseMode && r.entries.length === 0 && r.skipped.length > 0;
 
 export function printScan(r: ScanResult, minLevel: number): void {
@@ -88,7 +92,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
 
   log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
   const parts = r.baseMode
-    ? [t(`${r.entries.length} novo(s) ou alterado(s) de ${r.totalInLock}`, `${r.entries.length} new or changed of ${r.totalInLock}`), t(`${cached} do cache`, `${cached} from cache`)]
+    ? [t(`${changedCount(r)} novo(s) ou alterado(s) de ${r.totalInLock}`, `${changedCount(r)} new or changed of ${r.totalInLock}`), t(`${cached} do cache`, `${cached} from cache`)]
     : [t(`${r.entries.length} pacotes`, `${r.entries.length} packages`), t(`${cached} do cache`, `${cached} from cache`)];
   if (allowed) parts.push(t(`${allowed} aprovados`, `${allowed} approved`));
   if (metaOnly) parts.push(t(`${metaOnly} só metadados (binários por plataforma)`, `${metaOnly} metadata only (per-platform binaries)`));
@@ -120,6 +124,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
     const tags: string[] = [];
     if (e.status === "novo") tags.push(t("novo", "new"));
     if (e.status === "origem-alterada") tags.push(t("origem alterada no lockfile", "lockfile source changed"));
+    if (e.status === "igual") tags.push(t("já estava no lockfile", "already in the lockfile"));
     if (e.status === "atualizado") tags.push(t(`atualizado de ${one(e.prevVersion ?? "?")}`, `updated from ${one(e.prevVersion ?? "?")}`));
     if (e.dep.dev) tags.push("dev");
     log(`${color(`${L(rep.level).padEnd(6)} ${String(rep.score).padStart(3)}`)}  ${c.bold(one(`${rep.name}@${rep.version}`))}${tags.length ? c.dim(`  [${tags.join(", ")}]`) : ""}`);
@@ -136,6 +141,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
     if (rest > 0) log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
     log();
   }
+  if (r.osv === "falhou") log(c.yellow(`⚠️  ${OSV_FAILED()}`));
   if (errors.length) {
     log(c.yellow(t(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`,
       `${pkgs(errors.length)} failed (network?). Run again: the ones that worked stay in the cache.`)));
@@ -177,8 +183,8 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
 
   out.push(
     r.baseMode
-      ? t(`Analisei **${r.entries.length}** dependência(s) nova(s) ou alterada(s) por este PR (de ${r.totalInLock} no lockfile).`,
-          `Analyzed **${r.entries.length}** ${r.entries.length === 1 ? "dependency" : "dependencies"} added or changed by this PR (out of ${r.totalInLock} in the lockfile).`)
+      ? t(`Analisei **${changedCount(r)}** dependência(s) nova(s) ou alterada(s) por este PR (de ${r.totalInLock} no lockfile).`,
+          `Analyzed **${changedCount(r)}** ${changedCount(r) === 1 ? "dependency" : "dependencies"} added or changed by this PR (out of ${r.totalInLock} in the lockfile).`)
       : t(`Analisei **${r.entries.length}** dependência(s).`, `Analyzed **${r.entries.length}** ${r.entries.length === 1 ? "dependency" : "dependencies"}.`),
   );
   if (allowed) out.push(t(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`, `${allowed} already approved in \`.npm-guard.json\`.`));
@@ -203,7 +209,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     let listed = 0;
     for (const e of shown) {
       const rep = e.report!;
-      const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : e.status === "origem-alterada" ? t("origem alterada no lockfile", "lockfile source changed") : "—";
+      const change = e.status === "novo" ? t("nova", "new") : e.status === "atualizado" ? t(`atualizada de ${esc(e.prevVersion ?? "?")}`, `updated from ${esc(e.prevVersion ?? "?")}`) : e.status === "origem-alterada" ? t("origem alterada no lockfile", "lockfile source changed") : e.status === "igual" ? t("já estava no lockfile", "already in the lockfile") : "—";
       const reasons = rep.signals.slice(0, LIMITS.reasons).map((s) => esc(s.reason)).join("<br>") || "—";
       const more = rep.signals.length > LIMITS.reasons ? t(`<br>… e mais ${rep.signals.length - LIMITS.reasons}`, `<br>… and ${rep.signals.length - LIMITS.reasons} more`) : "";
       const row = `| ${ICON[rep.level]} ${L(rep.level)} ${rep.score} | ${code(`${rep.name}@${rep.version}`)}${e.dep.dev ? " (dev)" : ""} | ${change} | ${reasons}${more} |`;
@@ -216,6 +222,9 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     if (hidden > 0)
       out.push("", t(`… e mais **${hidden}** que não cabem num comentário: a lista completa está no log do job (e na aba Security, com a entrada \`sarif\`).`,
         `… and **${hidden}** more that do not fit in a comment: the full list is in the job log (and in the Security tab, with the \`sarif\` input).`));
+    if (shown.some((e) => e.report!.signals.some((s) => s.id === "known-malware")))
+      out.push("", t("⛔ **Malware conhecido não pode ser aprovado**: remova a dependência ou troque a versão. Se ela já foi instalada, troque os tokens e as chaves que estavam na máquina.",
+        "⛔ **Known malware cannot be approved**: remove the dependency or change the version. If it was already installed, rotate the tokens and keys that were on the machine."));
     out.push("", t(`Depois de revisar, aprove com ${code(allowCommand(r.lockfile, "pacote@versão"))} e faça commit do \`.npm-guard.json\`.`,
       `After reviewing, approve with ${code(allowCommand(r.lockfile, "package@version"))} and commit \`.npm-guard.json\`.`),
       t(`[O que cada alerta significa](${DOCS}/ALERTAS.md)`, `[What each alert means](${DOCS}/ALERTS.md)`), "");
@@ -231,6 +240,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     for (const e of errors.slice(0, LIMITS.errors)) out.push(`- ${code(`${e.dep.name}@${e.dep.version}`)}: ${esc(e.error ?? "")}`);
     out.push("");
   }
+  if (r.osv === "falhou") out.push(`⚠️ ${OSV_FAILED()}`, "");
   out.push(t("<sub>Heurística, não garantia: pontuação alta pede revisão manual; baixa não prova que é seguro.</sub>",
     "<sub>A heuristic, not a guarantee: a high score calls for manual review; a low one does not prove it is safe.</sub>"));
   return out.join("\n") + "\n";
