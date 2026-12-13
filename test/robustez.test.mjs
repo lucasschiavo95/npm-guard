@@ -267,7 +267,8 @@ test("relatório de lockfile em subpasta: marcador e título com o caminho; na r
   assert.equal(m1, "<!-- npm-guard lockfile=apps/web/pnpm-lock.yaml -->");
   assert.equal(h1, "## 🛡️ npm-guard · `apps/web/pnpm-lock.yaml`");
   assert.deepEqual(md(join(process.cwd(), "package-lock.json")).slice(0, 2), [MARKER, "## 🛡️ npm-guard"]);
-  assert.equal(md(join(process.cwd(), "a-->b", "yarn.lock"))[0], "<!-- npm-guard lockfile=ab/yarn.lock -->", "o caminho não fecha o comentário HTML");
+  assert.equal(md(join(process.cwd(), "a-->b", "yarn.lock"))[0], "<!-- npm-guard lockfile=a--b/yarn.lock -->", "o caminho não fecha o comentário HTML");
+  assert.equal(md(join(process.cwd(), "a--!>b c", "yarn.lock"))[0], "<!-- npm-guard lockfile=a--bc/yarn.lock -->");
 });
 
 test("o marcador do script é o mesmo que o relatório escreve", () => {

@@ -166,7 +166,7 @@ const relLock = (lockfile: string) => relative(process.cwd(), lockfile).split("\
  */
 export function commentMarker(lockfile: string): string {
   const rel = relLock(lockfile);
-  return rel.includes("/") ? `<!-- npm-guard lockfile=${rel.replace(/-->|[<>\r\n]/g, "")} -->` : "<!-- npm-guard -->";
+  return rel.includes("/") ? `<!-- npm-guard lockfile=${rel.replace(/[^\w./@+-]/g, "")} -->` : "<!-- npm-guard -->";
 }
 
 /** Relatório para comentário de PR / GitHub Step Summary. O marcador permite atualizar o mesmo comentário. */
