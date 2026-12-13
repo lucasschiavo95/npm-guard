@@ -37,7 +37,8 @@ export const integrityOf = (buf) => "sha512-" + createHash("sha512").update(buf)
  * Chaves opcionais por pacote: `_created` (ISO), `_downloads` (por semana; padrão: 2020 e 500 mil) e `_malicious`
  * (versões já removidas do npm que o OSV lista como malware: { "2.0.0": ["MAL-…"] }).
  * Substitui globalThis.fetch por um registry em memória, e também a API do OSV (`osv: "fora"` faz ela falhar).
- * Devolve { integrity(nome, versao), osvQueries (o que foi perguntado ao OSV), restore() }.
+ * Devolve { integrity(nome, versao), osvQueries (o que foi perguntado ao OSV), downloadsBulk (as consultas de
+ * downloads em lote, cada uma uma lista de nomes), restore() }.
  */
 export function installFakeRegistry(packages, { osv = "ok" } = {}) {
   const malicious = new Map();
@@ -46,6 +47,7 @@ export function installFakeRegistry(packages, { osv = "ok" } = {}) {
   const packuments = new Map();
   const integrity = new Map();
   const downloads = new Map();
+  const downloadsBulk = [];
 
   for (const [name, versions] of Object.entries(packages)) {
     const pk = { name, "dist-tags": {}, versions: {}, time: { created: versions._created ?? "2020-01-01T00:00:00.000Z" }, maintainers: [{ name: "m1" }, { name: "m2" }] };
@@ -88,6 +90,11 @@ export function installFakeRegistry(packages, { osv = "ok" } = {}) {
     }
     if (url.startsWith("https://api.npmjs.org/downloads/")) {
       const n = decodeURIComponent(url.replace(/^.*\/last-week\//, ""));
+      // Consulta em lote ("a,b,c"): um objeto por nome, como na API do npm.
+      if (n.includes(",")) {
+        downloadsBulk.push(n.split(","));
+        return Response.json(Object.fromEntries(n.split(",").map((x) => [x, { downloads: downloads.get(x) ?? 500000, package: x }])));
+      }
       return Response.json({ downloads: downloads.get(n) ?? 500000 });
     }
     if (tarballs.has(url)) return new Response(tarballs.get(url));
@@ -98,7 +105,7 @@ export function installFakeRegistry(packages, { osv = "ok" } = {}) {
     }
     throw new Error(`fetch inesperado nos testes: ${url}`);
   };
-  return { integrity: (n, v) => integrity.get(`${n}@${v}`), osvQueries, restore: () => (globalThis.fetch = original) };
+  return { integrity: (n, v) => integrity.get(`${n}@${v}`), osvQueries, downloadsBulk, restore: () => (globalThis.fetch = original) };
 }
 
 /** Escreve um package-lock.json (v3) mínimo e devolve o caminho. */

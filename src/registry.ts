@@ -76,14 +76,50 @@ export function forgetPackument(name: string): void {
   packumentCache.delete(name);
 }
 
-export async function fetchWeeklyDownloads(name: string): Promise<number | null> {
-  try {
-    const res = await fetchRetry(`${DOWNLOADS}/${name}`, 2);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { downloads?: number };
-    return data.downloads ?? null;
-  } catch {
-    return null; // sem rede para a API de downloads: segue sem esse sinal
+// Downloads por semana, uma consulta por nome e por execução. A API de downloads limita o número de requisições, e
+// uma resposta que falha muda o resultado (o pacote deixa de contar como estabelecido): falhas não ficam guardadas.
+const downloadsCache = new Map<string, Promise<number | null>>();
+
+export function fetchWeeklyDownloads(name: string): Promise<number | null> {
+  let p = downloadsCache.get(name);
+  if (!p) {
+    p = (async () => {
+      try {
+        const res = await fetchRetry(`${DOWNLOADS}/${name}`, 4);
+        if (!res.ok) return null;
+        const data = (await res.json()) as { downloads?: number };
+        return data.downloads ?? null;
+      } catch {
+        return null; // sem rede para a API de downloads: segue sem esse sinal
+      }
+    })();
+    downloadsCache.set(name, p);
+    void p.then((v) => { if (v === null) downloadsCache.delete(name); });
+  }
+  return p;
+}
+
+/**
+ * Busca de uma vez os downloads de muitos pacotes, para o fetchWeeklyDownloads não precisar perguntar um por um: a
+ * API aceita até 128 nomes sem escopo por requisição (os com escopo continuam um por um). Num lockfile com mil
+ * dependências novas, são 8 requisições em vez de mil. Uma falha aqui só faz cair na consulta individual.
+ */
+export async function prefetchWeeklyDownloads(names: readonly string[]): Promise<void> {
+  const todo = [...new Set(names)].filter((n) => !n.startsWith("@") && !downloadsCache.has(n));
+  for (let i = 0; i < todo.length; i += 128) {
+    const chunk = todo.slice(i, i + 128);
+    if (chunk.length < 2) continue; // com um nome só, a API responde no formato individual
+    try {
+      const res = await fetchRetry(`${DOWNLOADS}/${chunk.join(",")}`, 4);
+      if (!res.ok) continue;
+      const data = (await res.json()) as Record<string, { downloads?: number } | null>;
+      for (const n of chunk) {
+        const d = data[n]?.downloads;
+        if (typeof d === "number") downloadsCache.set(n, Promise.resolve(d));
+      }
+    } catch {
+      // segue: cada pacote é consultado sozinho quando for analisado
+    }
   }
 }
 

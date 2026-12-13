@@ -16,7 +16,7 @@
 // Precisa do registry e da API de downloads do npm (registry.npmjs.org e api.npmjs.org).
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { scanPackage } from "../dist/scan.js";
-import { fetchPackument, fetchWeeklyDownloads } from "../dist/registry.js";
+import { fetchPackument, fetchWeeklyDownloads, prefetchWeeklyDownloads } from "../dist/registry.js";
 import { mapLimit } from "../dist/pool.js";
 import { compareVersions } from "../dist/scan-lock.js";
 import { POPULAR } from "../dist/popular.js";
@@ -122,6 +122,7 @@ const secs = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
 if (flag("--update")) {
   const top = Number(opt("--top", 500));
   const pinned = await pinLatest([...new Set([...POPULAR.slice(0, top), ...PESADOS])]);
+  await prefetchWeeklyDownloads(pinned.map((p) => p.name));
   const rows = await mapLimit(pinned, 8, scanOne);
   write(rows, { gerado: new Date().toISOString().slice(0, 10), fonte: `top ${top} de src/popular.ts + ${PESADOS.length} pacotes pesados` });
   console.log(JSON.stringify(summarize(rows), null, 2), `\n${secs()}`);
@@ -129,6 +130,7 @@ if (flag("--update")) {
 }
 
 const base = JSON.parse(readFileSync(FILE, "utf8"));
+await prefetchWeeklyDownloads(base.pacotes.map((p) => p.name));
 const rows = await mapLimit(base.pacotes.map(({ name, version }) => ({ name, version })), 8, scanOne);
 if (flag("--rebase")) {
   write(rows, { gerado: base.gerado, fonte: base.fonte });

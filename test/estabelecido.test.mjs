@@ -34,6 +34,10 @@ const reg = installFakeRegistry({
   // Pouco baixada: não é estabelecida, e a dependência nova é analisada por inteiro.
   nicho: { _downloads: 5000, "1.0.0": { files: { "index.js": TOOL }, time: at("01-01") }, "1.1.0": { files: { "index.js": TOOL }, time: at("03-01") } },
   // Criada há menos de um ano quando a versão saiu: também não.
+  // Só para a consulta de downloads em lote (nenhum outro teste pergunta por eles).
+  "lote-a": { "1.0.0": { files: { "index.js": "module.exports=1;" } } },
+  "lote-b": { "1.0.0": { files: { "index.js": "module.exports=1;" } } },
+  "@escopo/lote": { "1.0.0": { files: { "index.js": "module.exports=1;" } } },
   jovem: { _created: "2023-12-01T00:00:00.000Z", "1.0.0": { files: { "index.js": TOOL }, time: at("01-01") }, "1.1.0": { files: { "index.js": TOOL }, time: at("03-01") } },
 });
 after(() => reg.restore());
@@ -125,4 +129,12 @@ test("establishedReference: regras de escolha", () => {
   assert.equal(establishedReference(p, "1.9.0", big), null, "nada mais velho");
   assert.equal(establishedReference(pk({ "1.0.0": { t: "2020-01-01T00:00:00Z" }, "1.1.0": { t: "2020-06-01T00:00:00Z" } }, "2019-12-01T00:00:00Z"), "1.1.0", big), null, "jovem demais");
   assert.ok(ESTABLISHED.refAgeDays * DAY > 0);
+});
+
+test("downloads: uma consulta em lote para os pacotes sem escopo do lockfile", async () => {
+  const before = reg.downloadsBulk.length;
+  await scanLockfile(lock([["lote-a", "1.0.0"], ["lote-b", "1.0.0"], ["@escopo/lote", "1.0.0"]]), { ...opts, baseLock: lock([]) });
+  const bulk = reg.downloadsBulk.slice(before);
+  assert.equal(bulk.length, 1, "uma requisição só");
+  assert.deepEqual([...bulk[0]].sort(), ["lote-a", "lote-b"], "o pacote com escopo fica de fora do lote");
 });

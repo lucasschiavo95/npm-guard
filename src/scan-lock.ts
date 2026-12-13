@@ -4,7 +4,7 @@ import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
-import { compareVersions, forgetPackument, NotOnNpm } from "./registry.js";
+import { compareVersions, forgetPackument, NotOnNpm, prefetchWeeklyDownloads } from "./registry.js";
 import { scanPackage } from "./scan.js";
 import { knownMalwareReport, NEVER_BASELINE, NEW_BEHAVIOR_IDS, UNALLOWABLE, withKnownMalware, withReleaseAge } from "./score.js";
 import { knownMalicious } from "./osv.js";
@@ -216,6 +216,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   const pending = new Map<string, number>();
   for (const e of entries) pending.set(e.dep.name, (pending.get(e.dep.name) ?? 0) + 1);
 
+  await prefetchWeeklyDownloads(entries.map((e) => e.dep.name));
   let done = 0;
   await mapLimit(entries, opts.concurrency, async (e) => {
     await scanEntry(e, cache, cfg, opts.useCache, opts.minAgeDays);
