@@ -356,6 +356,61 @@ function loadedModule(node: acorn.CallExpression, aliases: Set<string>): string 
   return undefined;
 }
 
+/**
+ * Chamadas que fazem uma requisição e o argumento que leva o endereço: `fetch(url)`, `axios.post(url)`,
+ * `https.request(url)`, `got(url)`, `new WebSocket(url)`, `xhr.open("POST", url)`, `navigator.sendBeacon(url)`.
+ * Também `axios({ url })` e `https.request({ hostname })`.
+ */
+const NET_CALLS = /^(fetch|request|get|post|put|patch|del|delete|head|open|ajax|axios|got|ky|needle|superagent|phin|sendBeacon|WebSocket|EventSource|connect)$/;
+const URL_KEYS = new Set(["url", "uri", "baseURL", "baseUrl", "hostname", "host", "endpoint"]);
+/** Hosts que não saem da máquina ou da rede local, e os domínios de exemplo (example.com). */
+const LOCAL_HOST = /^(localhost|0\.0\.0\.0|127\.\d+\.\d+\.\d+|\[?::1\]?|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$|(^|\.)(local|localhost|internal)$|(^|\.)example\.(com|org|net)$/;
+
+/** O começo fixo de um texto: "https://x.com/a", `https://x.com/${p}`, "https://x.com/" + p. `whole` diz se é o texto todo. */
+function textPrefix(node: acorn.AnyNode | null | undefined): { text: string; whole: boolean } | null {
+  if (!node) return null;
+  const full = staticString(node);
+  if (full !== null) return { text: full, whole: true };
+  if (node.type === "TemplateLiteral") return { text: node.quasis[0].value.cooked ?? "", whole: false };
+  if (node.type === "BinaryExpression" && node.operator === "+") {
+    const left = textPrefix(node.left as acorn.AnyNode);
+    return left && { text: left.text, whole: false };
+  }
+  return null;
+}
+
+/** O host de um endereço absoluto escrito no código, ou de um `hostname` solto. Só se o host inteiro for fixo. */
+function urlHost(node: acorn.AnyNode | null | undefined, bare = false): string | null {
+  const p = textPrefix(node);
+  if (!p || p.text.length > 2000) return null;
+  const m = /^(?:(?:https?|wss?):)?\/\/([^\/?#\s:@]+)(.?)/i.exec(p.text) ?? (bare && p.whole ? /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)()$/i.exec(p.text) : null);
+  if (!m || (!m[2] && !p.whole) || !/\.[a-z]{2,}$|^\d+\.\d+\.\d+\.\d+$/i.test(m[1])) return null;
+  const host = m[1].toLowerCase().replace(/\.$/, "");
+  return LOCAL_HOST.test(host) ? null : host;
+}
+
+/** O host para onde uma chamada de rede manda a requisição, se estiver escrito nela (ou numa constante do arquivo). */
+function requestHost(node: acorn.CallExpression | acorn.NewExpression, urls: Map<string, string>): string | null {
+  let callee = node.callee as acorn.AnyNode;
+  if (callee.type === "SequenceExpression") callee = callee.expressions[callee.expressions.length - 1];
+  const name = callee.type === "Identifier" ? callee.name : callee.type === "MemberExpression" ? propName(callee) : null;
+  if (!name || !NET_CALLS.test(name)) return null;
+  for (const a of node.arguments.slice(0, 2) as acorn.AnyNode[]) {
+    const host = a.type === "Identifier" ? urls.get(a.name) ?? null : urlHost(a);
+    if (host) return host;
+    if (a.type === "ObjectExpression") {
+      for (const pr of a.properties) {
+        if (pr.type === "Property" && URL_KEYS.has(staticKey(pr.key) ?? "")) {
+          const v = pr.value as acorn.AnyNode;
+          const h = v.type === "Identifier" ? urls.get(v.name) ?? null : urlHost(v, true);
+          if (h) return h;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /** Ligações internas do Node (`process.binding("spawn_sync")`) que fazem o mesmo que child_process e net. */
 const BINDING_EXEC = new Set(["spawn_sync", "process_wrap"]);
 const BINDING_NET = new Set(["tcp_wrap", "udp_wrap", "cares_wrap", "tls_wrap", "pipe_wrap"]);
@@ -378,9 +433,19 @@ export function analyzeFile(file: SourceFile): Finding[] {
   const ast = parsed.ast;
   let aliases: Set<string>;
   let ctors: Set<string>;
+  const urls = new Map<string, string>();
   try {
     aliases = aliasesOf(ast, isLoader);
     ctors = aliasesOf(ast, isFunctionCtor);
+    // Só as do topo do arquivo: em código minificado, `r` numa função e `r` noutra são variáveis diferentes.
+    for (const st of (ast as acorn.Program).body) {
+      const decl = st.type === "ExportNamedDeclaration" ? st.declaration : st;
+      if (decl?.type !== "VariableDeclaration") continue;
+      for (const d of decl.declarations) {
+        const h = d.id.type === "Identifier" ? urlHost(d.init as acorn.AnyNode) : null;
+        if (h) urls.set((d.id as acorn.Identifier).name, h);
+      }
+    }
   } catch (e) {
     if (!tooDeep(e)) throw e;
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
@@ -396,6 +461,12 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (NETWORK_MODULES.has(m)) add("network", node, m);
     if (CLIPBOARD_MODULES.has(m)) add("clipboard", node, m);
     if (DPAPI_MODULES.has(m)) add("browser-credentials", node, m);
+  };
+  // Constantes com um endereço (`const API = "https://x.com/api"; fetch(API)`) e um host por arquivo.
+  const hosts = new Set<string>();
+  const endpoint = (node: acorn.CallExpression | acorn.NewExpression) => {
+    const h = requestHost(node, urls);
+    if (h && !hosts.has(h)) { hosts.add(h); add("endpoint", node, h); }
   };
   // Um endereço por criptomoeda e por arquivo basta: bibliotecas de web3 têm centenas de endereços de contrato.
   const chains = new Set<string>();
@@ -431,6 +502,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
       switch (node.type) {
         case "CallExpression": {
           const callee = node.callee;
+          endpoint(node);
           const loaded = loadedModule(node, aliases);
           if (loaded) checkModule(loaded, node);
           if (callee.type === "MemberExpression" && /^(binding|_linkedBinding)$/.test(propName(callee) ?? "")) {
@@ -489,6 +561,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
               node.specifiers.some((sp) => sp.type === "ImportSpecifier" && sp.imported.type === "Identifier" && sp.imported.name === "env")) add("env-bulk", node, "import { env } from process");
           break;
         case "NewExpression":
+          endpoint(node);
           if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
           if (isFunctionCtor(node.callee, ctors)) add("eval", node, "new Function() via .constructor");
           if (node.callee.type === "MemberExpression" && propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");

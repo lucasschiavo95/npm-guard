@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado
+
+- **Domínio novo numa biblioteca que já usava rede** (`new-endpoint`, 40 pontos): o backdoor do `xrpl` (2025) e do `@solana/web3.js` (2024) só acrescentou um `fetch("https://…")` para um domínio criado dias antes, levando a chave privada, e dava BAIXO. Agora o endereço escrito numa chamada de rede (`fetch`, `axios`, `https.request`, `WebSocket`…) entra no diff: um domínio que a versão anterior não chamava dá MÉDIO, e ALTO contando a idade da versão. Subdomínios do mesmo domínio, `localhost`, a rede local e `example.com` não contam.
+  - Bibliotecas comprometidas da Datadog, comparadas com a versão anterior: com alerta de 195 para 201 de 206; em ALTO contando a idade, de 194 para 200. Tratando todas como dependência nova de pacote estabelecido (o pior caso), em ALTO de 206 para 212, e sem alerta de 8 para 3.
+  - Pacotes legítimos: nenhum caso em 2.122 atualizações dentro da major (480 dos pacotes do workflow e mais 1.642 entre a 500ª e a 2.500ª posição em downloads) nem em 510 dependências novas; 1 em 451 atualizações de major (o `prisma` 7, que passou a chamar um serviço do próprio projeto), que fica em MÉDIO.
+
 ## 0.5.22
 
 - **Downloads que travam no meio são repetidos**: o limite de tempo valia também para a leitura do corpo da resposta, mas a leitura acontecia fora das novas tentativas, então um tarball ou packument grande que travava no meio do download falhava de vez (`nx`, `@prisma/client`). Agora o pedido inteiro, leitura incluída, é repetido, com até 3 minutos por tentativa para tarballs e packuments.

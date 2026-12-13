@@ -46,6 +46,12 @@ const SIGNALS = {
     reason: (age: string, days: number) => t(`Versão publicada há ${age}, menos que a quarentena de ${days} dia(s) (min-age): espere ou revise e aprove`,
       `Version published ${age} ago, less than the ${days}-day quarantine (min-age): wait or review and approve`),
   },
+  "new-endpoint": {
+    points: 40,
+    reason: (version: string, host: string, more: number) => t(
+      `Versão ${version} passou a mandar requisições para ${host}${more ? ` (e mais ${more})` : ""}, um domínio que a anterior não chamava`,
+      `Version ${version} started sending requests to ${host}${more ? ` (and ${more} more)` : ""}, a domain the previous one did not call`),
+  },
   "new-bin-behavior": {
     points: 10,
     reason: (version: string, r: string) => t(`Versão ${version} passou a usar "${r}", mas só no executável de linha de comando (bin), que o código importado pelo projeto não carrega`,
@@ -160,6 +166,14 @@ const SIGNALS = {
   "decode-exec": { points: 20, reason: () => t("Decodifica base64 e executa código no mesmo arquivo", "Decodes base64 and runs code in the same file") },
   "decode-spawn": { points: 10, reason: () => t("Decodifica base64 e usa child_process no mesmo arquivo", "Decodes base64 and uses child_process in the same file") },
 } as const;
+
+/** O domínio registrável de um host: api.x.com e x.com são o mesmo; em x.com.br e x.co.uk conta mais um nível. */
+export function baseDomain(host: string): string {
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return host;
+  const p = host.split(".");
+  const sld = p.length > 2 && p[p.length - 1].length === 2 && /^(co|com|net|org|gov|edu|ac|or|ne|go)$/.test(p[p.length - 2]);
+  return p.slice(sld ? -3 : -2).join(".");
+}
 
 /** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
 const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "browser-credentials", "wallet-path", "persistence", "shell-rc", "npm-publish", "obfuscation"] as const;
@@ -401,6 +415,16 @@ export function buildReport(i: ScoreInput): Report {
       }
       if (has(cur, r) && !has(prev, r)) s.push({ id: `new-${r}`, points: NEW_BEHAVIOR_POINTS, reason: newBehaviorReason(i.version, r) });
     }
+  }
+
+  // Uma biblioteca que já usava rede e passa a chamar um domínio novo, escrito no código: o backdoor do xrpl (2025) e do
+  // @solana/web3.js (2024) mandava as chaves privadas para um domínio criado dias antes, sem nenhum outro sinal.
+  if (prev) {
+    const before = new Set(prev.filter((x) => x.rule === "endpoint" && x.detail).map((x) => baseDomain(x.detail!)));
+    const added = [...new Set(cur.filter((x) => x.rule === "endpoint" && x.detail).map((x) => x.detail!))]
+      .filter((h) => !before.has(baseDomain(h)));
+    const domains = new Set(added.map(baseDomain));
+    if (added.length) add("new-endpoint", i.version, added[0], domains.size - 1);
   }
 
   const score = Math.min(100, s.reduce((a, x) => a + x.points, 0));

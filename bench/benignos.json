@@ -40,8 +40,8 @@
   "major": {
    "analisados": 451,
    "ALTO": 13,
-   "MÉDIO": 14,
-   "BAIXO": 424,
+   "MÉDIO": 15,
+   "BAIXO": 423,
    "sinaisEmAlertas": {
     "install-script": 11,
     "new-network": 7,
@@ -61,7 +61,8 @@
     "new-shell-rc": 1,
     "skipped-file": 1,
     "install-script-dangerous": 1,
-    "no-repo": 1
+    "no-repo": 1,
+    "new-endpoint": 1
    }
   }
  },
@@ -10177,9 +10178,11 @@
    },
    "major": {
     "prev": "6.19.3",
-    "level": "BAIXO",
-    "score": 0,
-    "signals": []
+    "level": "MÉDIO",
+    "score": 40,
+    "signals": [
+     "new-endpoint"
+    ]
    }
   },
   {
