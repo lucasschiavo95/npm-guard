@@ -1,5 +1,5 @@
 import { fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
-import { downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
+import { binOnlyFiles, downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
@@ -44,6 +44,8 @@ async function scanVersion(p: Packument, version: string) {
     // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
     if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: t("grande demais para analisar", "too large to analyze") });
   }
+  const binOnly = binOnlyFiles(all, installFiles);
+  for (const f of findings) if (f.file && binOnly.has(f.file)) f.binOnly = true;
   return { meta: { ...meta, scripts: { ...meta.scripts, ...scripts } }, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }
 

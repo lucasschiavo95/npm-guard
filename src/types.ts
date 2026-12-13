@@ -5,6 +5,8 @@ export interface Finding {
   detail?: string;
   /** sha256 do conteúdo (arquivos não analisados): mostra se o arquivo mudou entre versões. */
   hash?: string;
+  /** O arquivo só é carregado pelo executável de linha de comando (`bin`), não pelo código que o projeto importa. */
+  binOnly?: boolean;
 }
 
 /** Nível de risco. O valor fica em português também no JSON (`--json`), por compatibilidade. */

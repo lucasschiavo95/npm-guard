@@ -317,3 +317,58 @@ function relativeRequires(from: string, content: string): string[] {
   }
   return out;
 }
+
+/** Como o Node completa um caminho relativo sem extensão (`require("./lib/x")`). */
+const RESOLVE_SUFFIXES = ["", ".js", ".cjs", ".mjs", "/index.js", "/index.cjs", "/index.mjs"];
+
+/** Arquivos alcançáveis a partir de `starts`, seguindo os `require`/`import` relativos com texto fixo. */
+function reachableFrom(all: Map<string, Buffer>, starts: string[]): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...starts];
+  while (queue.length) {
+    const p = queue.pop()!;
+    const file = RESOLVE_SUFFIXES.map((s) => p + s).find((c) => all.has(c));
+    if (!file || seen.has(file)) continue;
+    seen.add(file);
+    const data = all.get(file)!;
+    if (data.length <= MAX_FILE_BYTES) queue.push(...relativeRequires(file, data.toString("utf8")));
+  }
+  return seen;
+}
+
+/** Caminhos (texto fixo, sem `*`) de um campo do package.json, como `bin` ou `exports`, sem as declarações de tipos. */
+function pathsIn(v: unknown, depth = 0): string[] {
+  if (depth > 20) return [];
+  if (typeof v === "string") {
+    const p = v.includes("*") ? null : packagePath("package.json", v);
+    return p ? [p] : [];
+  }
+  if (v && typeof v === "object")
+    return Object.entries(v).flatMap(([k, x]) => (k === "types" || k === "typings" ? [] : pathsIn(x, depth + 1)));
+  return [];
+}
+
+/**
+ * Arquivos que só o executável de linha de comando (`bin`) carrega: nem o `main`/`exports`/`module`/`browser`
+ * (o que o projeto importa) nem a instalação. Ex.: o `dist/cli.cjs` do dotenv 18, que executa o comando
+ * passado em `dotenv run`, enquanto o `dotenv/config` importado pelo projeto não executa nada.
+ * Pacote sem código de biblioteca (só de linha de comando) devolve vazio: ali o `bin` é o próprio pacote.
+ * Só a raiz do pacote; `require` com nome montado em tempo de execução não é seguido.
+ */
+export function binOnlyFiles(all: Map<string, Buffer>, install: Set<string>): Set<string> {
+  let pkg: { main?: unknown; module?: unknown; browser?: unknown; exports?: unknown; bin?: unknown };
+  try {
+    pkg = JSON.parse(all.get("package.json")?.toString("utf8") ?? "");
+  } catch {
+    return new Set();
+  }
+  if (!pkg || typeof pkg !== "object") return new Set();
+  const lib = [...pathsIn(pkg.main), ...pathsIn(pkg.module), ...pathsIn(pkg.exports), ...(typeof pkg.browser === "string" ? pathsIn(pkg.browser) : [])];
+  // Sem main nem exports, `require("pacote")` carrega o index.js.
+  if (pkg.main === undefined && pkg.exports === undefined) lib.push("index.js");
+  const libFiles = reachableFrom(all, lib);
+  if (!libFiles.size) return new Set();
+  const out = new Set<string>();
+  for (const f of reachableFrom(all, pathsIn(pkg.bin))) if (!libFiles.has(f) && !install.has(f)) out.add(f);
+  return out;
+}

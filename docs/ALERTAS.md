@@ -345,6 +345,14 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 
 O diff é por pacote, não por arquivo: um comportamento que o pacote já tinha em algum arquivo não pontua de novo quando aparece em outro.
 
+### `new-bin-behavior`
+**10 pontos.** A versão nova passou a usar `child_process` ou rede, mas **só no executável de linha de comando** (`bin`) de um pacote que também é biblioteca. Substitui o `new-child_process`/`new-network` de 30 pontos.
+
+- **Exemplo:** o `dotenv` 18 ganhou o comando `dotenv run -- <comando>`, que executa o comando passado. O `child_process` está só em `dist/cli.cjs`; o `dotenv/config`, que o projeto importa, não executa nada. Com este sinal, a atualização dá MÉDIO 30 em vez de ALTO 50: aparece no comentário, mas não reprova o `fail-on: alto` sozinha.
+- **Quando não vale:** o arquivo também é carregado pelo `main`, `exports`, `module` ou `browser` (direto ou por `require`/`import` relativo), roda na instalação, ou o pacote é só de linha de comando (sem código de biblioteca). Nesses casos continua o sinal de 30 pontos.
+- **Legítimo quando:** quase sempre; CLIs executam comandos e acessam a rede por natureza.
+- **O que fazer:** se o projeto não usa o executável (nenhum script do `package.json` chama o comando), o risco é baixo. Se usa, o executável roda no seu terminal e no CI: revise como os outros alertas.
+
 ---
 
 ## Fora do registry

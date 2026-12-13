@@ -345,6 +345,14 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 
 The diff is per package, not per file: a behavior the package already had in some file does not score again when it shows up in another.
 
+### `new-bin-behavior`
+**10 points.** The new version started using `child_process` or the network, but **only in the command-line executable** (`bin`) of a package that is also a library. It replaces the 30-point `new-child_process`/`new-network`.
+
+- **Example:** `dotenv` 18 gained the `dotenv run -- <command>` command, which runs the command it is given. `child_process` is only in `dist/cli.cjs`; `dotenv/config`, which the project imports, runs nothing. With this signal the update is MEDIUM 30 instead of HIGH 50: it shows up in the comment, but does not fail `fail-on: alto` on its own.
+- **When it does not apply:** the file is also loaded by `main`, `exports`, `module` or `browser` (directly or through a relative `require`/`import`), runs at install time, or the package is command-line only (no library code). In those cases the 30-point signal stays.
+- **Legitimate when:** almost always; CLIs run commands and use the network by nature.
+- **What to do:** if the project does not use the executable (no `package.json` script calls the command), the risk is low. If it does, the executable runs in your terminal and in CI: review it like the other alerts.
+
 ---
 
 ## Outside the registry
