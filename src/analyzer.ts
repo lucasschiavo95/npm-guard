@@ -3,7 +3,7 @@ import * as walk from "acorn-walk";
 import type { Finding } from "./types.js";
 import type { SourceFile } from "./tarball.js";
 import { createHash } from "node:crypto";
-import { t } from "./i18n.js";
+import { lang, t } from "./i18n.js";
 
 const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
 /** Bibliotecas de HTTP mais usadas: um `require("axios")` faz o mesmo que um `require("https")`. */
@@ -323,24 +323,29 @@ function isFunctionCtor(n: acorn.AnyNode, aliases: Set<string>): boolean {
 }
 
 /** Nomes que guardam uma referência: `const r = require`, `const load = createRequire(import.meta.url)`,
- *  `const AF = (async () => {}).constructor`… */
-function aliasesOf(ast: acorn.Node, isRef: (n: acorn.AnyNode, aliases: Set<string>) => boolean): Set<string> {
-  const aliases = new Set<string>();
-  // Repete até estabilizar: `const a = require; const b = a;` em qualquer ordem no arquivo.
-  for (let size = -1; size !== aliases.size; ) {
-    size = aliases.size;
-    walk.simple(ast, {
-      VariableDeclarator(n) {
-        const d = n as acorn.VariableDeclarator;
-        if (d.id.type === "Identifier" && d.init && isRef(d.init as acorn.AnyNode, aliases)) aliases.add(d.id.name);
-      },
-      AssignmentExpression(n) {
-        const a = n as acorn.AssignmentExpression;
-        if (a.left.type === "Identifier" && isRef(a.right as acorn.AnyNode, aliases)) aliases.add(a.left.name);
-      },
-    });
-  }
-  return aliases;
+ *  `const AF = (async () => {}).constructor`… Uma só passada pela árvore junta as atribuições a um nome
+ *  (`const x = …`, `x = …`), na ordem do arquivo; cada tipo de referência é resolvido sobre essa lista. */
+function aliasesOf(ast: acorn.Node, ...kinds: ((n: acorn.AnyNode, aliases: Set<string>) => boolean)[]): Set<string>[] {
+  const pairs: [string, acorn.AnyNode][] = [];
+  walk.simple(ast, {
+    VariableDeclarator(n) {
+      const d = n as acorn.VariableDeclarator;
+      if (d.id.type === "Identifier" && d.init) pairs.push([d.id.name, d.init as acorn.AnyNode]);
+    },
+    AssignmentExpression(n) {
+      const a = n as acorn.AssignmentExpression;
+      if (a.left.type === "Identifier") pairs.push([a.left.name, a.right as acorn.AnyNode]);
+    },
+  });
+  return kinds.map((isRef) => {
+    const aliases = new Set<string>();
+    // Repete até estabilizar: `const a = require; const b = a;` em qualquer ordem no arquivo.
+    for (let size = -1; size !== aliases.size; ) {
+      size = aliases.size;
+      for (const [name, value] of pairs) if (isRef(value, aliases)) aliases.add(name);
+    }
+    return aliases;
+  });
 }
 
 /** O módulo pedido numa chamada a um carregador: `require(x)`, `r(x)`, `require.call(null, x)`, `require.apply(null, [x])`. */
@@ -434,8 +439,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
   let ctors: Set<string>;
   const urls = new Map<string, string>();
   try {
-    aliases = aliasesOf(ast, isLoader);
-    ctors = aliasesOf(ast, isFunctionCtor);
+    [aliases, ctors] = aliasesOf(ast, isLoader, isFunctionCtor);
     // Só as do topo do arquivo: em código minificado, `r` numa função e `r` noutra são variáveis diferentes.
     for (const st of (ast as acorn.Program).body) {
       const decl = st.type === "ExportNamedDeclaration" ? st.declaration : st;
@@ -636,6 +640,23 @@ export function analyzeFile(file: SourceFile): Finding[] {
   return findings;
 }
 
+/**
+ * Achados por arquivo já analisado (caminho, modo e hash do conteúdo). A comparação entre versões analisa a anterior
+ * e a nova, e quase todos os arquivos são iguais nas duas: cada um é lido pelo parser uma vez só. Cópias, porque
+ * quem recebe os achados os altera (`binOnly`).
+ */
+const analyzed = new Map<string, Finding[]>();
+const ANALYZED_MAX = 20_000;
+
 export function analyzeAll(files: SourceFile[]): Finding[] {
-  return files.flatMap(analyzeFile);
+  return files.flatMap((file) => {
+    const key = `${lang()}\0${file.loose ? 1 : 0}${file.textOnly ? 1 : 0}\0${file.path}\0${createHash("sha256").update(file.content).digest("base64")}`;
+    let findings = analyzed.get(key);
+    if (!findings) {
+      findings = analyzeFile(file);
+      if (analyzed.size >= ANALYZED_MAX) analyzed.delete(analyzed.keys().next().value!);
+      analyzed.set(key, findings);
+    }
+    return findings.map((f) => ({ ...f }));
+  });
 }

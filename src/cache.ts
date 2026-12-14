@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import type { Report } from "./types.js";
 import { lang, type Lang } from "./i18n.js";
 
@@ -21,27 +21,59 @@ export interface CacheData {
 const dir = () => process.env.NPM_GUARD_CACHE_DIR ?? join(homedir(), ".npm-guard");
 const file = () => join(dir(), "cache.json");
 
-export function loadCache(): CacheData {
+/** Snapshots como vieram do disco: o que o scan não trocou é do disco na hora de gravar (outro scan pode tê-lo atualizado). */
+const fromDisk = new WeakSet<object>();
+
+function readDisk(): Partial<CacheData> | null {
   try {
-    const data = JSON.parse(readFileSync(file(), "utf8")) as CacheData;
-    if (data.rules === RULES_VERSION && data.lang === lang()) return data;
-    // Os snapshots (versões vistas em cada lockfile, base do diff) valem em qualquer idioma e com quaisquer
-    // regras; os relatórios, não. Sem isso, atualizar o npm-guard fazia o próximo scan perder o diff.
-    const snapshots = data.snapshots && typeof data.snapshots === "object" && !Array.isArray(data.snapshots) ? data.snapshots : {};
-    return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots };
-  } catch { /* sem cache ou ilegível: começa do zero */ }
-  return { rules: RULES_VERSION, lang: lang(), reports: {}, snapshots: {} };
+    const data = JSON.parse(readFileSync(file(), "utf8")) as Partial<CacheData>;
+    return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+  } catch {
+    return null; // sem cache ou ilegível: começa do zero
+  }
 }
 
+const snapshotsOf = (data: Partial<CacheData> | null): CacheData["snapshots"] =>
+  data?.snapshots && typeof data.snapshots === "object" && !Array.isArray(data.snapshots) ? data.snapshots : {};
+
+export function loadCache(): CacheData {
+  const data = readDisk();
+  // Os snapshots (versões vistas em cada lockfile, base do diff) valem em qualquer idioma e com quaisquer
+  // regras; os relatórios, não. Sem isso, atualizar o npm-guard fazia o próximo scan perder o diff.
+  const snapshots = { ...snapshotsOf(data) };
+  for (const s of Object.values(snapshots)) if (s && typeof s === "object") fromDisk.add(s);
+  const reports = data?.rules === RULES_VERSION && data.lang === lang() && data.reports && typeof data.reports === "object" ? data.reports : {};
+  return { rules: RULES_VERSION, lang: lang(), reports, snapshots };
+}
+
+/**
+ * Grava o cache. Outro scan pode ter gravado enquanto este rodava (monorepo, dois terminais, um hook): o que está no
+ * disco é juntado, e não sobrescrito. Relatórios: o mais recente de cada pacote. Snapshots: o deste scan para o
+ * lockfile dele, o do disco para os outros. Snapshot de lockfile que não existe mais (projeto apagado, pasta
+ * temporária) sai: sem isso, o cache crescia para sempre. Grava num arquivo temporário próprio e renomeia, para
+ * dois scans não escreverem no mesmo arquivo ao mesmo tempo.
+ */
 export function saveCache(data: CacheData): void {
+  let tmp: string | undefined;
   try {
+    const disk = readDisk();
+    if (disk?.rules === data.rules && disk.lang === data.lang && disk.reports && typeof disk.reports === "object")
+      for (const [k, e] of Object.entries(disk.reports)) if (e && !(data.reports[k]?.at >= e.at)) data.reports[k] = e;
+    for (const [k, s] of Object.entries(snapshotsOf(disk))) {
+      const mine = data.snapshots[k];
+      if (!mine || fromDisk.has(mine)) data.snapshots[k] = s;
+    }
+    for (const k of Object.keys(data.snapshots)) if (!existsSync(k)) delete data.snapshots[k];
     const cutoff = Date.now() - TTL_MS;
-    for (const [k, e] of Object.entries(data.reports)) if (e.at < cutoff) delete data.reports[k];
+    for (const [k, e] of Object.entries(data.reports)) if (!(e?.at >= cutoff)) delete data.reports[k];
     mkdirSync(dir(), { recursive: true });
-    const tmp = file() + ".tmp";
+    tmp = `${file()}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     writeFileSync(tmp, JSON.stringify(data));
     renameSync(tmp, file());
-  } catch { /* cache é opcional: nunca derruba o scan */ }
+  } catch {
+    // cache é opcional: nunca derruba o scan
+    try { if (tmp) rmSync(tmp, { force: true }); } catch { /* nada a fazer */ }
+  }
 }
 
 export const cacheTtlMs = TTL_MS;

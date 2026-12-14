@@ -202,6 +202,46 @@ test("cache: regras novas (RULES_VERSION) descartam os relatórios, mas mantêm 
   }
 });
 
+test("cache: dois scans ao mesmo tempo juntam o que gravaram, e lockfile apagado sai do cache", async () => {
+  const { loadCache, saveCache } = await import("../dist/cache.js");
+  const { readdirSync, rmSync } = await import("node:fs");
+  const prev = process.env.NPM_GUARD_CACHE_DIR;
+  const dir = (process.env.NPM_GUARD_CACHE_DIR = mkdtempSync(join(tmpdir(), "ng-cache-junta-")));
+  const proj = mkdtempSync(join(tmpdir(), "ng-proj-"));
+  const lockA = join(proj, "a.json"), lockB = join(proj, "b.json"), gone = join(proj, "apagado.json");
+  for (const f of [lockA, lockB, gone]) writeFileSync(f, "{}");
+  try {
+    const first = loadCache();
+    first.snapshots[gone] = { x: ["1.0.0"] };
+    first.snapshots[lockA] = { a: ["1.0.0"] };
+    saveCache(first);
+    // Dois scans leem o mesmo cache; cada um grava o snapshot do seu lockfile e um relatório.
+    const scanA = loadCache(), scanB = loadCache();
+    scanB.snapshots[lockB] = { b: ["2.0.0"] };
+    scanB.reports["b@2.0.0|"] = { at: Date.now(), report: { b: true } };
+    saveCache(scanB);
+    scanA.snapshots[lockA] = { a: ["1.1.0"] };
+    scanA.reports["a@1.1.0|"] = { at: Date.now(), report: { a: true } };
+    rmSync(gone);
+    saveCache(scanA);
+    const c = loadCache();
+    assert.deepEqual(c.snapshots[lockA], { a: ["1.1.0"] }, "o snapshot novo do scan A");
+    assert.deepEqual(c.snapshots[lockB], { b: ["2.0.0"] }, "o scan A não apagou o que o scan B gravou");
+    assert.ok(!(gone in c.snapshots), "lockfile que não existe mais sai do cache");
+    assert.deepEqual(Object.keys(c.reports).sort(), ["a@1.1.0|", "b@2.0.0|"]);
+    // Um scan que só leu o snapshot (não o trocou) não volta com a versão velha por cima da nova.
+    const stale = loadCache();
+    const fresh = loadCache();
+    fresh.snapshots[lockB] = { b: ["3.0.0"] };
+    saveCache(fresh);
+    saveCache(stale);
+    assert.deepEqual(loadCache().snapshots[lockB], { b: ["3.0.0"] });
+    assert.deepEqual(readdirSync(dir), ["cache.json"], "nenhum arquivo temporário sobrando");
+  } finally {
+    process.env.NPM_GUARD_CACHE_DIR = prev;
+  }
+});
+
 test("versão de referência do diff: a anterior mais próxima da mesma linha principal", async () => {
   const { closestPrevious, classify } = await import("../dist/scan-lock.js");
   // Base com duas linhas (3.x e 4.x): a 3.4.19 é comparada com a 3.4.18, não com a 4.1.17.

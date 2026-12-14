@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado
+
+- **Scan cerca de 27% mais rápido**: num PR real do `zod` (60 dependências alteradas, cache vazio), de 38–41 s para 29 s, com o resultado idêntico (o JSON inteiro). A análise do código era 78% do tempo de CPU. Os arquivos iguais na versão anterior e na nova eram lidos pelo parser duas vezes, e agora uma (a chave é o caminho mais o sha256 do conteúdo). A busca por apelidos (`const r = require`, `(function(){}).constructor`) percorria a árvore de 2 a 4 vezes por arquivo, e agora uma.
+- **Cache com dois scans ao mesmo tempo**: num monorepo ou com dois terminais, o último scan a terminar sobrescrevia o cache e apagava os snapshots gravados pelo outro. O próximo scan desse projeto perdia a base do diff e analisava tudo como novo. Os dois ainda gravavam no mesmo `cache.json.tmp`, o que podia misturar o conteúdo. Agora cada scan junta o que está no disco antes de gravar, por um arquivo temporário próprio.
+- **Cache não cresce para sempre**: o snapshot de um lockfile que não existe mais (projeto apagado, pasta temporária) sai do cache.
+
 ## 0.5.25
 
 - **Dependência declarada pela URL do tarball do registry não é mais "de fora"**: o `zod` declara `"zod443": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz"` para comparar versões no benchmark. No `pnpm-lock.yaml` e no `bun.lock` essa entrada dava o alerta de dependência que passou a vir de fora do registry, e reprovava o PR com `--fail-on alto`. Agora, quando a URL é do registry (ou de um mirror, conferido pela integridade), o pacote é analisado pelo nome e versão reais (`zod@4.4.3`). O `package-lock.json` já tratava esse caso. Nas dependências que de fato vêm de fora, a origem mostrada passa a ser a URL ou o repositório, e não o trecho `{integrity: …, tarball: …}` cru do lockfile.
