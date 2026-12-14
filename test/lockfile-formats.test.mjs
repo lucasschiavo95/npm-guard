@@ -390,3 +390,72 @@ test("scan --base com bun.lock: a atualização é analisada e comparada", async
   assert.equal(res.entries[0].report.level, "ALTO");
   assert.ok(!res.entries[0].report.signals.some((s) => s.id === "lock-mismatch"));
 });
+
+// O zod declara "zod443": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz" (outra versão dele mesmo para o benchmark).
+// O pnpm v9 grava a URL na chave e no tarball: é o pacote do registry, não uma dependência de fora.
+const PNPM_URL_REGISTRY = `lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      zod443:
+        specifier: https://registry.npmjs.org/zod/-/zod-4.4.3.tgz
+        version: https://registry.npmjs.org/zod/-/zod-4.4.3.tgz
+      lib:
+        specifier: https://example.invalid/lib-1.0.0.tgz
+        version: https://example.invalid/lib-1.0.0.tgz
+      gitdep:
+        specifier: github:org/gitdep#abc1234
+        version: https://codeload.github.com/org/gitdep/tar.gz/abc1234
+
+packages:
+
+  zod443@https://registry.npmjs.org/zod/-/zod-4.4.3.tgz:
+    resolution: {integrity: ${SRI}, tarball: https://registry.npmjs.org/zod/-/zod-4.4.3.tgz}
+    version: 4.4.3
+
+  lib@https://example.invalid/lib-1.0.0.tgz:
+    resolution: {integrity: ${SRI}, tarball: https://example.invalid/lib-1.0.0.tgz}
+    version: 1.0.0
+
+  gitdep@https://codeload.github.com/org/gitdep/tar.gz/abc1234:
+    resolution: {tarball: https://codeload.github.com/org/gitdep/tar.gz/abc1234}
+    version: 1.0.0
+
+snapshots:
+
+  zod443@https://registry.npmjs.org/zod/-/zod-4.4.3.tgz: {}
+
+  lib@https://example.invalid/lib-1.0.0.tgz: {}
+
+  gitdep@https://codeload.github.com/org/gitdep/tar.gz/abc1234: {}
+`;
+
+test("pnpm: dependência declarada pela URL de um tarball do registry é o pacote do npm; as de fora continuam puladas", () => {
+  const r = parseLockfile(write(PNPM_URL_REGISTRY));
+  const d = by(r);
+  assert.deepEqual(Object.keys(d), ["zod@4.4.3"], "nome e versão reais vêm da URL, não do apelido");
+  assert.equal(d["zod@4.4.3"].resolved, "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz");
+  assert.equal(d["zod@4.4.3"].integrity, SRI);
+  assert.equal(d["zod@4.4.3"].dev, false);
+  assert.deepEqual(r.skipped.map((s) => [s.name, s.source]).sort(), [
+    ["gitdep", "https://codeload.github.com/org/gitdep/tar.gz/abc1234"],
+    ["lib", "https://example.invalid/lib-1.0.0.tgz"],
+  ], "a origem mostrada é a URL, não o {…} cru do lockfile");
+});
+
+test("bun.lock: dependência declarada pela URL de um tarball do registry é o pacote do npm", () => {
+  const r = parseLockfile(write(`{
+  "lockfileVersion": 1,
+  "workspaces": { "": { "name": "t", "dependencies": { "ms203": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz", "x": "https://example.invalid/x-1.0.0.tgz" } } },
+  "packages": {
+    "ms203": ["ms@https://registry.npmjs.org/ms/-/ms-2.0.0.tgz", {}, "${SRI}"],
+    "x": ["x@https://example.invalid/x-1.0.0.tgz", {}, "${SRI}"],
+  }
+}
+`, "bun.lock"));
+  assert.deepEqual(Object.keys(by(r)), ["ms@2.0.0"]);
+  assert.equal(by(r)["ms@2.0.0"].resolved, "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz");
+  assert.deepEqual(r.skipped.map((s) => s.name), ["x"]);
+});

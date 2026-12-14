@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **Dependência declarada pela URL do tarball do registry não é mais "de fora"**: o `zod` declara `"zod443": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz"` para comparar versões no benchmark. No `pnpm-lock.yaml` e no `bun.lock` essa entrada dava o alerta de dependência que passou a vir de fora do registry, e reprovava o PR com `--fail-on alto`. Agora, quando a URL é do registry (ou de um mirror, conferido pela integridade), o pacote é analisado pelo nome e versão reais (`zod@4.4.3`). O `package-lock.json` já tratava esse caso. Nas dependências que de fato vêm de fora, a origem mostrada passa a ser a URL ou o repositório, e não o trecho `{integrity: …, tarball: …}` cru do lockfile.
+
 ## 0.5.24
 
 - **O npm-guard não se acusa mais**: instalado como dependência de um projeto, a v0.5.23 dava ALTO 100 a si mesma e reprovava o PR. O motivo de dois alertas citava `toJSON(secrets)` e `webhook.site`, que são o que as regras procuram, e a lista de extensões de carteira deixava um ID sozinho num pedaço do texto. Os textos mudaram (as regras, não), e um teste novo analisa o próprio pacote a cada build.

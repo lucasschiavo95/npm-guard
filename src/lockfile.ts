@@ -54,6 +54,14 @@ export function mirrorTarball(url: string): { name: string; path: string } | nul
   if (!m || !m[2].startsWith(m[1].split("/").pop()! + "-")) return null;
   return { name: m[1], path: `/${m[1]}/-/${m[2]}` };
 }
+/** Nome e versão do pacote de uma URL de tarball no formato do npm: `…/zod/-/zod-4.4.3.tgz` → zod@4.4.3. */
+function tarballPackage(url: string): { name: string; version: string } | null {
+  const m = mirrorTarball(url);
+  if (!m) return null;
+  const file = m.path.slice(m.path.lastIndexOf("/") + 1);
+  const version = file.slice(m.name.split("/").pop()!.length + 1, -".tgz".length);
+  return /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/.test(version) ? { name: m.name, version } : null;
+}
 /**
  * Um mirror só é aceito com integridade sha512 no lockfile: o gerenciador confere o que baixa com ela, e o
  * npm-guard confere ela com a publicada no npm. Sem isso, nada garante que o mirror entrega o mesmo pacote.
@@ -256,13 +264,20 @@ function parseBunLock(text: string): ParsedLock | null {
     const fromRegistry = /^\d/.test(spec) && typeof registry === "string" && (registry === "" || /^https:\/\/registry\.npmjs\.org\/?$/.test(registry));
     // Registry próprio (mirror): o bun grava só o endereço do registry, e confere o tarball com a integridade.
     const mirror = !fromRegistry && /^\d/.test(spec) && typeof registry === "string" && /^https?:\/\/[^\s]+$/.test(registry) && !!integrity;
+    const meta = metaOf(entry);
+    const platformSpecific = meta.os !== undefined || meta.cpu !== undefined;
+    // Declarada pela URL do tarball do registry ("ms203": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz"): é o pacote do npm.
+    const fromUrl = !fromRegistry && !mirror && REGISTRY_HOSTS.test(spec) && integrity ? tarballPackage(spec) : null;
+    if (fromUrl) {
+      c.add({ name: fromUrl.name, version: fromUrl.version, integrity, resolved: spec, dev: !prod.has(key), platformSpecific });
+      continue;
+    }
     if (!fromRegistry && !mirror) {
       const source = /^\d/.test(spec) ? String(registry) : spec;
       c.skip(name, /^\d/.test(spec) ? spec : undefined, outside(source), source);
       continue;
     }
-    const meta = metaOf(entry);
-    c.add({ name, version: spec, integrity, dev: !prod.has(key), platformSpecific: meta.os !== undefined || meta.cpu !== undefined,
+    c.add({ name, version: spec, integrity, dev: !prod.has(key), platformSpecific,
       ...(mirror ? { mirror } : {}) });
   }
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
@@ -407,14 +422,27 @@ function parsePnpmDoc(lines: string[], c: Collector): number {
     const resolution = b.fields.get("resolution") ?? "";
     // Pasta local do próprio repositório (`file:./pacote`): é código que está no PR, como o `link` do npm.
     if (/^\{\s*directory:/.test(resolution)) continue;
-    // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
-    if (/\b(tarball|commit|repo|directory|type):/.test(resolution) || !/integrity:/.test(resolution)) {
-      c.skip(name, version, outside(resolution), resolution);
+    const integrity = resolution.match(/integrity:\s*([^,}\s]+)/)?.[1];
+    const tarball = resolution.match(/tarball:\s*([^,}\s]+)/)?.[1];
+    const dev = prodReachable ? !prodReachable.has(`${name}@${version}`) : b.fields.get("dev") === "true";
+    const platformSpecific = b.fields.has("os") || b.fields.has("cpu");
+    // Dependência declarada pela URL do tarball ("zod443": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz", como no
+    // zod): se a URL é a do registry, ou de um mirror com sha512, é o pacote do npm. Nome e versão vêm da URL.
+    const fromUrl = tarball && !/\b(commit|repo|directory|type):/.test(resolution) ? tarballPackage(tarball) : null;
+    if (fromUrl && sha512(integrity) && (REGISTRY_HOSTS.test(tarball!) || viaMirror(tarball!, fromUrl.name, fromUrl.version, integrity))) {
+      c.add({ name: fromUrl.name, version: fromUrl.version, integrity: sha512(integrity), resolved: tarball, dev, platformSpecific,
+        ...(REGISTRY_HOSTS.test(tarball!) ? {} : { mirror: true }) });
       continue;
     }
-    const integrity = resolution.match(/integrity:\s*([^,}\s]+)/)?.[1];
-    const dev = prodReachable ? !prodReachable.has(`${name}@${version}`) : b.fields.get("dev") === "true";
-    c.add({ name, version, integrity: sha512(integrity), dev, platformSpecific: b.fields.has("os") || b.fields.has("cpu") });
+    // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
+    if (/\b(tarball|commit|repo|directory|type):/.test(resolution) || !/integrity:/.test(resolution)) {
+      const repo = resolution.match(/repo:\s*([^,}\s]+)/)?.[1];
+      const commit = resolution.match(/commit:\s*([^,}\s]+)/)?.[1];
+      const source = tarball ?? (repo ? `${repo}${commit ? `#${commit}` : ""}` : resolution);
+      c.skip(name, version, outside(source), source);
+      continue;
+    }
+    c.add({ name, version, integrity: sha512(integrity), dev, platformSpecific });
   }
   return lockfileVersion;
 }
