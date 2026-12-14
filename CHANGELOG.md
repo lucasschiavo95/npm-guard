@@ -1,10 +1,13 @@
 # Changelog
 
-## Não publicado
+## 0.5.27
 
 - **Menos ALTO falso ao usar em projetos reais** (testado como usuário, com a v0.5.25, no NestJS, Vite, React, Babel e Elysia):
   - **Testes publicados junto com o pacote** (`new-test-behavior`, 5 pontos): o `@fastify/error` 4.2.0, dependência de produção do NestJS, dava ALTO 65 porque publicou `test/instanceof.test.js`, que usa `child_process`. Agora, `child_process` ou rede que aparecem só em `test/`, `__tests__/`, `__benchmarks__/`, `bench/`, `examples/`, `fixtures/`, `*.test.js` ou `*.spec.js` que nada do pacote carrega (nem `main`/`exports`/`bin`, nem a instalação) valem 5 pontos em vez de 30. O uso continua contando no sinal comum. Se o código do pacote carrega arquivos por um caminho montado em tempo de execução (`require(x)`, `import(\`…${x}\`)`, `new Worker`, `fork`, `createRequire`), nenhum teste é rebaixado: um pacote malicioso não pode esconder o código numa pasta `test/` e carregá-lo assim.
   - **Trocar uma biblioteca de comandos pelo `child_process`** não é passar a executar comandos: o `default-browser` 5.2 e o `run-applescript` 7 trocaram o `execa` pelo `node:child_process` e davam ALTO 50. Agora o `execa`, `cross-spawn`, `shelljs`, `tinyexec`, `nano-spawn`, `@npmcli/promise-spawn`, `spawndamnit` e `zx` contam como "já executava comandos" na comparação (sem pontuar sozinhos). O `default-browser-id` 5, que lia um arquivo e passou a executar um comando, continua ALTO.
+
+## 0.5.26
+
 - **Scan cerca de 27% mais rápido**: num PR real do `zod` (60 dependências alteradas, cache vazio), de 38–41 s para 29 s, com o resultado idêntico (o JSON inteiro). A análise do código era 78% do tempo de CPU. Os arquivos iguais na versão anterior e na nova eram lidos pelo parser duas vezes, e agora uma (a chave é o caminho mais o sha256 do conteúdo). A busca por apelidos (`const r = require`, `(function(){}).constructor`) percorria a árvore de 2 a 4 vezes por arquivo, e agora uma.
 - **Cache com dois scans ao mesmo tempo**: num monorepo ou com dois terminais, o último scan a terminar sobrescrevia o cache e apagava os snapshots gravados pelo outro. O próximo scan desse projeto perdia a base do diff e analisava tudo como novo. Os dois ainda gravavam no mesmo `cache.json.tmp`, o que podia misturar o conteúdo. Agora cada scan junta o que está no disco antes de gravar, por um arquivo temporário próprio.
 - **Cache não cresce para sempre**: o snapshot de um lockfile que não existe mais (projeto apagado, pasta temporária) sai do cache.
