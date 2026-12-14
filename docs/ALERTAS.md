@@ -343,7 +343,7 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 - **Legítimo quando:** a versão nova ganhou uma funcionalidade que justifica (um cliente HTTP que passa a usar `undici`, uma CLI que ganha telemetria).
 - **O que fazer:** leia o changelog e o diff entre as versões. Este é o sinal mais útil num PR de atualização.
 
-O diff é por pacote, não por arquivo: um comportamento que o pacote já tinha em algum arquivo não pontua de novo quando aparece em outro.
+O diff é por pacote, não por arquivo: um comportamento que o pacote já tinha em algum arquivo não pontua de novo quando aparece em outro. Executar comandos por uma biblioteca (`execa`, `cross-spawn`, `shelljs`, `tinyexec`, `nano-spawn`, `zx`…) conta como já ter `child_process`: o `default-browser` 5.2 trocou o `execa` pelo `node:child_process` e não pontua `new-child_process` por isso.
 
 ### `new-endpoint`
 **40 pontos.** A versão nova passou a mandar requisições para um domínio que a anterior não chamava. Conta o endereço escrito no próprio código e passado direto a uma chamada de rede (`fetch`, `axios.post`, `https.request`, `got`, `new WebSocket`, `xhr.open`, `sendBeacon`), ou numa constante do topo do arquivo. Um subdomínio novo de um domínio que já era chamado não conta (`api.x.com` e `cdn.x.com` são o mesmo `x.com`), nem `localhost`, a rede local e `example.com`.
@@ -360,6 +360,16 @@ O diff é por pacote, não por arquivo: um comportamento que o pacote já tinha 
 - **Quando não vale:** o arquivo também é carregado pelo `main`, `exports`, `module` ou `browser` (direto ou por `require`/`import` relativo), roda na instalação, ou o pacote é só de linha de comando (sem código de biblioteca). Nesses casos continua o sinal de 30 pontos.
 - **Legítimo quando:** quase sempre; CLIs executam comandos e acessam a rede por natureza.
 - **O que fazer:** se o projeto não usa o executável (nenhum script do `package.json` chama o comando), o risco é baixo. Se usa, o executável roda no seu terminal e no CI: revise como os outros alertas.
+
+---
+
+### `new-test-behavior`
+**5 pontos.** A versão nova passou a usar `child_process` ou rede, mas **só em testes, exemplos ou benchmarks** publicados junto com o pacote (`test/`, `__tests__/`, `bench/`, `examples/`, `fixtures/`, `*.test.js`, `*.spec.js`) que nada do pacote carrega. Substitui o `new-child_process`/`new-network` de 30 pontos.
+
+- **Exemplo:** o `@fastify/error` 4.2.0 publicou `test/instanceof.test.js`, que usa `child_process` para rodar o próprio teste. Nenhum arquivo do pacote carrega esse teste. Antes dava ALTO 65; com este sinal fica em MÉDIO.
+- **Quando não vale:** o arquivo é carregado pelo `main`, `exports`, `module`, `browser` ou `bin` (direto ou por `require`/`import` relativo), ou roda na instalação. Aí ele deixa de ser "só teste" e o sinal de 30 pontos continua. O uso de `child_process` ou rede continua contando no sinal comum (`child_process`, `network`).
+- **Legítimo quando:** quase sempre; pacotes antigos ou sem o campo `files` publicam a pasta de testes inteira.
+- **O que fazer:** confira que nenhum arquivo carrega o teste por um caminho montado em tempo de execução (`require(path.join(__dirname, "test", x))`). Se for só o teste, aprove.
 
 ---
 

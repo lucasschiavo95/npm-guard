@@ -7,6 +7,8 @@ export interface Finding {
   hash?: string;
   /** O arquivo só é carregado pelo executável de linha de comando (`bin`), não pelo código que o projeto importa. */
   binOnly?: boolean;
+  /** O arquivo é de teste, exemplo ou benchmark (`test/`, `*.test.js`…) e nada do pacote o carrega nem a instalação o executa. */
+  testOnly?: boolean;
 }
 
 /** Nível de risco. O valor fica em português também no JSON (`--json`), por compatibilidade. */

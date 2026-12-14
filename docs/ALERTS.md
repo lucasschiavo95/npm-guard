@@ -343,7 +343,7 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 - **Legitimate when:** the new version gained a feature that explains it (an HTTP client switching to `undici`, a CLI adding telemetry).
 - **What to do:** read the changelog and the diff between versions. This is the most useful signal in an update PR.
 
-The diff is per package, not per file: a behavior the package already had in some file does not score again when it shows up in another.
+The diff is per package, not per file: a behavior the package already had in some file does not score again when it shows up in another. Running commands through a library (`execa`, `cross-spawn`, `shelljs`, `tinyexec`, `nano-spawn`, `zx`…) counts as already having `child_process`: `default-browser` 5.2 swapped `execa` for `node:child_process` and does not score `new-child_process` for it.
 
 ### `new-endpoint`
 **40 points.** The new version started sending requests to a domain the previous one did not call. It counts an address written in the code itself and passed straight to a network call (`fetch`, `axios.post`, `https.request`, `got`, `new WebSocket`, `xhr.open`, `sendBeacon`), or in a constant at the top of the file. A new subdomain of a domain that was already called does not count (`api.x.com` and `cdn.x.com` are the same `x.com`), nor do `localhost`, the local network and `example.com`.
@@ -360,6 +360,16 @@ The diff is per package, not per file: a behavior the package already had in som
 - **When it does not apply:** the file is also loaded by `main`, `exports`, `module` or `browser` (directly or through a relative `require`/`import`), runs at install time, or the package is command-line only (no library code). In those cases the 30-point signal stays.
 - **Legitimate when:** almost always; CLIs run commands and use the network by nature.
 - **What to do:** if the project does not use the executable (no `package.json` script calls the command), the risk is low. If it does, the executable runs in your terminal and in CI: review it like the other alerts.
+
+---
+
+### `new-test-behavior`
+**5 points.** The new version started using `child_process` or the network, but **only in tests, examples or benchmarks** shipped with the package (`test/`, `__tests__/`, `bench/`, `examples/`, `fixtures/`, `*.test.js`, `*.spec.js`) that nothing in the package loads. It replaces the 30-point `new-child_process`/`new-network`.
+
+- **Example:** `@fastify/error` 4.2.0 shipped `test/instanceof.test.js`, which uses `child_process` to run the test itself. No file in the package loads that test. It used to be HIGH 65; with this signal it is MEDIUM.
+- **When it does not apply:** the file is loaded by `main`, `exports`, `module`, `browser` or `bin` (directly or through a relative `require`/`import`), or runs at install time. Then it is no longer "just a test" and the 30-point signal stays. The use of `child_process` or the network still counts in the regular signal (`child_process`, `network`).
+- **Legitimate when:** almost always; older packages, or packages without a `files` field, publish the whole test folder.
+- **What to do:** check that no file loads the test through a path built at run time (`require(path.join(__dirname, "test", x))`). If it is only the test, approve it.
 
 ---
 

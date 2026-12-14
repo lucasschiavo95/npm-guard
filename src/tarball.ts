@@ -356,6 +356,41 @@ function pathsIn(v: unknown, depth = 0): string[] {
  * Pacote sem código de biblioteca (só de linha de comando) devolve vazio: ali o `bin` é o próprio pacote.
  * Só a raiz do pacote; `require` com nome montado em tempo de execução não é seguido.
  */
+/** Arquivos de teste, exemplo ou benchmark: `test/`, `__tests__/`, `bench/`, `examples/`, `fixtures/`, `*.test.js`, `*.spec.js`. */
+const TEST_PATH = /(^|\/)(__(tests|mocks|fixtures|benchmarks)__|tests?|specs?|benchmarks?|bench|examples?|fixtures?)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
+/**
+ * Carregamento que o caminho estático não mostra: `require(x)`, `import(\`./${x}\`)`, `new Worker(…)`, `fork(…)`,
+ * `createRequire`, `module._load`/`_compile`. Com isso no código do pacote, um arquivo em `test/` pode ser carregado
+ * por um caminho montado em tempo de execução, e nenhum teste é tratado como "só teste".
+ */
+const DYNAMIC_LOAD = /\b(?:require|import)\s*\(\s*(?!(["'])[^"'`\n]*\1\s*\))|\bnew\s+Worker\s*\(|\bfork\s*\(|\bcreateRequire\b|\.(?:_load|_compile)\s*\(/;
+
+/**
+ * Testes, exemplos e benchmarks publicados junto com o pacote (o `@fastify/error` 4.2.0 publicou um teste que usa
+ * `child_process`) que nada carrega: nem o `main`/`exports`/`module`/`browser`, nem o `bin`, nem a instalação, direto
+ * ou por `require`/`import` relativo. Um teste que o código do pacote carrega deixa de ser teste e conta normalmente.
+ */
+export function testOnlyFiles(all: Map<string, Buffer>, install: Set<string>): Set<string> {
+  const candidates = [...all.keys()].filter((p) => TEST_PATH.test(p));
+  if (!candidates.length) return new Set();
+  let pkg: { main?: unknown; module?: unknown; browser?: unknown; exports?: unknown; bin?: unknown };
+  try {
+    pkg = JSON.parse(all.get("package.json")?.toString("utf8") ?? "");
+  } catch {
+    return new Set();
+  }
+  if (!pkg || typeof pkg !== "object") return new Set();
+  const starts = [...pathsIn(pkg.main), ...pathsIn(pkg.module), ...pathsIn(pkg.exports), ...pathsIn(pkg.bin), ...install,
+    ...(typeof pkg.browser === "string" ? pathsIn(pkg.browser) : [])];
+  if (pkg.main === undefined && pkg.exports === undefined) starts.push("index.js");
+  const used = reachableFrom(all, starts);
+  for (const f of used) {
+    const data = all.get(f)!;
+    if (data.length > MAX_FILE_BYTES || DYNAMIC_LOAD.test(data.toString("utf8"))) return new Set();
+  }
+  return new Set(candidates.filter((p) => !used.has(p)));
+}
+
 export function binOnlyFiles(all: Map<string, Buffer>, install: Set<string>): Set<string> {
   let pkg: { main?: unknown; module?: unknown; browser?: unknown; exports?: unknown; bin?: unknown };
   try {

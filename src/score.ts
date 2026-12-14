@@ -57,6 +57,11 @@ const SIGNALS = {
     reason: (version: string, r: string) => t(`Versão ${version} passou a usar "${r}", mas só no executável de linha de comando (bin), que o código importado pelo projeto não carrega`,
       `Version ${version} started using "${r}", but only in the command-line executable (bin), which the code the project imports does not load`),
   },
+  "new-test-behavior": {
+    points: 5,
+    reason: (version: string, r: string) => t(`Versão ${version} passou a usar "${r}", mas só em testes, exemplos ou benchmarks publicados com o pacote, que nada do pacote carrega`,
+      `Version ${version} started using "${r}", but only in tests, examples or benchmarks shipped with the package, which nothing in the package loads`),
+  },
   deprecated: { points: 5, reason: () => t("Versão marcada como deprecated", "Version marked as deprecated") },
   "known-malware": {
     points: 100,
@@ -184,6 +189,8 @@ const NEW_BEHAVIOR_POINTS = 30;
  * O alerta continua no relatório, mas sozinho não chega a ALTO.
  */
 const BIN_AWARE: readonly string[] = ["child_process", "network"];
+/** O que a versão anterior fazia por uma biblioteca: trocar o `execa` pelo `child_process` não é comportamento novo. */
+const VIA_LIBRARY: Readonly<Partial<Record<string, string>>> = { child_process: "exec-lib" };
 const newBehaviorReason = (version: string, r: string) =>
   t(`Versão ${version} passou a usar "${r}", o que a anterior não fazia`, `Version ${version} started using "${r}", which the previous one did not`);
 
@@ -407,10 +414,14 @@ export function buildReport(i: ScoreInput): Report {
   if (prev) {
     for (const r of NEW_BEHAVIOR) {
       if (BIN_AWARE.includes(r)) {
-        // Fora do bin: o que o projeto importa passou a fazer isso (mesmo que o bin já fizesse antes).
-        const inLib = (f: Finding[]) => f.some((x) => x.rule === r && !x.binOnly);
-        if (inLib(cur) && !inLib(prev)) s.push({ id: `new-${r}`, points: NEW_BEHAVIOR_POINTS, reason: newBehaviorReason(i.version, r) });
-        else if (has(cur, r) && !has(prev, r)) add("new-bin-behavior", i.version, r);
+        // Fora do bin e dos testes: o que o projeto importa passou a fazer isso (mesmo que o bin já fizesse antes).
+        const inLib = (f: Finding[], rr: string = r) => f.some((x) => x.rule === rr && !x.binOnly && !x.testOnly);
+        const inCode = (f: Finding[], rr: string = r) => f.some((x) => x.rule === rr && !x.testOnly);
+        const via = VIA_LIBRARY[r];
+        const before = (f: Finding[], scope: typeof inLib) => scope(f) || (via !== undefined && scope(f, via));
+        if (inLib(cur) && !before(prev, inLib)) s.push({ id: `new-${r}`, points: NEW_BEHAVIOR_POINTS, reason: newBehaviorReason(i.version, r) });
+        else if (inCode(cur) && !before(prev, inCode)) add("new-bin-behavior", i.version, r);
+        else if (has(cur, r) && !has(prev, r) && !(via && has(prev, via))) add("new-test-behavior", i.version, r);
         continue;
       }
       if (has(cur, r) && !has(prev, r)) s.push({ id: `new-${r}`, points: NEW_BEHAVIOR_POINTS, reason: newBehaviorReason(i.version, r) });

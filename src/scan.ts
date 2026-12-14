@@ -1,5 +1,5 @@
 import { establishedReference, fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
-import { binOnlyFiles, downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
+import { binOnlyFiles, testOnlyFiles, downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
@@ -46,6 +46,8 @@ async function scanVersion(p: Packument, version: string) {
   }
   const binOnly = binOnlyFiles(all, installFiles);
   for (const f of findings) if (f.file && binOnly.has(f.file)) f.binOnly = true;
+  const testOnly = testOnlyFiles(all, installFiles);
+  for (const f of findings) if (f.file && testOnly.has(f.file)) f.testOnly = true;
   return { meta: { ...meta, scripts: { ...meta.scripts, ...scripts } }, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }
 

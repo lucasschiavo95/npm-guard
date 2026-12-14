@@ -10,6 +10,12 @@ const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "u
 const NETWORK_LIBS = ["axios", "node-fetch", "got", "request", "superagent", "needle", "cross-fetch", "isomorphic-fetch", "phin", "ky", "socket.io-client"];
 const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises", ...NETWORK_LIBS]);
 const EXEC_MODULES = new Set(["child_process", "node:child_process"]);
+/**
+ * Bibliotecas que executam comandos por cima do `child_process`. Não pontuam (o `execa` é dependência de muita
+ * ferramenta legítima), mas contam na comparação entre versões: trocar o `execa` pelo `child_process`, como o
+ * `default-browser` e o `run-applescript` fizeram, não é passar a executar comandos.
+ */
+const EXEC_LIBS = new Set(["execa", "cross-spawn", "shelljs", "tinyexec", "nano-spawn", "@npmcli/promise-spawn", "spawndamnit", "zx"]);
 // Só conta como "arquivo sensível" quando a string é um CAMINHO (ou um nome de arquivo inteiro), não prosa ou URL
 // que apenas contém o texto (ex.: "docs.aws.amazon.com", "Loads variables from .env file").
 // ".env" ficou de fora de propósito: dotenv, vite, next e afins o referenciam legitimamente.
@@ -461,6 +467,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
   const checkModule = (m: string | null, node: acorn.Node) => {
     if (!m) return;
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
+    if (EXEC_LIBS.has(m)) add("exec-lib", node, m);
     if (NETWORK_MODULES.has(m)) add("network", node, m);
     if (CLIPBOARD_MODULES.has(m)) add("clipboard", node, m);
     if (DPAPI_MODULES.has(m)) add("browser-credentials", node, m);
