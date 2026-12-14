@@ -87,7 +87,7 @@ HIGH   100  widget@1.0.1  [updated from 1.0.0]
 - 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
 - 🚨 **SARIF**: alerts can go to GitHub's Security tab, pointing at the line in the lockfile.
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
-- 🧪 **Tested against real attacks**: the suite reproduces 7 known incidents (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios) and all of them come out HIGH. Runs on Linux, Windows and macOS, Node 18 to 22.
+- 🧪 **Tested against real attacks**: the suite reproduces 7 known incidents (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios) and all of them come out HIGH. Runs on Linux, Windows and macOS, Node 18 to 24.
 
 ## Install
 
@@ -161,7 +161,7 @@ npm-guard allow tsx@4.23.15 esbuild@0.28.2
 
 Writes the exact versions to `.npm-guard.json`, next to the lockfile. **Commit this file**, so approvals apply on any machine and in CI. Run it in the lockfile's folder, or point to the lockfile with `--lockfile app/package-lock.json`.
 
-The format is `{ "allow": { "package": ["1.2.3"] } }`. An approval covers only that exact version: a new version of the same package is analyzed again.
+The format is `{ "allow": { "package": ["1.2.3"] } }`. An approval covers only that exact version: a new version of the same package is analyzed again, compared with the closest approved version, and alerts on what it added.
 
 ### A single package
 

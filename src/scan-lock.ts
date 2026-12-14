@@ -159,7 +159,14 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
   // reaproveita esse mesmo relatório; com a origem alterada no lockfile, nunca. Cada caso tem a sua marca no cache:
   // um relatório comparado com outra versão esconde o que as duas têm em comum.
   const established = (e.status === "novo" || e.status === "primeiro-scan" || e.status === "igual") && !e.dep.platformSpecific;
-  const diffedFrom = e.status === "atualizado" ? e.prevVersion : established ? "~estabelecida" : undefined;
+  // Uma versão aprovada do mesmo pacote é a melhor referência: foi revisada. Sem isso, a atualização de um pacote
+  // aprovado passava no 1º scan (diff limpo com a versão do snapshot) e voltava a alertar no 2º, já como "igual",
+  // e também num clone novo ou no CI sem --base, onde não há snapshot.
+  const approvedRef = established && !isAllowed(cfg, e.dep.name, e.dep.version)
+    ? closestPrevious([...(cfg.allow.get(e.dep.name) ?? [])].filter((v) => compareVersions(v, e.dep.version) < 0), e.dep.version)
+    : undefined;
+  const diffAgainst = e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : approvedRef;
+  const diffedFrom = e.status === "atualizado" ? e.prevVersion : approvedRef ?? (established ? "~estabelecida" : undefined);
   const usable = useCache && fresh && hit.diffedFrom === diffedFrom;
   try {
     if (usable) {
@@ -170,7 +177,7 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
         metadataOnly: e.dep.platformSpecific,
         lockIntegrity: e.dep.integrity,
         lockResolved: e.dep.resolved,
-        diffAgainst: e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : undefined,
+        diffAgainst,
         establishedDiff: established,
       });
       e.report.findings = e.report.findings.slice(0, LIMITS.storedFindings);

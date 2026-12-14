@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **Atualização de um pacote aprovado não volta a alertar no scan seguinte**: com `esbuild@0.24.2` aprovado (pelo `allow` ou pelo `baseline`), atualizar para a 0.25 passava no 1º scan, porque nada mudou em relação à versão anterior. No 2º scan do mesmo lockfile, a 0.25 já era "igual" e era analisada inteira: ALTO 80 de novo, e o `--fail-on alto` reprovava sem nada ter mudado. O mesmo acontecia num clone novo ou no CI sem `--base`, onde não há o estado do scan anterior. Agora uma versão que não está aprovada, mas tem uma versão anterior aprovada do mesmo pacote, é comparada com essa versão: só alerta o que trouxe de novo. Pacotes com mais de 100 mil downloads por semana já escapavam disso pela comparação com uma versão estabelecida; os menores, não.
+
 ## 0.5.27
 
 - **Menos ALTO falso ao usar em projetos reais** (testado como usuário, com a v0.5.25, no NestJS, Vite, React, Babel e Elysia):

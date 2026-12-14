@@ -190,8 +190,8 @@ withLockOptions(program.command("baseline [lockfile]"))
 
 program
   .command(t("allow <pacote@versao...>", "allow <package@version...>"))
-  .description(t("Marca versões exatas como revisadas em .npm-guard.json (o alerta volta se a versão mudar)",
-    "Marks exact versions as reviewed in .npm-guard.json (the alert comes back if the version changes)"))
+  .description(t("Marca versões exatas como revisadas em .npm-guard.json (uma versão nova é comparada com a aprovada)",
+    "Marks exact versions as reviewed in .npm-guard.json (a new version is compared with the approved one)"))
   .option(t("--lockfile <arquivo>", "--lockfile <file>"), t("grava no .npm-guard.json ao lado deste lockfile (padrão: na pasta atual)",
     "writes to the .npm-guard.json next to this lockfile (default: in the current folder)"))
   .action((specs: string[], o: { lockfile?: string }) => {
