@@ -282,6 +282,33 @@ function staticKey(key: acorn.AnyNode): string | null {
   return key.type === "Identifier" ? key.name : staticString(key);
 }
 
+/**
+ * `const env = process.env` usado só para ler variáveis: `env[nome]`, `env.X`, `nome in env`,
+ * `hasOwnProperty.call(env, nome)` ou `Object.hasOwn(env, nome)` (o axios 1.22 lê HTTP_PROXY assim). Devolve as chaves
+ * lidas (undefined = dinâmica), ou null se o apelido é usado de qualquer outro jeito: copiado, serializado, passado
+ * adiante, reatribuído ou declarado de novo com o mesmo nome dentro da função. Aí o objeto inteiro conta como lido.
+ */
+function envAliasKeys(scope: acorn.Node, name: string): (string | undefined)[] | null {
+  const keys: (string | undefined)[] = [];
+  let ok = true, decls = 0;
+  walk.fullAncestor(scope, (n, _state, anc) => {
+    const node = n as acorn.AnyNode;
+    if (!ok || node.type !== "Identifier" || node.name !== name) return;
+    const p = anc[anc.length - 2] as acorn.AnyNode | undefined;
+    if (p?.type === "VariableDeclarator" && p.id === node) { decls++; return; }
+    if (p?.type === "MemberExpression" && p.object === node) { keys.push(propName(p) ?? undefined); return; }
+    if (p?.type === "BinaryExpression" && p.operator === "in" && p.right === node) return;
+    if (p?.type === "CallExpression" && p.arguments[0] === node && p.callee.type === "MemberExpression") {
+      const fn = p.callee.object, method = propName(p.callee);
+      const isHasOwn = (fn.type === "Identifier" && fn.name === "hasOwnProperty") || propName(fn) === "hasOwnProperty";
+      if (method === "call" && isHasOwn) return;
+      if (method === "hasOwn" && fn.type === "Identifier" && fn.name === "Object") return;
+    }
+    ok = false;
+  });
+  return ok && decls === 1 ? keys : null;
+}
+
 const GLOBALS = new Set(["globalThis", "global", "window", "self"]);
 /** `eval`, `globalThis.eval`, `(0, eval)`; e o mesmo para `Function`. */
 function isGlobalRef(callee: acorn.AnyNode, name: string): boolean {
@@ -606,17 +633,21 @@ export function analyzeFile(file: SourceFile): Finding[] {
           const isProcessEnv = isProcess && propName(node) === "env";
           if (!isProcessEnv) break;
           const parent = ancestors[ancestors.length - 2];
-          const readsKey = parent?.type === "MemberExpression" && parent.object === node;
-          if (!readsKey) {
-            add("env-bulk", node, t("process.env (objeto inteiro)", "process.env (whole object)"));
-          } else {
-            const key = propName(parent) ?? undefined;
+          const readKey = (key: string | undefined) => {
             // process.env[nome]: ler uma variável escolhida em tempo de execução é comum (o axios lê HTTP_PROXY e NO_PROXY
             // assim). Só conta como leitura de segredos se o arquivo também cita um nome de segredo ("NPM_TOKEN"…).
             if (key === undefined) add(secretNames ? "env-bulk" : "env-access", node, t("process.env[dinâmico]", "process.env[dynamic]"));
             else if (SECRET_ENV.test(key)) add("env-bulk", node, `process.env.${key}`);
             else if (!SAFE_ENV.has(key)) add("env-access", node, `process.env.${key}`);
-          }
+          };
+          if (parent?.type === "MemberExpression" && parent.object === node) { readKey(propName(parent) ?? undefined); break; }
+          // Os usos do apelido são procurados na função que o declara (num bundle, outro `env` em outra função é outra variável).
+          const scope = [...ancestors].reverse().find((a) => /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|Program)$/.test(a.type)) ?? ast;
+          const alias = parent?.type === "VariableDeclarator" && parent.init === node && parent.id.type === "Identifier"
+            ? envAliasKeys(scope, parent.id.name) : null;
+          if (!alias) add("env-bulk", node, t("process.env (objeto inteiro)", "process.env (whole object)"));
+          else if (alias.length === 0) add("env-access", node, `const ${(parent as acorn.VariableDeclarator & { id: acorn.Identifier }).id.name} = process.env`);
+          else for (const key of new Set(alias)) readKey(key);
           break;
         }
         case "TemplateElement": {
