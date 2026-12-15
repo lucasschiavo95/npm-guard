@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.29
 
 - **axios 1.22 não é mais "possível exfiltração"**: a 1.22 guarda o `process.env` numa constante para ler as variáveis de proxy uma por vez (`const env = process.env; … return env[name]`). Isso contava como ler o `process.env` inteiro e, junto com a rede, dava MÉDIO 35 no primeiro scan e MÉDIO 25 ao atualizar da 1.21. Agora uma constante que guarda o `process.env` e só é usada para ler variáveis (`env[nome]`, `env.X`, `nome in env`, `hasOwnProperty.call(env, nome)`, `Object.hasOwn`) conta como esse tipo de leitura: o axios 1.22 volta a BAIXO. A busca pelos usos fica na função que declara a constante. Copiar, serializar, percorrer, devolver, passar adiante ou reatribuir a constante continua sendo ler o objeto inteiro, e ler por ela uma variável com nome de segredo também conta.
 
