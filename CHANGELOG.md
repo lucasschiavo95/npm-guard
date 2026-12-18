@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.30
 
 - **`baseline` depois de um `scan` não aceita mais comportamento novo**: o `scan` grava as versões do lockfile como ponto de partida do próximo scan. Uma atualização que ele acabou de apontar (por exemplo, uma 1.0.1 que passou a ter `postinstall` e a ler o `~/.npmrc`) virava "igual" no scan seguinte e era analisada sem o diff com a 1.0.0. Quando o pacote não tinha versão estabelecida para comparar (menos de 100 mil downloads por semana, menos de um ano de idade, ou nenhuma versão publicada ao menos 14 dias antes) e a nova tinha mais de 72 horas, o `baseline` rodado logo depois do `scan` aceitava o pacote, apesar do README dizer que comportamento novo nunca é aceito. Pelo mesmo motivo, a mesma atualização podia cair de ALTO para MÉDIO só por escanear o lockfile de novo. Agora o cache guarda de qual versão cada uma chegou, e ela continua sendo comparada com essa versão enquanto estiver no lockfile. Num clone novo, ou no CI sem `--base`, não há esse histórico: continua valendo a comparação com a versão aprovada ou com a estabelecida.
 
