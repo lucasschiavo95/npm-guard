@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **`baseline` depois de um `scan` não aceita mais comportamento novo**: o `scan` grava as versões do lockfile como ponto de partida do próximo scan. Uma atualização que ele acabou de apontar (por exemplo, uma 1.0.1 que passou a ter `postinstall` e a ler o `~/.npmrc`) virava "igual" no scan seguinte e era analisada sem o diff com a 1.0.0. Quando o pacote não tinha versão estabelecida para comparar (menos de 100 mil downloads por semana, menos de um ano de idade, ou nenhuma versão publicada ao menos 14 dias antes) e a nova tinha mais de 72 horas, o `baseline` rodado logo depois do `scan` aceitava o pacote, apesar do README dizer que comportamento novo nunca é aceito. Pelo mesmo motivo, a mesma atualização podia cair de ALTO para MÉDIO só por escanear o lockfile de novo. Agora o cache guarda de qual versão cada uma chegou, e ela continua sendo comparada com essa versão enquanto estiver no lockfile. Num clone novo, ou no CI sem `--base`, não há esse histórico: continua valendo a comparação com a versão aprovada ou com a estabelecida.
+
 ## 0.5.29
 
 - **axios 1.22 não é mais "possível exfiltração"**: a 1.22 guarda o `process.env` numa constante para ler as variáveis de proxy uma por vez (`const env = process.env; … return env[name]`). Isso contava como ler o `process.env` inteiro e, junto com a rede, dava MÉDIO 35 no primeiro scan e MÉDIO 25 ao atualizar da 1.21. Agora uma constante que guarda o `process.env` e só é usada para ler variáveis (`env[nome]`, `env.X`, `nome in env`, `hasOwnProperty.call(env, nome)`, `Object.hasOwn`) conta como esse tipo de leitura: o axios 1.22 volta a BAIXO. A busca pelos usos fica na função que declara a constante. Copiar, serializar, percorrer, devolver, passar adiante ou reatribuir a constante continua sendo ler o objeto inteiro, e ler por ela uma variável com nome de segredo também conta.

@@ -22,6 +22,11 @@ export interface Entry {
   dep: LockDep;
   status: Status;
   prevVersion?: string;
+  /**
+   * Só em `igual`: a versão da qual esta chegou, num scan anterior deste lockfile. Continua sendo a referência do
+   * diff, para o resultado não mudar só porque o lockfile foi escaneado de novo.
+   */
+  origin?: string;
   report?: Report;
   error?: string;
   fromCache: boolean;
@@ -131,21 +136,38 @@ export function markChangedSources(entries: Entry[], base: LockDep[]): void {
   }
 }
 
-export function classify(deps: LockDep[], snapshot: Snapshot | undefined): Entry[] {
+/** "nome@versão" → a versão da qual ela chegou como atualização (ver CacheData.origins). */
+type Origins = Map<string, string>;
+const depKey = (d: LockDep) => `${d.name}@${d.version}`;
+
+export function classify(deps: LockDep[], snapshot: Snapshot | undefined, origins?: Origins): Entry[] {
   return deps.map((dep) => {
     let status: Status = "primeiro-scan";
     let prevVersion: string | undefined;
+    let origin: string | undefined;
     if (snapshot) {
       const seen = snapshot.get(dep.name);
       if (!seen) status = "novo";
-      else if (seen.includes(dep.version)) status = "igual";
-      else {
+      else if (seen.includes(dep.version)) {
+        status = "igual";
+        origin = origins?.get(depKey(dep));
+      } else {
         status = "atualizado";
         prevVersion = closestPrevious(seen, dep.version);
       }
     }
-    return { dep, status, prevVersion, fromCache: false, allowed: false };
+    return { dep, status, prevVersion, origin, fromCache: false, allowed: false };
   });
+}
+
+/** As origens a gravar com o novo snapshot: as atualizações deste scan e as que continuam no lockfile. */
+function nextOrigins(entries: Entry[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of entries) {
+    const from = e.status === "atualizado" ? e.prevVersion : e.status === "igual" ? e.origin : undefined;
+    if (from && !e.dep.platformSpecific) out[depKey(e.dep)] = from;
+  }
+  return out;
 }
 
 /** Analisa uma entrada (ou reaproveita o cache) e aplica a allowlist. Erros ficam na própria entrada. */
@@ -165,8 +187,10 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
   const approvedRef = established && !isAllowed(cfg, e.dep.name, e.dep.version)
     ? closestPrevious([...(cfg.allow.get(e.dep.name) ?? [])].filter((v) => compareVersions(v, e.dep.version) < 0), e.dep.version)
     : undefined;
-  const diffAgainst = e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : approvedRef;
-  const diffedFrom = e.status === "atualizado" ? e.prevVersion : approvedRef ?? (established ? "~estabelecida" : undefined);
+  // A versão da qual esta chegou num scan anterior vem antes da aprovada: é a mesma comparação daquele scan.
+  const originRef = e.status === "igual" && !e.dep.platformSpecific ? e.origin : undefined;
+  const diffAgainst = e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : originRef ?? approvedRef;
+  const diffedFrom = e.status === "atualizado" ? e.prevVersion : originRef ?? approvedRef ?? (established ? "~estabelecida" : undefined);
   const usable = useCache && fresh && hit.diffedFrom === diffedFrom;
   try {
     if (usable) {
@@ -206,6 +230,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   const baseParsed = baseMode ? parseLockfile(resolve(opts.baseLock!)) : null;
   const cached = cache.snapshots[abs];
   const snapshot = baseParsed ? toSnapshot(baseParsed.deps) : cached ? new Map(Object.entries(cached)) : undefined;
+  const origins: Origins | undefined = baseParsed || !cached ? undefined : new Map(Object.entries(cache.origins[abs] ?? {}));
 
   // Só no modo --base: o que passou a vir de fora do registry (não analisável).
   const sourceKey = (s: SkippedDep) => `${s.name}@${s.version}|${s.source}`;
@@ -215,7 +240,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
         !(s.version && isAllowed(cfg, s.name, s.version)))
     : undefined;
 
-  const all = classify(deps, snapshot);
+  const all = classify(deps, snapshot, origins);
   if (baseParsed) markChangedSources(all, baseParsed.deps);
   const entries = baseMode ? all.filter((e) => e.status !== "igual") : all;
 
@@ -237,7 +262,10 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
 
   // Novo snapshot: base do diff automático no próximo scan.
   // (No modo --base o snapshot vem do lockfile de referência e não é gravado.)
-  if (!baseMode) cache.snapshots[abs] = Object.fromEntries(toSnapshot(deps));
+  if (!baseMode) {
+    cache.snapshots[abs] = Object.fromEntries(toSnapshot(deps));
+    cache.origins[abs] = nextOrigins(all);
+  }
   saveCache(cache);
 
   // Pacote privado do mirror: não está no npm, então não foi analisado (fica na lista de não analisados).

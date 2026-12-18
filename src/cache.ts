@@ -16,6 +16,12 @@ export interface CacheData {
   reports: Record<string, CacheEntry>;
   /** Por lockfile: nome → versões vistas no último scan (base do diff automático). */
   snapshots: Record<string, Record<string, string[]>>;
+  /**
+   * Por lockfile: "nome@versão" → a versão da qual ela veio, quando um scan a viu chegar como atualização. Sem isso,
+   * o scan seguinte via a versão como "igual" e perdia o diff: a mesma atualização mudava de nível do 1º para o 2º
+   * scan, e um `baseline` rodado depois de um `scan` aceitava comportamento novo. Gravado junto com o snapshot.
+   */
+  origins: Record<string, Record<string, string>>;
 }
 
 const dir = () => process.env.NPM_GUARD_CACHE_DIR ?? join(homedir(), ".npm-guard");
@@ -33,17 +39,19 @@ function readDisk(): Partial<CacheData> | null {
   }
 }
 
-const snapshotsOf = (data: Partial<CacheData> | null): CacheData["snapshots"] =>
-  data?.snapshots && typeof data.snapshots === "object" && !Array.isArray(data.snapshots) ? data.snapshots : {};
+const isRecord = (v: unknown): v is Record<string, never> => !!v && typeof v === "object" && !Array.isArray(v);
+const snapshotsOf = (data: Partial<CacheData> | null): CacheData["snapshots"] => isRecord(data?.snapshots) ? data.snapshots : {};
+const originsOf = (data: Partial<CacheData> | null): CacheData["origins"] => isRecord(data?.origins) ? data.origins : {};
 
 export function loadCache(): CacheData {
   const data = readDisk();
   // Os snapshots (versões vistas em cada lockfile, base do diff) valem em qualquer idioma e com quaisquer
   // regras; os relatórios, não. Sem isso, atualizar o npm-guard fazia o próximo scan perder o diff.
   const snapshots = { ...snapshotsOf(data) };
-  for (const s of Object.values(snapshots)) if (s && typeof s === "object") fromDisk.add(s);
+  const origins = { ...originsOf(data) };
+  for (const s of [...Object.values(snapshots), ...Object.values(origins)]) if (s && typeof s === "object") fromDisk.add(s);
   const reports = data?.rules === RULES_VERSION && data.lang === lang() && data.reports && typeof data.reports === "object" ? data.reports : {};
-  return { rules: RULES_VERSION, lang: lang(), reports, snapshots };
+  return { rules: RULES_VERSION, lang: lang(), reports, snapshots, origins };
 }
 
 /**
@@ -59,11 +67,14 @@ export function saveCache(data: CacheData): void {
     const disk = readDisk();
     if (disk?.rules === data.rules && disk.lang === data.lang && disk.reports && typeof disk.reports === "object")
       for (const [k, e] of Object.entries(disk.reports)) if (e && !(data.reports[k]?.at >= e.at)) data.reports[k] = e;
-    for (const [k, s] of Object.entries(snapshotsOf(disk))) {
-      const mine = data.snapshots[k];
-      if (!mine || fromDisk.has(mine)) data.snapshots[k] = s;
+    for (const [field, fromFile] of [["snapshots", snapshotsOf(disk)], ["origins", originsOf(disk)]] as const) {
+      const mineAll: Record<string, object> = data[field] ??= {};
+      for (const [k, s] of Object.entries(fromFile)) {
+        const mine = mineAll[k];
+        if (!mine || fromDisk.has(mine)) mineAll[k] = s;
+      }
+      for (const k of Object.keys(mineAll)) if (!existsSync(k)) delete mineAll[k];
     }
-    for (const k of Object.keys(data.snapshots)) if (!existsSync(k)) delete data.snapshots[k];
     const cutoff = Date.now() - TTL_MS;
     for (const [k, e] of Object.entries(data.reports)) if (!(e?.at >= cutoff)) delete data.reports[k];
     mkdirSync(dir(), { recursive: true });

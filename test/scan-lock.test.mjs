@@ -250,6 +250,7 @@ test("cache: dois scans ao mesmo tempo juntam o que gravaram, e lockfile apagado
     // Dois scans leem o mesmo cache; cada um grava o snapshot do seu lockfile e um relatório.
     const scanA = loadCache(), scanB = loadCache();
     scanB.snapshots[lockB] = { b: ["2.0.0"] };
+    scanB.origins[lockB] = { "b@2.0.0": "1.0.0" };
     scanB.reports["b@2.0.0|"] = { at: Date.now(), report: { b: true } };
     saveCache(scanB);
     scanA.snapshots[lockA] = { a: ["1.1.0"] };
@@ -259,6 +260,7 @@ test("cache: dois scans ao mesmo tempo juntam o que gravaram, e lockfile apagado
     const c = loadCache();
     assert.deepEqual(c.snapshots[lockA], { a: ["1.1.0"] }, "o snapshot novo do scan A");
     assert.deepEqual(c.snapshots[lockB], { b: ["2.0.0"] }, "o scan A não apagou o que o scan B gravou");
+    assert.deepEqual(c.origins[lockB], { "b@2.0.0": "1.0.0" }, "nem a origem das versões do lockfile B");
     assert.ok(!(gone in c.snapshots), "lockfile que não existe mais sai do cache");
     assert.deepEqual(Object.keys(c.reports).sort(), ["a@1.1.0|", "b@2.0.0|"]);
     // Um scan que só leu o snapshot (não o trocou) não volta com a versão velha por cima da nova.
