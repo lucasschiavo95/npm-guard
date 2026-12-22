@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.32
 
 - **Action em inglês para quem usa em inglês**: três mensagens do log (lockfile não encontrado, lockfile ausente na branch base e o motivo de o job reprovar) saíam sempre em português. Agora seguem a entrada `lang`, como o relatório.
 - A descrição do pacote no npm e a da Action passam a ser em inglês.
