@@ -14,12 +14,14 @@ Análise local, aberta e sem conta. Em cada pull request, comenta só o que as d
 
 **Português** · [English](README.en.md)
 
+_Finds npm packages that look malicious before they run on your machine. **[Read this in English →](README.en.md)**_
+
 </div>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="npm-guard: scan, baseline e scan limpo" width="800">
+  <img src="docs/demo.gif" alt="npm-guard: scan, baseline e o alerta de uma atualização comprometida" width="800">
 </p>
-<p align="center"><sub>Saída real do npm-guard em um projeto pequeno (o caminho do arquivo foi trocado por <code>~/meu-projeto</code>).</sub></p>
+<p align="center"><sub>Saída real do npm-guard 0.5.31. O projeto e os pacotes são reais, menos o <code>demo-widget-logger</code>: um pacote sintético, que só existe nesta demonstração e imita um ataque (nada dele é executado).</sub></p>
 
 ---
 
@@ -70,6 +72,17 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
         • Referencia arquivos sensíveis (.ssh, .npmrc, .aws…)
         aprovar depois de revisar: npm-guard allow widget@1.0.1
 ```
+
+## Resultados medidos
+
+| O que foi medido | Resultado |
+|---|---|
+| Bibliotecas legítimas comprometidas em ataques reais, comparadas com a versão anterior | **201 de 206** com alerta, 180 em ALTO |
+| Pacotes reais criados para atacar | **481 de 499** com alerta, 364 em ALTO |
+| Alarme falso: atualização de pacote legítimo na mesma major | **0 ALTO** e 3 MÉDIO em 481 |
+| Alarme falso: atualização de major de pacote legítimo | 13 ALTO e 15 MÉDIO em 452 |
+
+As amostras de ataque são do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset), lidas só como texto. Os legítimos são os 500 pacotes mais baixados do npm e mais 63 ferramentas. Como foi medido e o que os números **não** provam: [Limitações](#limitações-leia-antes-de-confiar).
 
 ## O que ele faz
 
@@ -143,7 +156,7 @@ npm-guard scan
 
 ### Primeiro uso: o `baseline`
 
-Sem uma versão anterior para comparar, ferramentas de build (`vite`, `prisma`, `esbuild`, `webpack`) aparecem como risco, porque usam processos e rede por natureza. Por isso o fluxo recomendado é:
+Pacotes estabelecidos são comparados com uma versão deles mesmos de pelo menos 14 dias antes, então o primeiro scan costuma trazer poucos alertas: pacotes com script de instalação, pouco baixados ou recém-criados. O fluxo recomendado é:
 
 ```bash
 npm-guard scan        # 1º scan: leia a lista
@@ -350,7 +363,9 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 ## npm-guard e as alternativas
 
 - **`npm audit`** cobre vulnerabilidades já conhecidas. O npm-guard cobre **comportamento suspeito**, que é o que aparece antes de qualquer catalogação. Use os dois.
-- **Serviços como Socket e Snyk** oferecem análise parecida como produto, com bases de dados e equipes dedicadas, e são bem mais maduros do que este projeto. O npm-guard é uma alternativa **local, aberta e simples de auditar**, que não envia o seu lockfile para ninguém além do registry público do npm.
+- **Espera por versões novas** (`minimumReleaseAge` do pnpm e do Renovate, `cooldown` do Dependabot) segura **toda** versão recente, sem olhar o conteúdo, e funciona bem porque quase todo malware é removido em poucos dias. O npm-guard olha **o que a versão faz**, e alerta também sobre o que passou da espera ou entrou com urgência. Os dois se completam, e o `min-age` faz a mesma espera em qualquer gerenciador.
+- **Provenance** mostra de onde a versão foi publicada, não se o código é seguro. O npm-guard alerta quando ela some e continua analisando quando ela existe.
+- **Serviços como Socket e Snyk** oferecem análise parecida como produto, com bases de dados e equipes dedicadas, e são bem mais maduros do que este projeto. O npm-guard é uma alternativa **local, aberta e simples de auditar**, sem conta nem servidor próprio. Ele só fala com o npm (nome e versão dos pacotes) e com o OSV (nome e versão das dependências do registry do npm; `--no-osv` desliga).
 
 ## Testes
 
@@ -359,7 +374,7 @@ npm test          # compila e roda os testes
 npm run coverage  # o mesmo, medindo a cobertura (Node 22.8+); o CI exige 90% das linhas
 ```
 
-Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São mais de 400 testes, cobrindo:
+Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline**: um registry falso em memória serve os pacotes de teste. São mais de 500 testes, cobrindo:
 
 - **Ataques reais**: 9 reproduções de 7 incidentes conhecidos (o Shai-Hulud em três variantes), passando pelo mesmo fluxo de um PR (lockfile antes e depois do ataque). Todos dão **ALTO**:
 

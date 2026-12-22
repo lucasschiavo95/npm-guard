@@ -1,6 +1,6 @@
-name: Falso positivo
-description: Um pacote legítimo foi marcado como risco
-title: "Falso positivo: "
+name: Falso positivo / False positive
+description: Um pacote legítimo foi marcado como risco / A legitimate package was flagged as risky
+title: "Falso positivo / False positive: "
 labels: ["falso-positivo"]
 body:
   - type: markdown
@@ -8,40 +8,43 @@ body:
       value: |
         Obrigado! Falsos positivos são o que mais ajuda a melhorar as regras.
         **Não** chame o pacote de malicioso por causa do resultado: a ferramenta é uma heurística.
+
+        Thank you! False positives are what helps the rules most.
+        Please do **not** call the package malicious because of the result: the tool is a heuristic.
   - type: input
     id: pacote
     attributes:
-      label: Pacote e versão
+      label: Pacote e versão / Package and version
       placeholder: vite@5.4.21
     validations:
       required: true
   - type: input
     id: nivel
     attributes:
-      label: Nível e pontuação que apareceram
-      placeholder: ALTO 65
+      label: Nível e pontuação que apareceram / Level and score shown
+      placeholder: ALTO 65 / HIGH 65
     validations:
       required: true
   - type: textarea
     id: saida
     attributes:
-      label: Saída do comando
-      description: "Cole a saída de `npm-guard check pacote@versao -v`."
+      label: Saída do comando / Command output
+      description: "Cole a saída de `npm-guard check pacote@versao -v`. / Paste the output of `npm-guard check package@version -v`."
       render: text
     validations:
       required: true
   - type: dropdown
     id: contexto
     attributes:
-      label: Quando aconteceu?
+      label: Quando aconteceu? / When did it happen?
       options:
-        - No primeiro scan (sem versão anterior para comparar)
-        - Numa atualização, com diff (--base, --diff ou scan repetido)
-        - Depois de rodar o baseline
+        - No primeiro scan (sem versão anterior para comparar) / First scan (no previous version to compare)
+        - Numa atualização, com diff (--base, --diff ou scan repetido) / On an update, with a diff (--base, --diff or repeated scan)
+        - Depois de rodar o baseline / After running baseline
     validations:
       required: true
   - type: input
     id: versao-npm-guard
     attributes:
-      label: Versão do npm-guard
+      label: Versão do npm-guard / npm-guard version
       placeholder: 0.5.31

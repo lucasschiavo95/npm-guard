@@ -1,5 +1,5 @@
 name: "npm-guard"
-description: "Analisa as dependências npm novas ou alteradas por um pull request e comenta os riscos encontrados."
+description: "Finds suspicious npm dependencies added or updated by a pull request and comments the risks."
 author: "npm-guard"
 branding:
   icon: "shield"
@@ -42,6 +42,7 @@ runs:
       shell: bash
       env:
         LOCKFILE: ${{ inputs.lockfile }}
+        NPM_GUARD_LANG: ${{ inputs.lang }}
       run: |
         if [ -z "$LOCKFILE" ]; then
           for f in package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock bun.lock; do
@@ -49,7 +50,11 @@ runs:
           done
         fi
         if [ -z "$LOCKFILE" ] || [ ! -f "$LOCKFILE" ]; then
-          echo "::error::Lockfile não encontrado (${LOCKFILE:-nenhum de package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock na raiz}). Informe o caminho na entrada 'lockfile'."
+          if [[ "$NPM_GUARD_LANG" == pt* ]]; then
+            echo "::error::Lockfile não encontrado (${LOCKFILE:-nenhum de package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock na raiz}). Informe o caminho na entrada 'lockfile'."
+          else
+            echo "::error::Lockfile not found (${LOCKFILE:-no package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock at the root}). Set its path in the 'lockfile' input."
+          fi
           exit 1
         fi
         echo "Lockfile: $LOCKFILE"
@@ -84,12 +89,15 @@ runs:
       env:
         LOCKFILE: ${{ steps.lock.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        NPM_GUARD_LANG: ${{ inputs.lang }}
       run: |
         out="$RUNNER_TEMP/npm-guard-base-$(basename "$LOCKFILE")"
         if git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null && git show "FETCH_HEAD:$LOCKFILE" > "$out" 2>/dev/null; then
           echo "path=$out" >> "$GITHUB_OUTPUT"
-        else
+        elif [[ "$NPM_GUARD_LANG" == pt* ]]; then
           echo "Lockfile não encontrado na branch base: todas as dependências serão analisadas."
+        else
+          echo "Lockfile not found in the base branch: every dependency will be analyzed."
         fi
 
     - name: Analisar dependências
@@ -174,8 +182,13 @@ runs:
       shell: bash
       env:
         EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+        NPM_GUARD_LANG: ${{ inputs.lang }}
       run: |
         if [ "$EXIT_CODE" != "0" ]; then
-          echo "npm-guard terminou com código $EXIT_CODE (1 = risco acima do limite, 2 = erro)."
+          if [[ "$NPM_GUARD_LANG" == pt* ]]; then
+            echo "npm-guard terminou com código $EXIT_CODE (1 = risco acima do limite, 2 = erro)."
+          else
+            echo "npm-guard exited with code $EXIT_CODE (1 = risk at or above the limit, 2 = error)."
+          fi
           exit 1
         fi

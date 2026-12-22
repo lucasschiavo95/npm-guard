@@ -1,5 +1,7 @@
 # Política de segurança
 
+_[English below](#security-policy-english)._
+
 O npm-guard é uma ferramenta de segurança, então vulnerabilidades nele são levadas a sério.
 
 ## Como reportar
@@ -27,3 +29,33 @@ Para isso, abra uma issue pública.
 ## Versões com suporte
 
 Apenas a versão mais recente recebe correções.
+
+---
+
+# Security policy (English)
+
+npm-guard is a security tool, so vulnerabilities in it are taken seriously.
+
+## How to report
+
+**Do not open a public issue** for a vulnerability. Use GitHub's private reporting: in the repository's **Security** tab, click **Report a vulnerability**.
+
+Include what you did, what you expected and what happened and, if possible, a minimal example that reproduces the problem.
+
+## What counts as a vulnerability
+
+- Running code from the analyzed package (npm-guard must only **read** the code, never execute it).
+- Writing files outside `~/.npm-guard` and the project's `.npm-guard.json`.
+- Injection into the PR comment the Action writes (links, images, mentions or HTML coming from the lockfile).
+- Ways to bypass the lockfile integrity check (tarball hash or URL) or to silence it with the allowlist.
+- Differences between what npm installs and what npm-guard analyzes: files in a tarball that npm installs and npm-guard does not read, code Node loads and npm-guard does not analyze, scripts the install runs and npm-guard does not see.
+- Control sequences from a package or lockfile that reach the terminal raw.
+- Disproportionate memory or disk use caused by a malicious tarball or lockfile.
+
+## What does **not** count
+
+A malicious package that npm-guard **analyzes** but does not detect, or a legitimate package flagged as risky, is **not** a vulnerability: it is a known limit of a heuristic (see "Limitations" in the [README](README.en.md#limitations-read-before-trusting-it)). Open a public issue for those.
+
+## Supported versions
+
+Only the latest version gets fixes.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Não publicado
+
+- **Action em inglês para quem usa em inglês**: três mensagens do log (lockfile não encontrado, lockfile ausente na branch base e o motivo de o job reprovar) saíam sempre em português. Agora seguem a entrada `lang`, como o relatório.
+- A descrição do pacote no npm e a da Action passam a ser em inglês.
+- **README**: demonstração refeita (a antiga, da 0.4.9, mostrava alarmes falsos em `esbuild` e `tsx` que não existem mais) e agora também em inglês; tabela com os resultados medidos; comparação com `minimumReleaseAge` e provenance; correção: além do npm, o OSV também recebe nome e versão das dependências (a seção de alternativas não dizia).
+
 ## 0.5.31
 
 - **`baseline` olha o arquivo que a instalação executa, não só o texto do script**: no primeiro uso, `"postinstall": "curl … | sh"` já ficava de fora, mas `"postinstall": "sh install.sh"` com o mesmo `curl … | sh` dentro do `install.sh` dava ALTO no `scan` e era aceito pelo `baseline`. Agora ficam de fora, e pedem revisão: o arquivo de instalação que baixa ou executa comandos (`install-file-dangerous`), o que não dá para ler (`opaque-install-file`) e a instalação que lê credenciais ou carteiras e usa rede, seguindo os `require` relativos (`setup.js` → `./lib/send.js`). A pontuação não muda. Medido nos 563 pacotes legítimos, analisados por inteiro (o pior caso): só o `nx` passaria a ficar de fora.

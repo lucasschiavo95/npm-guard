@@ -1,27 +1,27 @@
 name: Bug
-description: O npm-guard falhou, travou ou se comportou de forma estranha
+description: O npm-guard falhou, travou ou se comportou de forma estranha / npm-guard failed, hung or behaved oddly
 title: "Bug: "
 labels: ["bug"]
 body:
   - type: textarea
     id: o-que-aconteceu
     attributes:
-      label: O que aconteceu
-      description: O que você esperava e o que viu no lugar.
+      label: O que aconteceu / What happened
+      description: O que você esperava e o que viu no lugar. / What you expected and what you saw instead.
     validations:
       required: true
   - type: textarea
     id: comando
     attributes:
-      label: Comando e saída
-      description: O comando que você rodou e a saída completa (sem tokens ou dados privados).
+      label: Comando e saída / Command and output
+      description: O comando que você rodou e a saída completa (sem tokens ou dados privados). / The command you ran and its full output (no tokens or private data).
       render: text
     validations:
       required: true
   - type: input
     id: ambiente
     attributes:
-      label: Sistema, versão do Node e do npm-guard
+      label: Sistema, versão do Node e do npm-guard / OS, Node and npm-guard versions
       placeholder: Windows 11, Node 22, npm-guard 0.5.31
     validations:
       required: true

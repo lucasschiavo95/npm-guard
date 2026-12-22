@@ -17,9 +17,9 @@ Local, open, no account needed. On every pull request, it comments only on what 
 </div>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="npm-guard: scan, baseline and a clean scan" width="800">
+  <img src="docs/demo.en.gif" alt="npm-guard: scan, baseline and the alert for a compromised update" width="800">
 </p>
-<p align="center"><sub>Real npm-guard output on a small project (the file path was replaced with <code>~/meu-projeto</code>). The demo is in Portuguese; the tool follows your system language (or `--lang en`).</sub></p>
+<p align="center"><sub>Real npm-guard 0.5.31 output. The project and its packages are real, except <code>demo-widget-logger</code>: a synthetic package that only exists in this demo and mimics an attack (none of it is executed).</sub></p>
 
 ---
 
@@ -70,6 +70,17 @@ HIGH   100  widget@1.0.1  [updated from 1.0.0]
         • References sensitive files (.ssh, .npmrc, .aws…)
         approve after reviewing: npm-guard allow widget@1.0.1
 ```
+
+## Measured results
+
+| What was measured | Result |
+|---|---|
+| Legitimate libraries compromised in real attacks, compared with the previous version | **201 of 206** with an alert, 180 HIGH |
+| Real packages made to attack | **481 of 499** with an alert, 364 HIGH |
+| False alarms: same-major updates of legitimate packages | **0 HIGH** and 3 MEDIUM out of 481 |
+| False alarms: major updates of legitimate packages | 13 HIGH and 15 MEDIUM out of 452 |
+
+The attack samples come from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset), read as text only. The legitimate ones are the 500 most downloaded npm packages plus 63 tools. How it was measured, and what the numbers do **not** prove: [Limitations](#limitations-read-before-trusting-it).
 
 ## What it does
 
@@ -143,7 +154,7 @@ npm-guard scan
 
 ### First use: `baseline`
 
-With no previous version to compare against, build tools (`vite`, `prisma`, `esbuild`, `webpack`) show up as risky, because they use processes and the network by nature. So the recommended flow is:
+Established packages are compared with one of their own versions from at least 14 days earlier, so the first scan usually brings few alerts: packages with an install script, rarely downloaded or freshly created. The recommended flow is:
 
 ```bash
 npm-guard scan        # 1st scan: read the list
@@ -204,7 +215,7 @@ jobs:
 |---|---|---|
 | `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, relative to the repository root |
 | `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medium` or `high` |
-| `min-level` | `medio` | Minimum level shown in the report (`low`, `medium` or `high`) |
+| `min-level` | `medium` | Minimum level shown in the report (`low`, `medium` or `high`) |
 | `osv` | `true` | Queries OSV's known-malware database (sends the name and version of npm registry dependencies; mirror ones are not sent) |
 | `min-age` | — | Quarantine in days: a version published more recently than this fails as **HIGH** until it is approved or gets older (recommended: `3`) |
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
@@ -246,7 +257,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
       - uses: lucasschiavo95/npm-guard@v0.5.31
         with:
           lockfile: ${{ matrix.lockfile }}
-          fail-on: alto
+          fail-on: high
 ```
 
 With `sarif`, set `category: ${{ matrix.lockfile }}` on `upload-sarif`, so one lockfile's uploads do not replace another's. In the `paths` of `on: pull_request`, include the lockfiles in subfolders (for example `apps/*/pnpm-lock.yaml`).
@@ -349,7 +360,9 @@ A security tool has to be more trustworthy than what it analyzes:
 ## npm-guard and the alternatives
 
 - **`npm audit`** covers already-known vulnerabilities. npm-guard covers **suspicious behavior**, which is what shows up before anything is catalogued. Use both.
-- **Services like Socket and Snyk** offer similar analysis as a product, with dedicated databases and teams, and are far more mature than this project. npm-guard is a **local, open and easy-to-audit** alternative that does not send your lockfile to anyone other than the public npm registry (package names and versions are requested from `registry.npmjs.org`).
+- **Waiting out new versions** (`minimumReleaseAge` in pnpm and Renovate, `cooldown` in Dependabot) holds back **every** recent version without looking at its content, and works well because almost all malware is removed within days. npm-guard looks at **what the version does**, and also alerts on what got past the wait or was let in urgently. They complement each other, and `min-age` applies the same wait with any package manager.
+- **Provenance** shows where a version was published from, not whether the code is safe. npm-guard alerts when it disappears and keeps analyzing when it is there.
+- **Services like Socket and Snyk** offer similar analysis as a product, with dedicated databases and teams, and are far more mature than this project. npm-guard is a **local, open and easy-to-audit** alternative, with no account and no server of its own. It only talks to npm (package names and versions) and to OSV (name and version of npm registry dependencies; `--no-osv` turns it off).
 
 ## Tests
 
@@ -358,7 +371,7 @@ npm test          # builds and runs the tests
 npm run coverage  # the same, measuring coverage (Node 22.8+); CI requires 90% of lines
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are over 400 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are over 500 tests, covering:
 
 - **Real attacks**: 9 reproductions of 7 known incidents (Shai-Hulud in three variants), run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 
