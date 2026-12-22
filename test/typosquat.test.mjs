@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findLookalike } from "../dist/typosquat.js";
+import { distance, findLookalike, POPULAR } from "../dist/typosquat.js";
 
 for (const [fake, real] of [["expresss", "express"], ["lodahs", "lodash"], ["reakt", "react"], ["axois", "axios"], ["momnet", "moment"], ["cross-env", null]]) {
   test(`${fake} → ${real ?? "nenhum"}`, () => {
@@ -33,10 +33,18 @@ test("nome parecido dentro do MESMO escopo não é typosquat (quem publica é a 
 });
 
 // Medir cobertura deixa tudo mais lento: o tempo só é conferido nas execuções normais (os jobs de compatibilidade).
-test("lista grande continua rápida: 2 mil nomes em menos de 2 s", { skip: process.env.NPM_GUARD_COVERAGE ? "medindo cobertura" : false }, () => {
-  const t0 = Date.now();
-  for (let i = 0; i < 2000; i++) findLookalike(`pacote-interno-${i}`);
-  assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
+// Compara com a conta completa na mesma máquina, e não com um tempo fixo: um limite de 2 s reprovava num runner
+// macOS mais lento sem nada ter piorado. Com a parada antecipada, a busca é umas 20 vezes mais rápida.
+test("lista grande continua rápida: a busca para cedo em vez de comparar tudo", { skip: process.env.NPM_GUARD_COVERAGE ? "medindo cobertura" : false }, () => {
+  const names = Array.from({ length: 100 }, (_, i) => `pacote-interno-${i}`);
+  const time = (fn) => {
+    const t0 = performance.now();
+    for (const n of names) fn(n);
+    return performance.now() - t0;
+  };
+  const full = time((n) => { for (const p of POPULAR) distance(n, p); });
+  const search = Math.min(...[1, 2, 3].map(() => time(findLookalike)));
+  assert.ok(search < full / 4, `busca ${search.toFixed(0)} ms, conta completa ${full.toFixed(0)} ms`);
 });
 
 test("fork com número de versão no nome não é typosquat; erro de digitação continua sendo", async () => {
