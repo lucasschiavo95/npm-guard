@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.31
 
 - **`baseline` olha o arquivo que a instalação executa, não só o texto do script**: no primeiro uso, `"postinstall": "curl … | sh"` já ficava de fora, mas `"postinstall": "sh install.sh"` com o mesmo `curl … | sh` dentro do `install.sh` dava ALTO no `scan` e era aceito pelo `baseline`. Agora ficam de fora, e pedem revisão: o arquivo de instalação que baixa ou executa comandos (`install-file-dangerous`), o que não dá para ler (`opaque-install-file`) e a instalação que lê credenciais ou carteiras e usa rede, seguindo os `require` relativos (`setup.js` → `./lib/send.js`). A pontuação não muda. Medido nos 563 pacotes legítimos, analisados por inteiro (o pior caso): só o `nx` passaria a ficar de fora.
 

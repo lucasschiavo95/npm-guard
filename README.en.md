@@ -195,7 +195,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.30
+      - uses: lucasschiavo95/npm-guard@v0.5.31
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -243,7 +243,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.30
+      - uses: lucasschiavo95/npm-guard@v0.5.31
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -266,7 +266,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.30
+      - uses: lucasschiavo95/npm-guard@v0.5.31
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
