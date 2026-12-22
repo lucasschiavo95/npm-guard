@@ -151,7 +151,7 @@ npm-guard baseline    # accept the current state (except packages with strong si
 git add .npm-guard.json && git commit -m "npm-guard: baseline"
 ```
 
-After that, `npm-guard scan` and the GitHub Action only alert on what is **new or changed**. `baseline` does **not** accept packages with strong signals (a name close to a popular one, an install script that downloads and executes, a mismatching hash, new behavior): those still need a human review.
+After that, `npm-guard scan` and the GitHub Action only alert on what is **new or changed**. `baseline` does **not** accept packages with strong signals (a name close to a popular one, an install script that downloads and executes, directly or through a file it runs, an install that reads credentials and uses the network or that cannot be read, a mismatching hash, new behavior): those still need a human review.
 
 ### Approve what you already reviewed
 

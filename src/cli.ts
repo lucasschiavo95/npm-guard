@@ -178,7 +178,11 @@ withLockOptions(program.command("baseline [lockfile]"))
         : t("Nada novo para aceitar.", "Nothing new to accept."));
       if (r.excluded.length) {
         console.log(`\n${c.yellow(t(`${r.excluded.length} pacote(s) NÃO aceito(s): têm sinal forte e pedem revisão:`, `${r.excluded.length} package(s) NOT accepted: they have strong signals and need review:`))}`);
-        for (const e of r.excluded) log(`  ${one(`${e.dep.name}@${e.dep.version}`)}  ${c.dim(one(e.report!.signals.slice(0, 2).map((s) => s.reason).join("; ")))}`);
+        for (const e of r.excluded) {
+          const why = e.report!.signals.slice(0, 2).map((s) => s.reason);
+          if (e.report!.installSteals) why.unshift(t("O que a instalação executa lê credenciais e usa rede", "What the install runs reads credentials and uses the network"));
+          log(`  ${one(`${e.dep.name}@${e.dep.version}`)}  ${c.dim(one(why.join("; ")))}`);
+        }
       }
       console.log(c.dim("\n" + t("Atenção: o baseline aceita o que já está no lockfile. Um pacote já comprometido hoje, sem sinal forte, seria aceito.",
         "Note: baseline accepts what is already in the lockfile. A package already compromised today, with no strong signal, would be accepted.") + "\n"));

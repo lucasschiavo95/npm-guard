@@ -153,15 +153,15 @@ Sinais fracos sozinhos, que somam com os outros.
 ### `install-file-dangerous`
 **30 pontos.** O arquivo que o script de instalação executa baixa, decodifica ou executa comandos.
 
-- **Exemplo:** `"postinstall": "node setup.js"`, e o `setup.js` faz `require("child_process").exec(...)` ou `fetch(...)`.
-- **Legítimo quando:** instaladores de binários (`esbuild`, `puppeteer`) baixam o executável no `postinstall`.
-- **O que fazer:** abra o arquivo e veja o que ele baixa e de onde.
+- **Exemplo:** `"postinstall": "sh install.sh"`, e o `install.sh` faz `curl … | sh`. Vale para scripts de shell; um `setup.js` é analisado como JavaScript e aparece nos outros sinais (`network`, `child_process`…).
+- **Legítimo quando:** raramente. Algumas ferramentas baixam um binário por um script de shell.
+- **O que fazer:** abra o arquivo e veja o que ele baixa e de onde. Este sinal não é aceito pelo `baseline`.
 
 ### `opaque-install-file`
 **25 pontos.** O script de instalação executa um arquivo que não dá para ler: binário, cifrado, grande demais ou aninhado demais.
 
 - **Exemplo:** `"postinstall": "node bundle.js"` com um `bundle.js` de 6 MB, como no Shai-Hulud.
-- **O que fazer:** desconfie. Código legítimo de instalação costuma ser curto e legível.
+- **O que fazer:** desconfie. Código legítimo de instalação costuma ser curto e legível. Este sinal não é aceito pelo `baseline`.
 
 ---
 

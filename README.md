@@ -151,7 +151,7 @@ npm-guard baseline    # aceita o estado atual (menos pacotes com sinal forte)
 git add .npm-guard.json && git commit -m "npm-guard: baseline"
 ```
 
-Depois disso, `npm-guard scan` e a GitHub Action só alertam sobre o que for **novo ou mudar**. O `baseline` **não** aceita pacotes com sinal forte (nome parecido com popular, script de instalação que baixa e executa, hash divergente, comportamento novo): esses continuam pedindo revisão.
+Depois disso, `npm-guard scan` e a GitHub Action só alertam sobre o que for **novo ou mudar**. O `baseline` **não** aceita pacotes com sinal forte (nome parecido com popular, script de instalação que baixa e executa, direto ou por um arquivo que ele chama, instalação que lê credenciais e usa rede ou que não dá para ler, hash divergente, comportamento novo): esses continuam pedindo revisão.
 
 ### Aprovar o que você já revisou
 

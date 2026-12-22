@@ -214,7 +214,8 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "install-script-dangerous", "provenance-lost", "recent-release", "release-quarantine"];
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "install-script-dangerous", "install-file-dangerous", "opaque-install-file",
+  "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
 export interface ScoreInput {

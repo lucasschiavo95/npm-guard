@@ -329,7 +329,7 @@ export async function baselineLockfile(lockPath: string, opts: LockScanOptions):
     if (!e.report || e.allowed || e.report.level === "BAIXO") continue;
     // Comportamento novo (new-network, new-install-script…) é sinal forte; new-package e new-publisher não:
     // são metadados comuns em pacotes legítimos (o express troca de quem publica) e não dizem o que o código faz.
-    const strong = e.report.signals.some((s) => NEVER_BASELINE.includes(s.id) || STRONG_NEW.has(s.id));
+    const strong = e.report.installSteals || e.report.signals.some((s) => NEVER_BASELINE.includes(s.id) || STRONG_NEW.has(s.id));
     if (strong) excluded.push(e);
     else accepted.push({ name: e.dep.name, version: e.dep.version });
   }

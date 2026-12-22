@@ -39,6 +39,11 @@ export interface Report {
   comparedWith?: string;
   /** true quando a comparação é de uma dependência NOVA com uma versão estabelecida do próprio pacote. */
   establishedRef?: boolean;
+  /**
+   * true quando os arquivos que a instalação carrega (o do script e os que ele importa) leem credenciais ou
+   * carteiras e usam rede, e a versão comparada não fazia isso. Não pontua (os sinais de cada parte já pontuam): impede o `baseline` de aceitar sozinho.
+   */
+  installSteals?: boolean;
   /** true quando o tarball não foi baixado (pacotes de binário por plataforma). */
   metadataOnly?: boolean;
   /** Quando esta versão foi publicada (ISO): a idade é calculada a cada scan, fora do cache. */

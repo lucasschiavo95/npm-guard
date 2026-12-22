@@ -1,5 +1,5 @@
 import { establishedReference, fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
-import { binOnlyFiles, testOnlyFiles, downloadTarball, JS_FILE, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
+import { binOnlyFiles, testOnlyFiles, downloadTarball, JS_FILE, reachableFrom, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
@@ -14,6 +14,10 @@ function isShellScript(path: string, content: string): boolean {
   if (/[\x00-\x08\x0e-\x1f]/.test(content)) return false; // binário ou dado cifrado
   return /\.(sh|bash)$/i.test(path) || /^#!\s*\S*\b(env\s+)?(sh|bash|dash|zsh)\b/.test(content);
 }
+
+/** Regras de leitura de credenciais ou carteiras, e de rede: juntas no que a instalação carrega, são o padrão de roubo. */
+const SECRET_RULES: readonly string[] = ["sensitive-path", "browser-credentials", "wallet-path"];
+const NETWORK_RULES: readonly string[] = ["network", "exfil-endpoint"];
 
 async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
@@ -48,7 +52,11 @@ async function scanVersion(p: Packument, version: string) {
   for (const f of findings) if (f.file && binOnly.has(f.file)) f.binOnly = true;
   const testOnly = testOnlyFiles(all, installFiles);
   for (const f of findings) if (f.file && testOnly.has(f.file)) f.testOnly = true;
-  return { meta: { ...meta, scripts: { ...meta.scripts, ...scripts } }, files, findings, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
+  // O conjunto, e não cada arquivo: um setup.js que lê o ~/.npmrc e envia por um ./lib/send.js é o mesmo ataque.
+  const atInstall = reachableFrom(all, [...installFiles]);
+  const does = (rules: readonly string[]) => findings.some((f) => f.file !== undefined && atInstall.has(f.file) && rules.includes(f.rule));
+  const installSteals = does(SECRET_RULES) && does(NETWORK_RULES);
+  return { meta: { ...meta, scripts: { ...meta.scripts, ...scripts } }, files, findings, installSteals, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
 }
 
 export interface ScanOptions {
@@ -86,6 +94,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   let prevFindings: Finding[] | undefined;
   let prevMeta: { scripts?: Record<string, string> } | undefined;
   let comparedWith: string | undefined;
+  let stoleBefore = false;
   let prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
   const established = !prev && !!opts.establishedDiff && (prev = establishedReference(packument, version, weeklyDownloads)) !== null;
   if (prev && packument.versions[prev]) {
@@ -93,6 +102,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
     prevFindings = before.findings;
     prevMeta = { scripts: before.meta.scripts };
     comparedWith = prev;
+    stoleBefore = before.installSteals;
   }
 
   const report = buildReport({
@@ -101,6 +111,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
     integrityOk: current.integrityOk, prevFindings, prevMeta, lockIntegrity: opts.lockIntegrity, lockResolved: opts.lockResolved,
   });
   if (comparedWith) report.comparedWith = comparedWith;
+  if (current.installSteals && !stoleBefore) report.installSteals = true;
   if (comparedWith && established) report.establishedRef = true;
   return report;
 }

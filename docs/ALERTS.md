@@ -153,15 +153,15 @@ Weak on their own; they add up with other signals.
 ### `install-file-dangerous`
 **30 points.** The file the install script runs downloads, decodes or runs commands.
 
-- **Example:** `"postinstall": "node setup.js"`, and `setup.js` calls `require("child_process").exec(...)` or `fetch(...)`.
-- **Legitimate when:** binary installers (`esbuild`, `puppeteer`) download the executable in `postinstall`.
-- **What to do:** open the file and see what it downloads and from where.
+- **Example:** `"postinstall": "sh install.sh"`, and `install.sh` runs `curl … | sh`. This covers shell scripts; a `setup.js` is analyzed as JavaScript and shows up in the other signals (`network`, `child_process`…).
+- **Legitimate when:** rarely. Some tools download a binary through a shell script.
+- **What to do:** open the file and see what it downloads and from where. `baseline` never accepts this signal.
 
 ### `opaque-install-file`
 **25 points.** The install script runs a file that cannot be read: binary, encrypted, too large or nested too deeply.
 
 - **Example:** `"postinstall": "node bundle.js"` with a 6 MB `bundle.js`, as in Shai-Hulud.
-- **What to do:** be suspicious. Legitimate install code is usually short and readable.
+- **What to do:** be suspicious. Legitimate install code is usually short and readable. `baseline` never accepts this signal.
 
 ---
 

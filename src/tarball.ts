@@ -323,7 +323,7 @@ function relativeRequires(from: string, content: string): string[] {
 const RESOLVE_SUFFIXES = ["", ".js", ".cjs", ".mjs", "/index.js", "/index.cjs", "/index.mjs"];
 
 /** Arquivos alcançáveis a partir de `starts`, seguindo os `require`/`import` relativos com texto fixo. */
-function reachableFrom(all: Map<string, Buffer>, starts: string[]): Set<string> {
+export function reachableFrom(all: Map<string, Buffer>, starts: string[]): Set<string> {
   const seen = new Set<string>();
   const queue = [...starts];
   while (queue.length) {

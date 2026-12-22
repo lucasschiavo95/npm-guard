@@ -1,5 +1,9 @@
 # Changelog
 
+## Não publicado
+
+- **`baseline` olha o arquivo que a instalação executa, não só o texto do script**: no primeiro uso, `"postinstall": "curl … | sh"` já ficava de fora, mas `"postinstall": "sh install.sh"` com o mesmo `curl … | sh` dentro do `install.sh` dava ALTO no `scan` e era aceito pelo `baseline`. Agora ficam de fora, e pedem revisão: o arquivo de instalação que baixa ou executa comandos (`install-file-dangerous`), o que não dá para ler (`opaque-install-file`) e a instalação que lê credenciais ou carteiras e usa rede, seguindo os `require` relativos (`setup.js` → `./lib/send.js`). A pontuação não muda. Medido nos 563 pacotes legítimos, analisados por inteiro (o pior caso): só o `nx` passaria a ficar de fora.
+
 ## 0.5.30
 
 - **`baseline` depois de um `scan` não aceita mais comportamento novo**: o `scan` grava as versões do lockfile como ponto de partida do próximo scan. Uma atualização que ele acabou de apontar (por exemplo, uma 1.0.1 que passou a ter `postinstall` e a ler o `~/.npmrc`) virava "igual" no scan seguinte e era analisada sem o diff com a 1.0.0. Quando o pacote não tinha versão estabelecida para comparar (menos de 100 mil downloads por semana, menos de um ano de idade, ou nenhuma versão publicada ao menos 14 dias antes) e a nova tinha mais de 72 horas, o `baseline` rodado logo depois do `scan` aceitava o pacote, apesar do README dizer que comportamento novo nunca é aceito. Pelo mesmo motivo, a mesma atualização podia cair de ALTO para MÉDIO só por escanear o lockfile de novo. Agora o cache guarda de qual versão cada uma chegou, e ela continua sendo comparada com essa versão enquanto estiver no lockfile. Num clone novo, ou no CI sem `--base`, não há esse histórico: continua valendo a comparação com a versão aprovada ou com a estabelecida.
