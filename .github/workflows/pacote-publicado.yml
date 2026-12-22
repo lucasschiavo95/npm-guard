@@ -27,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS Intel: os runners arm64 (macos-latest) ficam sem capacidade e o job é cancelado sem rodar.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
         node: [18, 20, 22, 24]
     defaults:
       run:

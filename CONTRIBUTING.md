@@ -42,7 +42,7 @@ node dist/cli.js scan package-lock.json
 ## Pull requests
 
 1. Crie uma branch a partir de `main`.
-2. Rode `npm test` antes de abrir o PR. O CI do PR roda em Linux (Node 18, 20, 22 e 24) e Windows; o macOS roda no push para a `main` e depois de cada publicação (os runners macOS do GitHub costumam ficar sem capacidade).
+2. Rode `npm test` antes de abrir o PR. O CI do PR roda em Linux (Node 18, 20, 22 e 24) e Windows; o macOS roda num workflow próprio (`macos.yml`), no push para a `main`, e depois de cada publicação (os runners macOS do GitHub às vezes ficam sem capacidade, e isso não deve reprovar o CI).
 3. Descreva o que mudou e por quê; para regra de detecção, cite o ataque ou o falso positivo que motivou a mudança.
 
 ---

@@ -1,0 +1,42 @@
+# A suíte e a Action no macOS. Separado do ci.yml de propósito: quando o GitHub não tem máquina macOS livre, o job é
+# cancelado ("not acquired by Runner") e o workflow conta como falha, sem nenhum teste ter falhado.
+# Runner Intel: a falta de capacidade é nos arm64 (`macos-latest`), e o npm-guard é só JavaScript.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [".github/workflows/macos.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compat:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Scan real do próprio lockfile
+        run: node dist/cli.js scan package-lock.json --all
+
+  action:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./
+        with:
+          comment: "false"
+          lang: pt
+          sarif: npm-guard.sarif
+      - name: Conferir o SARIF
+        run: |
+          node -e "const s=JSON.parse(require('fs').readFileSync('npm-guard.sarif','utf8'));if(s.version!=='2.1.0'||!Array.isArray(s.runs))process.exit(1);console.log('SARIF ok:',s.runs[0].results.length,'resultado(s)')"
+          cat "$RUNNER_TEMP/npm-guard-report.md"
