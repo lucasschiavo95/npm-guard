@@ -4,6 +4,7 @@ import type { Finding } from "./types.js";
 import type { SourceFile } from "./tarball.js";
 import { createHash } from "node:crypto";
 import { lang, t } from "./i18n.js";
+import { Names } from "./resolve.js";
 
 const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
 /** Bibliotecas de HTTP mais usadas: um `require("axios")` faz o mesmo que um `require("https")`. */
@@ -25,7 +26,9 @@ const SENSITIVE_PATHS: RegExp[] = [
   /(^|[\/\\])id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/,
   /(^|[\/\\])wallet\.dat$/,
 ];
-const isSensitivePath = (s: string) => s.length < 300 && SENSITIVE_PATHS.some((r) => r.test(s));
+/** O mesmo arquivo dentro de um comando: `curl -d @$HOME/.npmrc https://…`, `cat ~/.ssh/id_rsa`. Prosa não tem o comando. */
+const SENSITIVE_IN_COMMAND = /(^|[;&|(`]\s*|\s)(cat|curl|wget|cp|tar|zip|scp|rsync|base64|type)\s[^\n]*[\/\\~]\.(npmrc|git-credentials|bash_history|ssh|aws|kube|gnupg)\b/;
+const isSensitivePath = (s: string) => s.length < 300 && (SENSITIVE_PATHS.some((r) => r.test(s)) || SENSITIVE_IN_COMMAND.test(s));
 
 /**
  * Carteiras de criptomoedas: pastas de carteiras de desktop e os dados de extensões de carteira no navegador.
@@ -106,15 +109,34 @@ const SECRET_SCANNER = /\b(trufflehog|gitleaks)\b/i;
 /**
  * Serviços de coleta usados para receber dados roubados ou confirmar que o código rodou: os de teste de segurança
  * (Burp Collaborator, interactsh, oast.*), os de inspecionar requisições (webhook.site, requestbin, pipedream) e
- * webhooks do Discord com id. Nas amostras reais de malware do npm, o pacote manda o nome da máquina, o usuário e a
+ * webhooks do Discord com id e bots do Telegram com o token escrito no código. Nas amostras reais de malware do npm, o pacote manda o nome da máquina, o usuário e a
  * pasta para um deles; nos 3.000 pacotes legítimos testados, nenhum os cita.
  */
-export const EXFIL_ENDPOINT = /\b(?:oastify\.com|burpcollaborator\.net|oast\.(?:fun|me|pro|live|site|online)|interact\.sh|interactsh\.com|webhook\.site|requestbin\.(?:net|com)|pipedream\.net|canarytokens\.com|dnslog\.cn|ceye\.io)\b|discord(?:app)?\.com\/api\/webhooks\/\d{6,}/i;
+export const EXFIL_ENDPOINT = /\b(?:oastify\.com|burpcollaborator\.net|oast\.(?:fun|me|pro|live|site|online)|interact\.sh|interactsh\.com|webhook\.site|requestbin\.(?:net|com)|pipedream\.net|canarytokens\.com|dnslog\.cn|ceye\.io)\b|discord(?:app)?\.com\/api\/webhooks\/\d{6,}|api\.telegram\.org\/bot\d{6,}:[\w-]{30,}|^\d{8,10}:AA[\w-]{33}$/i;
+/**
+ * Caracteres que nenhum editor mostra, em sequência longa: seletores de variação e "tags" do Unicode, larguras zero e
+ * preenchimentos do hangul. O GlassWorm (2025) e o os-info-checker-es6 guardaram assim o código inteiro num texto que
+ * parece vazio. Um emoji usa no máximo sete seguidos (bandeiras de regiões).
+ */
+const INVISIBLE_RUN = /[\u{FE00}-\u{FE0F}\u{E0000}-\u{E01EF}\u{200B}-\u{200F}\u{2060}-\u{2064}\u{3164}\u{FFA0}\u{FEFF}]{16,}/u;
+/** Baixar e executar numa linha só. Fora da instalação não pontua (é o texto de ajuda de muita ferramenta). */
+const PIPE_TO_SHELL = /\b(curl|wget)\b[^\n]*\|\s*(sudo\s+)?(sh|bash|zsh|node|python3?)\b|\bpowershell\b[^\n]*(-enc\b|DownloadString|Invoke-WebRequest|\biwr\b|\biex\b)/i;
 /** Um trecho de código depois de 150 espaços na mesma linha: fica fora da tela no editor e no diff do GitHub. */
 const HIDDEN_GAP = /\S[ \t]{150,}\S/;
 const EXEC_FNS = /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|execa|execaSync|execaCommand|execaCommandSync)$/;
 const PKG_MANAGERS = /(^|[\/\\])(npm|pnpm|yarn|bun)(\.cmd|\.exe)?$/;
 const INSTALL_HOOKS = new Set(["preinstall", "install", "postinstall"]);
+
+/** O que um texto escrito no código denuncia sozinho: a mesma lista vale para a árvore, para o arquivo ilegível e para textos em pedaços. */
+const STRING_RULES: [rule: string, test: (s: string) => boolean, max: number][] = [
+  ["sensitive-path", isSensitivePath, 300], ["browser-credentials", isBrowserCredential, 300], ["wallet-path", isWalletPath, 300],
+  ["persistence", isPersistence, 300], ["shell-rc", (s) => SHELL_RC.test(s), 300], ["clipboard", (s) => CLIPBOARD_CMD.test(s), Infinity],
+  ["npm-publish", (s) => PUBLISH_CMD.test(s), 2000], ["maintainer-enum", (s) => MAINTAINER_ENUM.test(s), 2000],
+  // Uma rota com {placeholder} é a lista de endpoints de um cliente da API (o @octokit tem todas), não uma chamada.
+  ["github-backdoor", (s) => GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s), 2000], ["secret-scanner", (s) => SECRET_SCANNER.test(s), 2000],
+  ["exfil-endpoint", (s) => EXFIL_ENDPOINT.test(s), 2000], ["pipe-to-shell", (s) => PIPE_TO_SHELL.test(s), 2000],
+];
+const stringRules = (s: string) => STRING_RULES.filter(([, test, max]) => s.length < max && test(s)).map(([rule]) => rule);
 
 /** Comandos que leem a área de transferência (macOS, Linux, Windows). */
 const CLIPBOARD_CMD = /\bpbpaste\b|\bxclip\b[^"'`]*\s-o(ut)?\b|\bxsel\b[^"'`]*\s(-o|--output)\b|\bwl-paste\b|\bGet-Clipboard\b/;
@@ -219,15 +241,9 @@ function textFindings(file: SourceFile): Finding[] {
     if (!key || SECRET_ENV.test(key)) { add("env-bulk", m.index, `process.env${key ? "." + key : ""} (${asText})`); break; }
   }
   // Strings: a primeira de cada tipo basta.
-  const strings: [rule: string, test: (x: string) => boolean][] = [
-    ["sensitive-path", isSensitivePath], ["browser-credentials", isBrowserCredential], ["wallet-path", isWalletPath], ["persistence", isPersistence], ["shell-rc", (x) => x.length < 300 && SHELL_RC.test(x)], ["clipboard", (x) => CLIPBOARD_CMD.test(x)],
-    ["npm-publish", (x) => PUBLISH_CMD.test(x)], ["maintainer-enum", (x) => MAINTAINER_ENUM.test(x)],
-    ["github-backdoor", (x) => GITHUB_BACKDOOR.test(x) && !API_ROUTE.test(x)], ["secret-scanner", (x) => SECRET_SCANNER.test(x)],
-    ["exfil-endpoint", (x) => EXFIL_ENDPOINT.test(x)],
-  ];
   const seen = new Set<string>();
   for (const m of s.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n]){1,299})\1/g)) {
-    for (const [rule, test] of strings) if (!seen.has(rule) && test(m[2])) { seen.add(rule); add(rule, m.index, m[2].slice(0, 80)); }
+    for (const rule of stringRules(m[2])) if (!seen.has(rule)) { seen.add(rule); add(rule, m.index, m[2].slice(0, 80)); }
   }
   const clip = s.search(/\bclipboard\s*\.\s*read(Text)?\s*\(|\brequire\s*\(\s*['"`]clipboardy['"`]|\bfrom\s*['"`]clipboardy['"`]/);
   if (clip !== -1 && !seen.has("clipboard")) add("clipboard", clip, asText);
@@ -238,6 +254,8 @@ function textFindings(file: SourceFile): Finding[] {
     add("hidden-code", m.index, asText);
     break;
   }
+  const invisible = s.search(INVISIBLE_RUN);
+  if (invisible !== -1) add("invisible-code", invisible, asText);
   const hook = s.search(/\.scripts\s*(\.\s*|\[\s*["'`])(pre|post)?install["'`]?\s*\]?\s*=[^=]/);
   if (hook !== -1) add("install-hook-inject", hook, asText);
   const chains = new Set<string>();
@@ -248,47 +266,13 @@ function textFindings(file: SourceFile): Finding[] {
   return out;
 }
 
-/** Valor de uma string conhecida em tempo de análise: "x", `x` sem ${} e concatenações de ambos ("child_"+"process"). */
-function staticString(node: acorn.AnyNode | null | undefined): string | null {
-  if (!node) return null;
-  if (node.type === "Literal" && typeof node.value === "string") return node.value;
-  if (node.type === "TemplateLiteral") {
-    // `child_${"process"}`: as partes fixas e as expressões de texto conhecido.
-    let out = node.quasis[0].value.cooked ?? null;
-    for (let i = 0; out !== null && i < node.expressions.length; i++) {
-      const e = staticString(node.expressions[i]);
-      const q = node.quasis[i + 1].value.cooked;
-      out = e === null || q == null ? null : out + e + q;
-    }
-    return out;
-  }
-  if (node.type === "BinaryExpression" && node.operator === "+") {
-    const l = staticString(node.left);
-    const r = l === null ? null : staticString(node.right);
-    return l !== null && r !== null ? l + r : null;
-  }
-  return null;
-}
-
-/** Nome da propriedade em `a.b` ou `a["b"]`; null se for dinâmica. */
-function propName(node: acorn.AnyNode): string | null {
-  if (node.type !== "MemberExpression") return null;
-  if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
-  return staticString(node.property);
-}
-
-/** Nome de uma chave de objeto: `{ env }`, `{ "env": x }`. */
-function staticKey(key: acorn.AnyNode): string | null {
-  return key.type === "Identifier" ? key.name : staticString(key);
-}
-
 /**
  * `const env = process.env` usado só para ler variáveis: `env[nome]`, `env.X`, `nome in env`,
  * `hasOwnProperty.call(env, nome)` ou `Object.hasOwn(env, nome)` (o axios 1.22 lê HTTP_PROXY assim). Devolve as chaves
  * lidas (undefined = dinâmica), ou null se o apelido é usado de qualquer outro jeito: copiado, serializado, passado
  * adiante, reatribuído ou declarado de novo com o mesmo nome dentro da função. Aí o objeto inteiro conta como lido.
  */
-function envAliasKeys(scope: acorn.Node, name: string): (string | undefined)[] | null {
+function envAliasKeys(names: Names, scope: acorn.Node, name: string): (string | undefined)[] | null {
   const keys: (string | undefined)[] = [];
   let ok = true, decls = 0;
   walk.fullAncestor(scope, (n, _state, anc) => {
@@ -296,101 +280,17 @@ function envAliasKeys(scope: acorn.Node, name: string): (string | undefined)[] |
     if (!ok || node.type !== "Identifier" || node.name !== name) return;
     const p = anc[anc.length - 2] as acorn.AnyNode | undefined;
     if (p?.type === "VariableDeclarator" && p.id === node) { decls++; return; }
-    if (p?.type === "MemberExpression" && p.object === node) { keys.push(propName(p) ?? undefined); return; }
+    if (p?.type === "MemberExpression" && p.object === node) { keys.push(names.propName(p) ?? undefined); return; }
     if (p?.type === "BinaryExpression" && p.operator === "in" && p.right === node) return;
     if (p?.type === "CallExpression" && p.arguments[0] === node && p.callee.type === "MemberExpression") {
-      const fn = p.callee.object, method = propName(p.callee);
-      const isHasOwn = (fn.type === "Identifier" && fn.name === "hasOwnProperty") || propName(fn) === "hasOwnProperty";
+      const fn = p.callee.object, method = names.propName(p.callee);
+      const isHasOwn = (fn.type === "Identifier" && fn.name === "hasOwnProperty") || names.propName(fn) === "hasOwnProperty";
       if (method === "call" && isHasOwn) return;
       if (method === "hasOwn" && fn.type === "Identifier" && fn.name === "Object") return;
     }
     ok = false;
   });
   return ok && decls === 1 ? keys : null;
-}
-
-const GLOBALS = new Set(["globalThis", "global", "window", "self"]);
-/** `eval`, `globalThis.eval`, `(0, eval)`; e o mesmo para `Function`. */
-function isGlobalRef(callee: acorn.AnyNode, name: string): boolean {
-  if (callee.type === "SequenceExpression") return isGlobalRef(callee.expressions[callee.expressions.length - 1], name);
-  if (callee.type === "Identifier") return callee.name === name;
-  return callee.type === "MemberExpression" && callee.object.type === "Identifier" && GLOBALS.has(callee.object.name) && propName(callee) === name;
-}
-
-/** `require`, `module.require`, `process.mainModule.require`, `(0, require)`. */
-function isRequireRef(callee: acorn.AnyNode): boolean {
-  if (callee.type === "SequenceExpression") return isRequireRef(callee.expressions[callee.expressions.length - 1]);
-  if (callee.type === "Identifier") return callee.name === "require";
-  return callee.type === "MemberExpression" && propName(callee) === "require" &&
-    (callee.object.type === "Identifier" || callee.object.type === "MemberExpression");
-}
-
-/** Nome de quem é chamado: `f()` → "f", `a.b.f()` → "f". */
-function calleeName(callee: acorn.AnyNode): string | null {
-  return callee.type === "Identifier" ? callee.name : callee.type === "MemberExpression" ? propName(callee) : null;
-}
-
-/** `process.getBuiltinModule` (Node 22.3+): carrega um módulo do Node sem passar por `require`. */
-const isGetBuiltin = (n: acorn.AnyNode) => n.type === "MemberExpression" && propName(n) === "getBuiltinModule";
-/** `createRequire(import.meta.url)`: devolve um `require` comum, inclusive em módulos ES. */
-const isCreateRequire = (n: acorn.AnyNode) =>
-  n.type === "CallExpression" && /^createRequire(FromPath)?$/.test(calleeName(n.callee) ?? "");
-
-/** Uma referência a algo que carrega módulos: `require` e afins, ou um nome que recebeu um deles. */
-function isLoader(n: acorn.AnyNode, aliases: Set<string>): boolean {
-  if (n.type === "SequenceExpression") return isLoader(n.expressions[n.expressions.length - 1], aliases);
-  return isRequireRef(n) || isGetBuiltin(n) || isCreateRequire(n) || (n.type === "Identifier" && aliases.has(n.name));
-}
-
-/**
- * O construtor de funções alcançado sem escrever `Function`: `(function(){}).constructor`, `[].constructor.constructor`,
- * `Object.getPrototypeOf(async function(){}).constructor` (AsyncFunction). Chamado com um texto, é um `eval`.
- */
-function isFunctionCtor(n: acorn.AnyNode, aliases: Set<string>): boolean {
-  if (n.type === "Identifier") return aliases.has(n.name);
-  if (n.type !== "MemberExpression" || propName(n) !== "constructor") return false;
-  const o = n.object;
-  const fnLiteral = (x: acorn.AnyNode | undefined) => x?.type === "FunctionExpression" || x?.type === "ArrowFunctionExpression";
-  return fnLiteral(o) || (o.type === "MemberExpression" && propName(o) === "constructor") ||
-    (o.type === "CallExpression" && calleeName(o.callee) === "getPrototypeOf" && fnLiteral(o.arguments[0] as acorn.AnyNode));
-}
-
-/** Nomes que guardam uma referência: `const r = require`, `const load = createRequire(import.meta.url)`,
- *  `const AF = (async () => {}).constructor`… Uma só passada pela árvore junta as atribuições a um nome
- *  (`const x = …`, `x = …`), na ordem do arquivo; cada tipo de referência é resolvido sobre essa lista. */
-function aliasesOf(ast: acorn.Node, ...kinds: ((n: acorn.AnyNode, aliases: Set<string>) => boolean)[]): Set<string>[] {
-  const pairs: [string, acorn.AnyNode][] = [];
-  walk.simple(ast, {
-    VariableDeclarator(n) {
-      const d = n as acorn.VariableDeclarator;
-      if (d.id.type === "Identifier" && d.init) pairs.push([d.id.name, d.init as acorn.AnyNode]);
-    },
-    AssignmentExpression(n) {
-      const a = n as acorn.AssignmentExpression;
-      if (a.left.type === "Identifier") pairs.push([a.left.name, a.right as acorn.AnyNode]);
-    },
-  });
-  return kinds.map((isRef) => {
-    const aliases = new Set<string>();
-    // Repete até estabilizar: `const a = require; const b = a;` em qualquer ordem no arquivo.
-    for (let size = -1; size !== aliases.size; ) {
-      size = aliases.size;
-      for (const [name, value] of pairs) if (isRef(value, aliases)) aliases.add(name);
-    }
-    return aliases;
-  });
-}
-
-/** O módulo pedido numa chamada a um carregador: `require(x)`, `r(x)`, `require.call(null, x)`, `require.apply(null, [x])`. */
-function loadedModule(node: acorn.CallExpression, aliases: Set<string>): string | null | undefined {
-  const callee = node.callee as acorn.AnyNode;
-  if (isLoader(callee, aliases)) return staticString(node.arguments[0] as acorn.AnyNode);
-  if (callee.type === "MemberExpression" && isLoader(callee.object, aliases)) {
-    if (propName(callee) === "call") return staticString(node.arguments[1] as acorn.AnyNode);
-    const list = node.arguments[1];
-    if (propName(callee) === "apply" && list?.type === "ArrayExpression") return staticString(list.elements[0] as acorn.AnyNode);
-  }
-  return undefined;
 }
 
 /**
@@ -404,21 +304,21 @@ const URL_KEYS = new Set(["url", "uri", "baseURL", "baseUrl", "hostname", "host"
 const LOCAL_HOST = /^(localhost|0\.0\.0\.0|127\.\d+\.\d+\.\d+|\[?::1\]?|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$|(^|\.)(local|localhost|internal)$|(^|\.)example\.(com|org|net)$/;
 
 /** O começo fixo de um texto: "https://x.com/a", `https://x.com/${p}`, "https://x.com/" + p. `whole` diz se é o texto todo. */
-function textPrefix(node: acorn.AnyNode | null | undefined): { text: string; whole: boolean } | null {
+function textPrefix(names: Names, node: acorn.AnyNode | null | undefined): { text: string; whole: boolean } | null {
   if (!node) return null;
-  const full = staticString(node);
+  const full = names.string(node);
   if (full !== null) return { text: full, whole: true };
   if (node.type === "TemplateLiteral") return { text: node.quasis[0].value.cooked ?? "", whole: false };
   if (node.type === "BinaryExpression" && node.operator === "+") {
-    const left = textPrefix(node.left as acorn.AnyNode);
+    const left = textPrefix(names, node.left as acorn.AnyNode);
     return left && { text: left.text, whole: false };
   }
   return null;
 }
 
 /** O host de um endereço absoluto escrito no código, ou de um `hostname` solto. Só se o host inteiro for fixo. */
-function urlHost(node: acorn.AnyNode | null | undefined, bare = false): string | null {
-  const p = textPrefix(node);
+function urlHost(names: Names, node: acorn.AnyNode | null | undefined, bare = false): string | null {
+  const p = textPrefix(names, node);
   if (!p || p.text.length > 2000) return null;
   const m = /^(?:(?:https?|wss?):)?\/\/([^\/?#\s:@]+)(.?)/i.exec(p.text) ?? (bare && p.whole ? /^([a-z0-9-]+(?:\.[a-z0-9-]+)+)()$/i.exec(p.text) : null);
   if (!m || (!m[2] && !p.whole) || !/\.[a-z]{2,}$|^\d+\.\d+\.\d+\.\d+$/i.test(m[1])) return null;
@@ -426,22 +326,18 @@ function urlHost(node: acorn.AnyNode | null | undefined, bare = false): string |
   return LOCAL_HOST.test(host) ? null : host;
 }
 
-/** O host para onde uma chamada de rede manda a requisição, se estiver escrito nela (ou numa constante do arquivo). */
-function requestHost(node: acorn.CallExpression | acorn.NewExpression, urls: Map<string, string>): string | null {
+/** O host para onde uma chamada de rede manda a requisição, se estiver escrito nela (ou numa constante). */
+function requestHost(names: Names, node: acorn.CallExpression | acorn.NewExpression): string | null {
   let callee = node.callee as acorn.AnyNode;
   if (callee.type === "SequenceExpression") callee = callee.expressions[callee.expressions.length - 1];
-  const name = callee.type === "Identifier" ? callee.name : callee.type === "MemberExpression" ? propName(callee) : null;
-  if (!name || !NET_CALLS.test(name)) return null;
+  if (!NET_CALLS.test(names.calleeName(callee) ?? "") && !names.isGlobalRef(callee, "fetch")) return null;
   for (const a of node.arguments.slice(0, 2) as acorn.AnyNode[]) {
-    const host = a.type === "Identifier" ? urls.get(a.name) ?? null : urlHost(a);
+    const host = urlHost(names, a);
     if (host) return host;
     if (a.type === "ObjectExpression") {
       for (const pr of a.properties) {
-        if (pr.type === "Property" && URL_KEYS.has(staticKey(pr.key) ?? "")) {
-          const v = pr.value as acorn.AnyNode;
-          const h = v.type === "Identifier" ? urls.get(v.name) ?? null : urlHost(v, true);
-          if (h) return h;
-        }
+        const h = pr.type === "Property" && URL_KEYS.has(names.keyName(pr.key) ?? "") ? urlHost(names, pr.value, true) : null;
+        if (h) return h;
       }
     }
   }
@@ -468,20 +364,9 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return findings.concat(textFindings(file));
   }
   const ast = parsed.ast;
-  let aliases: Set<string>;
-  let ctors: Set<string>;
-  const urls = new Map<string, string>();
+  let names: Names;
   try {
-    [aliases, ctors] = aliasesOf(ast, isLoader, isFunctionCtor);
-    // Só as do topo do arquivo: em código minificado, `r` numa função e `r` noutra são variáveis diferentes.
-    for (const st of (ast as acorn.Program).body) {
-      const decl = st.type === "ExportNamedDeclaration" ? st.declaration : st;
-      if (decl?.type !== "VariableDeclaration") continue;
-      for (const d of decl.declarations) {
-        const h = d.id.type === "Identifier" ? urlHost(d.init as acorn.AnyNode) : null;
-        if (h) urls.set((d.id as acorn.Identifier).name, h);
-      }
-    }
+    names = new Names(ast);
   } catch (e) {
     if (!tooDeep(e)) throw e;
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
@@ -499,32 +384,29 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (CLIPBOARD_MODULES.has(m)) add("clipboard", node, m);
     if (DPAPI_MODULES.has(m)) add("browser-credentials", node, m);
   };
-  // Constantes com um endereço (`const API = "https://x.com/api"; fetch(API)`) e um host por arquivo.
+  // Um achado por host e por arquivo.
   const hosts = new Set<string>();
-  const endpoint = (node: acorn.CallExpression | acorn.NewExpression) => {
-    const h = requestHost(node, urls);
+  const endpoint = (node: acorn.Node, h: string | null) => {
     if (h && !hosts.has(h)) { hosts.add(h); add("endpoint", node, h); }
   };
   // Um endereço por criptomoeda e por arquivo basta: bibliotecas de web3 têm centenas de endereços de contrato.
   const chains = new Set<string>();
   const checkString = (s: string, node: acorn.Node) => {
-    if (isSensitivePath(s)) add("sensitive-path", node, s.slice(0, 80));
-    if (isBrowserCredential(s)) add("browser-credentials", node, s.slice(0, 80));
-    if (isWalletPath(s)) add("wallet-path", node, s.slice(0, 80));
-    if (isPersistence(s)) add("persistence", node, s.slice(0, 80));
-    if (s.length < 300 && SHELL_RC.test(s)) add("shell-rc", node, s.slice(0, 80));
-    if (CLIPBOARD_CMD.test(s)) add("clipboard", node, s.slice(0, 80));
-    if (s.length < 2000) {
-      if (PUBLISH_CMD.test(s)) add("npm-publish", node, s.slice(0, 80));
-      if (MAINTAINER_ENUM.test(s)) add("maintainer-enum", node, s.slice(0, 80));
-      // Uma rota com {placeholder} é a lista de endpoints de um cliente da API (o @octokit tem todas), não uma chamada.
-      if (GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s)) add("github-backdoor", node, s.slice(0, 80));
-      if (SECRET_SCANNER.test(s)) add("secret-scanner", node, s.slice(0, 80));
-      if (EXFIL_ENDPOINT.test(s)) add("exfil-endpoint", node, s.slice(0, 80));
-    }
+    for (const rule of stringRules(s)) add(rule, node, s.slice(0, 80));
     const chain = s.length <= 90 ? cryptoAddress(s) : null;
     if (chain && !chains.has(chain)) { chains.add(chain); add("crypto-address", node, `${chain}: ${s}`); }
   };
+
+  // Textos montados em pedaços (`home + "/." + "npm" + "rc"`): só valem se nenhum pedaço sozinho já tiver mostrado a regra.
+  const composed = new Map<string, [acorn.Node, string]>();
+  const checkComposed = (node: acorn.AnyNode, parent: acorn.AnyNode | undefined) => {
+    if (parent?.type === "BinaryExpression" && parent.operator === "+") return; // o de fora já inclui este
+    const s = names.compose(node);
+    if (s && s.length < 300) for (const rule of stringRules(s)) if (!composed.has(rule)) composed.set(rule, [node, s]);
+  };
+  const invisible = INVISIBLE_RUN.exec(file.content);
+  if (invisible) findings.push({ rule: "invisible-code", file: file.path, line: lineAt(file.content, invisible.index),
+    detail: t(`${[...invisible[0]].length} caracteres invisíveis seguidos`, `${[...invisible[0]].length} invisible characters in a row`) });
 
   try {
     walk.fullAncestor(ast, (n, _state, ancestorNodes) => {
@@ -537,101 +419,106 @@ export function analyzeFile(file: SourceFile): Finding[] {
         if (/\S[ \t]{150,}$/.test(file.content.slice(lineStart, node.start))) { hidden = true; add("hidden-code", node, t("instrução depois de 150+ espaços na mesma linha", "statement after 150+ spaces on the same line")); }
       }
       switch (node.type) {
+        case "BinaryExpression":
+        case "TemplateLiteral":
+          checkComposed(node, ancestors[ancestors.length - 2]);
+          break;
         case "CallExpression": {
           const callee = node.callee;
-          endpoint(node);
-          const loaded = loadedModule(node, aliases);
-          if (loaded) checkModule(loaded, node);
-          if (callee.type === "MemberExpression" && /^(binding|_linkedBinding)$/.test(propName(callee) ?? "")) {
-            const b = staticString(node.arguments[0]);
+          checkComposed(node, ancestors[ancestors.length - 2]);
+          endpoint(node, requestHost(names, node));
+          for (const m of names.loadedModules(node)) checkModule(m, node);
+          if (callee.type === "MemberExpression" && /^(binding|_linkedBinding)$/.test(names.propName(callee) ?? "")) {
+            const b = names.string(node.arguments[0]);
             if (b && BINDING_EXEC.has(b)) add("child_process", node, `process.binding("${b}")`);
             if (b && BINDING_NET.has(b)) add("network", node, `process.binding("${b}")`);
           }
           // navigator.clipboard.readText() / .read(): lê a área de transferência (no navegador ou no Electron).
-          if (callee.type === "MemberExpression" && /^read(Text)?$/.test(propName(callee) ?? "") &&
-              callee.object.type === "MemberExpression" && propName(callee.object) === "clipboard") add("clipboard", node, "clipboard.readText()");
-          if (EXEC_FNS.test(calleeName(callee) ?? "") && SCHEDULERS.test(staticString(node.arguments[0]) ?? ""))
-            add("persistence", node, `${staticString(node.arguments[0])} (${calleeName(callee)})`);
+          if (callee.type === "MemberExpression" && /^read(Text)?$/.test(names.propName(callee) ?? "") &&
+              callee.object.type === "MemberExpression" && names.propName(callee.object) === "clipboard") add("clipboard", node, "clipboard.readText()");
+          if (EXEC_FNS.test(names.calleeName(callee) ?? "") && SCHEDULERS.test(names.string(node.arguments[0]) ?? ""))
+            add("persistence", node, `${names.string(node.arguments[0])} (${names.calleeName(callee)})`);
           // spawn("npm", ["publish"]), execa("pnpm", ["publish", …])
-          if (EXEC_FNS.test(calleeName(callee) ?? "") && PKG_MANAGERS.test(staticString(node.arguments[0]) ?? "")) {
+          if (EXEC_FNS.test(names.calleeName(callee) ?? "") && PKG_MANAGERS.test(names.string(node.arguments[0]) ?? "")) {
             const args = node.arguments[1];
-            if (args?.type === "ArrayExpression" && args.elements.some((el) => el && el.type !== "SpreadElement" && staticString(el) === "publish"))
-              add("npm-publish", node, `${staticString(node.arguments[0])} publish`);
+            if (args?.type === "ArrayExpression" && args.elements.some((el) => el && el.type !== "SpreadElement" && names.string(el) === "publish"))
+              add("npm-publish", node, `${names.string(node.arguments[0])} publish`);
           }
-          if (isGlobalRef(callee, "eval")) add("eval", node);
-          if (isGlobalRef(callee, "Function")) add("eval", node, "Function()");
-          if (isFunctionCtor(callee, ctors)) add("eval", node, "Function() via .constructor");
-          if (isGlobalRef(callee, "fetch")) add("network", node, "fetch");
+          if (names.isGlobalRef(callee, "eval")) add("eval", node);
+          if (names.isGlobalRef(callee, "Function")) add("eval", node, "Function()");
+          if (names.isFunctionCtor(callee)) add("eval", node, "Function() via .constructor");
+          if (names.isGlobalRef(callee, "fetch")) add("network", node, "fetch");
           // Reflect.get(process, "env"): o objeto inteiro, sem escrever process.env
           if (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Reflect" &&
-              propName(callee) === "get" && node.arguments[0]?.type === "Identifier" && node.arguments[0].name === "process" &&
-              staticString(node.arguments[1]) === "env") add("env-bulk", node, 'Reflect.get(process, "env")');
+              names.propName(callee) === "get" && names.isProcess(node.arguments[0]) &&
+              names.string(node.arguments[1]) === "env") add("env-bulk", node, 'Reflect.get(process, "env")');
           // Compilar código em tempo de execução por outras portas: m._compile(src), vm.runInThisContext…
           // Carregadores legítimos (jiti, pirates, babel/register) fazem isso; vale menos que eval.
-          const method = callee.type === "MemberExpression" ? propName(callee) : null;
+          const method = callee.type === "MemberExpression" ? names.propName(callee) : null;
           if (method === "_compile") add("code-load", node, "module._compile()");
           if (method && /^(runInThisContext|runInNewContext|runInContext|compileFunction)$/.test(method)) add("code-load", node, `vm.${method}()`);
           // Decifrar um payload embutido conta como decodificação (decifrar + executar = dropper).
           if (method === "createDecipher" || method === "createDecipheriv") add("base64-decode", node, method);
           const isDecode =
-            isGlobalRef(callee, "atob") ||
-            (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Buffer" &&
-              propName(callee) === "from" && staticString(node.arguments[1]) === "base64");
+            names.isGlobalRef(callee, "atob") ||
+            (names.isBufferFrom(callee) && names.string(node.arguments[1]) === "base64");
           if (isDecode) {
             add("base64-decode", node);
             // a decodificação está DENTRO dos argumentos de uma chamada exec/spawn: exec(Buffer.from(x,"base64")…)
             const runs = ancestors.some((a) => a.type === "CallExpression" && a !== node &&
               /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|fork)$/.test(
-                a.callee.type === "Identifier" ? a.callee.name : (propName(a.callee) ?? "")));
+                a.callee.type === "Identifier" ? a.callee.name : (names.propName(a.callee) ?? "")));
             if (runs) add("decode-exec-direct", node);
           }
           break;
         }
         case "ImportExpression": // import("child_process")
-          checkModule(staticString(node.source), node);
+          for (const m of names.strings(node.source)) {
+            checkModule(m, node);
+            // import("data:text/javascript;base64,…"): o módulo é o próprio texto.
+            if (/^data:/i.test(m)) { add("eval", node, 'import("data:…")'); if (/;base64,/i.test(m)) add("base64-decode", node, 'import("data:…;base64")'); }
+          }
           break;
         case "ImportDeclaration":
         case "ExportAllDeclaration":
         case "ExportNamedDeclaration": // export { exec } from "child_process"
-          if (node.source) checkModule(staticString(node.source), node);
+          if (node.source) checkModule(names.string(node.source), node);
           if (node.type === "ImportDeclaration" && (node.source.value === "process" || node.source.value === "node:process") &&
               node.specifiers.some((sp) => sp.type === "ImportSpecifier" && sp.imported.type === "Identifier" && sp.imported.name === "env")) add("env-bulk", node, "import { env } from process");
           break;
         case "NewExpression":
-          endpoint(node);
-          if (isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
-          if (isFunctionCtor(node.callee, ctors)) add("eval", node, "new Function() via .constructor");
-          if (node.callee.type === "MemberExpression" && propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
+          endpoint(node, requestHost(names, node));
+          if (names.isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
+          if (names.isFunctionCtor(node.callee)) add("eval", node, "new Function() via .constructor");
+          if (node.callee.type === "MemberExpression" && names.propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
           // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
           if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
-              propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
+              names.propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
           if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
           // new Worker(código, { eval: true }): a thread nova executa o texto como JavaScript.
-          if (calleeName(node.callee) === "Worker") {
+          if (names.calleeName(node.callee) === "Worker") {
             const opts = node.arguments[1];
-            if (opts?.type === "ObjectExpression" && opts.properties.some((pr) => pr.type === "Property" && staticKey(pr.key) === "eval" &&
+            if (opts?.type === "ObjectExpression" && opts.properties.some((pr) => pr.type === "Property" && names.keyName(pr.key) === "eval" &&
                 pr.value.type === "Literal" && pr.value.value === true)) add("eval", node, "new Worker({ eval: true })");
           }
           break;
         case "AssignmentExpression": {
           // pkg.scripts.postinstall = "node bundle.js": o pacote reescreve o package.json de outro para instalar a si mesmo.
           const l = node.left;
-          if (l.type === "MemberExpression" && INSTALL_HOOKS.has(propName(l) ?? "") && l.object.type === "MemberExpression" &&
-              propName(l.object) === "scripts") add("install-hook-inject", node, `scripts.${propName(l)} =`);
+          // img.src = "https://…", script.src = "https://…": o navegador faz a requisição (e executa o script).
+          if (l.type === "MemberExpression" && names.propName(l) === "src") endpoint(node, urlHost(names, node.right));
+          if (l.type === "MemberExpression" && INSTALL_HOOKS.has(names.propName(l) ?? "") && l.object.type === "MemberExpression" &&
+              names.propName(l.object) === "scripts") add("install-hook-inject", node, `scripts.${names.propName(l)} =`);
           break;
         }
         case "VariableDeclarator": // const { env } = process
-          if (node.id.type === "ObjectPattern" && node.init?.type === "Identifier" && node.init.name === "process" &&
-              node.id.properties.some((pr) => pr.type === "Property" && staticKey(pr.key) === "env"))
+          if (node.id.type === "ObjectPattern" && names.isProcess(node.init) &&
+              node.id.properties.some((pr) => pr.type === "Property" && names.keyName(pr.key) === "env"))
             add("env-bulk", node, "const { env } = process");
           break;
         case "MemberExpression": {
-          // process.env, e também globalThis.process.env / global.process.env
-          const obj = node.object;
-          const isProcess = (obj.type === "Identifier" && obj.name === "process") ||
-            (obj.type === "MemberExpression" && obj.object.type === "Identifier" && GLOBALS.has(obj.object.name) && propName(obj) === "process");
-          const isProcessEnv = isProcess && propName(node) === "env";
-          if (!isProcessEnv) break;
+          // process.env, também por globalThis.process ou por outro nome (`import proc from "node:process"`)
+          if (names.propName(node) !== "env" || !names.isProcess(node.object as acorn.AnyNode)) break;
           const parent = ancestors[ancestors.length - 2];
           const readKey = (key: string | undefined) => {
             // process.env[nome]: ler uma variável escolhida em tempo de execução é comum (o axios lê HTTP_PROXY e NO_PROXY
@@ -640,11 +527,11 @@ export function analyzeFile(file: SourceFile): Finding[] {
             else if (SECRET_ENV.test(key)) add("env-bulk", node, `process.env.${key}`);
             else if (!SAFE_ENV.has(key)) add("env-access", node, `process.env.${key}`);
           };
-          if (parent?.type === "MemberExpression" && parent.object === node) { readKey(propName(parent) ?? undefined); break; }
+          if (parent?.type === "MemberExpression" && parent.object === node) { readKey(names.propName(parent) ?? undefined); break; }
           // Os usos do apelido são procurados na função que o declara (num bundle, outro `env` em outra função é outra variável).
           const scope = [...ancestors].reverse().find((a) => /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression|Program)$/.test(a.type)) ?? ast;
           const alias = parent?.type === "VariableDeclarator" && parent.init === node && parent.id.type === "Identifier"
-            ? envAliasKeys(scope, parent.id.name) : null;
+            ? envAliasKeys(names, scope, parent.id.name) : null;
           if (!alias) add("env-bulk", node, t("process.env (objeto inteiro)", "process.env (whole object)"));
           else if (alias.length === 0) add("env-access", node, `const ${(parent as acorn.VariableDeclarator & { id: acorn.Identifier }).id.name} = process.env`);
           else for (const key of new Set(alias)) readKey(key);
@@ -675,6 +562,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
   }
 
+  for (const [rule, [node, s]] of composed) if (!findings.some((f) => f.rule === rule)) add(rule, node, s.replace(/\u0001/g, "…").slice(0, 80));
   return findings;
 }
 

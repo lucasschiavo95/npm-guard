@@ -1,5 +1,4 @@
 import { dirname, resolve } from "node:path";
-export { compareVersions } from "./registry.js";
 import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
@@ -83,7 +82,6 @@ function toSnapshot(list: LockDep[]): Snapshot {
   return snap;
 }
 
-/** Classifica cada dependência em relação ao estado anterior (o lockfile base ou o último scan). */
 /**
  * Com qual versão já vista comparar: a anterior mais próxima da mesma linha principal (3.4.18 para a 3.4.19,
  * mesmo com a 4.1.17 também no lockfile), senão a anterior mais próxima de qualquer linha, senão (versão mais
@@ -140,6 +138,7 @@ export function markChangedSources(entries: Entry[], base: LockDep[]): void {
 type Origins = Map<string, string>;
 const depKey = (d: LockDep) => `${d.name}@${d.version}`;
 
+/** Classifica cada dependência em relação ao estado anterior (o lockfile base ou o último scan). */
 export function classify(deps: LockDep[], snapshot: Snapshot | undefined, origins?: Origins): Entry[] {
   return deps.map((dep) => {
     let status: Status = "primeiro-scan";
@@ -165,7 +164,7 @@ function nextOrigins(entries: Entry[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const e of entries) {
     const from = e.status === "atualizado" ? e.prevVersion : e.status === "igual" ? e.origin : undefined;
-    if (from && !e.dep.platformSpecific) out[depKey(e.dep)] = from;
+    if (from) out[depKey(e.dep)] = from;
   }
   return out;
 }
@@ -173,14 +172,14 @@ function nextOrigins(entries: Entry[]): Record<string, string> {
 /** Analisa uma entrada (ou reaproveita o cache) e aplica a allowlist. Erros ficam na própria entrada. */
 async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: boolean, minAgeDays?: number): Promise<void> {
   // A integridade e a URL do lockfile entram na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
-  const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}${e.dep.platformSpecific ? "#meta" : ""}`;
+  const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}`;
   const hit = cache.reports[key];
   const fresh = hit && Date.now() - hit.at < cacheTtlMs;
   // Um pacote atualizado precisa do diff com a MESMA versão. Um pacote novo é comparado com uma versão estabelecida
   // do próprio pacote, quando ele se qualifica (ver establishedReference), e o que já estava no lockfile ("igual")
   // reaproveita esse mesmo relatório; com a origem alterada no lockfile, nunca. Cada caso tem a sua marca no cache:
   // um relatório comparado com outra versão esconde o que as duas têm em comum.
-  const established = (e.status === "novo" || e.status === "primeiro-scan" || e.status === "igual") && !e.dep.platformSpecific;
+  const established = e.status === "novo" || e.status === "primeiro-scan" || e.status === "igual";
   // Uma versão aprovada do mesmo pacote é a melhor referência: foi revisada. Sem isso, a atualização de um pacote
   // aprovado passava no 1º scan (diff limpo com a versão do snapshot) e voltava a alertar no 2º, já como "igual",
   // e também num clone novo ou no CI sem --base, onde não há snapshot.
@@ -188,8 +187,8 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
     ? closestPrevious([...(cfg.allow.get(e.dep.name) ?? [])].filter((v) => compareVersions(v, e.dep.version) < 0), e.dep.version)
     : undefined;
   // A versão da qual esta chegou num scan anterior vem antes da aprovada: é a mesma comparação daquele scan.
-  const originRef = e.status === "igual" && !e.dep.platformSpecific ? e.origin : undefined;
-  const diffAgainst = e.status === "atualizado" && !e.dep.platformSpecific ? e.prevVersion : originRef ?? approvedRef;
+  const originRef = e.status === "igual" ? e.origin : undefined;
+  const diffAgainst = e.status === "atualizado" ? e.prevVersion : originRef ?? approvedRef;
   const diffedFrom = e.status === "atualizado" ? e.prevVersion : originRef ?? approvedRef ?? (established ? "~estabelecida" : undefined);
   const usable = useCache && fresh && hit.diffedFrom === diffedFrom;
   try {
@@ -198,7 +197,7 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
       e.fromCache = true;
     } else {
       e.report = await scanPackage(`${e.dep.name}@${e.dep.version}`, {
-        metadataOnly: e.dep.platformSpecific,
+        skipPrebuilt: true,
         lockIntegrity: e.dep.integrity,
         lockResolved: e.dep.resolved,
         diffAgainst,

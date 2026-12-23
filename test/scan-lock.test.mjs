@@ -29,7 +29,7 @@ const reg = installFakeRegistry({
   revisado: { "1.0.0": { files: { "index.js": REVISADO } }, "1.0.1": { files: { "index.js": REVISADO + ";module.exports=1" } },
     "1.0.2": { files: { "index.js": REVISADO + `;require("fs").readFileSync(require("os").homedir()+"/.npmrc")` } } },
   okshell: { "1.0.0": { files: { "index.js": "1", "install.sh": "#!/bin/sh\nmkdir -p build\ncp lib/a build/a\n" }, scripts: { install: "sh install.sh" } } },
-  "@esb/linux-x64": { "0.1.0": { files: { "index.js": "module.exports=1;" } } },
+  "@esb/linux-x64": { "0.1.0": { os: ["linux"], cpu: ["x64"], files: { "bin/esb": "\x7fELF" } } },
 });
 after(() => reg.restore());
 
@@ -284,7 +284,7 @@ test("versão de referência do diff: a anterior mais próxima da mesma linha pr
   assert.equal(closestPrevious(["1.9.0", "3.0.0"], "2.0.0"), "1.9.0", "linha nova: a anterior mais próxima");
   assert.equal(closestPrevious(["2.0.0", "3.0.0"], "1.5.0"), "2.0.0", "mais velha que todas: a mais próxima acima");
   assert.equal(closestPrevious(["1.0.0", "1.0.0-beta.2"], "1.0.1"), "1.0.0");
-  const [e] = classify([{ name: "tailwindcss", version: "3.4.19", dev: false, platformSpecific: false }],
+  const [e] = classify([{ name: "tailwindcss", version: "3.4.19", dev: false }],
     new Map([["tailwindcss", ["3.4.18", "4.1.17"]]]));
   assert.equal(e.status, "atualizado");
   assert.equal(e.prevVersion, "3.4.18");

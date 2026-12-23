@@ -307,8 +307,9 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Publica no npm **e** busca os pacotes do mantenedor ou injeta script de instalação, no mesmo arquivo (malware que se espalha, como o Shai-Hulud) | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, `npm publish` ou código ofuscado | 30 cada |
 | Registra a máquina como runner do GitHub Actions ou cria workflow com `toJSON(secrets)` | 40 |
-| Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord), no código ou no script de instalação | 40 |
+| Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord, bot do Telegram), no código ou no script de instalação | 40 |
 | Código escondido depois de 150+ espaços na mesma linha (fora da tela no editor e no diff) | 40 |
+| Sequência de 16+ caracteres invisíveis, que esconde código num texto que parece vazio (GlassWorm) | 40 |
 | Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
 | Senhas, cookies ou cartões salvos no navegador (`Login Data`, `logins.json`, `key4.db`…) ou a chave que os decifra (Keychain, DPAPI, chaveiro do Linux) | 30 |
@@ -324,10 +325,11 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Identificadores ofuscados (estilo `_0x…`) | 25 |
 | Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
 | O script de instalação executa um arquivo que baixa, decodifica ou executa comandos | 30 |
+| Instala um executável (`bin`) com o nome de um comando do sistema (`node`, `npm`, `git`…), que roda no lugar do verdadeiro | 30 |
 | O script de instalação executa um arquivo ilegível (binário, cifrado, grande ou aninhado demais) | 25 |
 | Arquivo JS grande demais para a análise completa (acima de 5 MB; até 50 MB, verificado como texto), novo ou alterado | 20 |
 | `child_process` | 20 |
-| Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`…) | 20 |
+| Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), direto ou por outro script do pacote (`npm run x`) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Publicada por uma conta que nunca tinha publicado o pacote (sem provenance) | 15 |
@@ -393,6 +395,8 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Analisador**: fixtures com os padrões de ataque descritos em relatórios públicos (leitura de `~/.npmrc` e `~/.ssh`, `process.env` enviado por requisição, base64 + `eval`, ofuscação, `curl | sh`) e fixtures benignas, para garantir que não geram alarme.
 - **Tarballs montados para enganar**: o leitor de tar segue as regras do tar que o npm usa para instalar (tipos de arquivo, blocos de zeros, tamanhos em base-256, cabeçalhos PAX, checksum inválido); código em arquivo sem extensão `.js` carregado por `main`, `bin`, `exports` ou `require` é analisado.
 - **Scripts de instalação escondidos**: script que só existe no `package.json` de dentro do tarball, `binding.gyp` que executa comandos (o npm roda o `node-gyp` sozinho) e scripts de dependências embutidas (`bundleDependencies`).
+- **Nomes disfarçados**: `require` com o nome do módulo numa constante, em pedaços (`join`, `reverse`, `concat`, `replace`), em base64, hexadecimal ou códigos de caractere, por `Module._load` ou por um `createRequire` renomeado; `fetch` e `process` por outro nome; caminhos como o `~/.npmrc` montados aos poucos; código em caracteres invisíveis.
+- **Lockfile que mente**: uma dependência marcada à mão como embutida (`inBundle`) ou de binário por plataforma (`os`/`cpu`), que o npm instala do mesmo jeito, é analisada.
 - **Arquivos ilegíveis**: código escondido depois de milhares de parênteses aninhados (que estoura a pilha do parser) ou em sintaxe que o parser não lê (Flow, JSX) continua sendo analisado, como texto.
 - **Roubo de dados e malware que se espalha**: senhas do navegador, carteiras de criptomoedas, troca de endereço na área de transferência, persistência, publicação no npm e runner do GitHub, cada regra com casos que devem alertar e casos legítimos medidos em projetos reais (axios, @sentry/node, dotenvx, nx, webpack, @octokit, puppeteer, playwright).
 - **Pontuação, typosquatting, tarball e lockfile** (`package-lock.json` v1, v2 e v3, `pnpm-lock.yaml`, `yarn.lock` clássico e Berry, `bun.lock`).
@@ -420,7 +424,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
 - **Provenance não prova que a versão é legítima.** A falta dele numa versão que antes tinha (`provenance-lost`) é sinal de conta roubada, mas a presença não absolve: das 219 bibliotecas comprometidas do acervo da Datadog, **20, todas de 2026** (TanStack, Red Hat, OpenSearch e outras), saíram pelo GitHub Actions do próprio projeto, com provenance, porque o ataque tomou o CI e não só um token. Por isso o npm-guard não dá desconto a versões com provenance: medimos um desconto assim, e ele tiraria de ALTO 7 dessas versões.
 - **O diff é por pacote, não por arquivo.** Numa versão nova, um comportamento que o pacote já tinha em algum arquivo (rede, `child_process`…) não pontua de novo quando aparece num arquivo novo. Isso evita alarme a cada atualização de ferramentas de build, mas uma biblioteca que já executa processos pode ganhar mais um sem alerta; os sinais combinados no mesmo arquivo (`env-exfil`, `decode-exec`) e os de publicação continuam valendo.
-- **Só analisa JavaScript**: os `.js`, `.cjs` e `.mjs`, os arquivos que os scripts de instalação executam e os que o Node pode carregar como JavaScript (`main`, `bin`, `exports` e `require` com texto fixo, de qualquer extensão). Um `require` com nome montado em tempo de execução não é seguido. Arquivos acima de 5 MB (bundles como o do `plotly.js`) são verificados só como texto, até 50 MB; acima disso, não são lidos. Binários e WASM não são inspecionados, e pacotes de binário por plataforma (`@esbuild/*`) só têm os metadados analisados.
+- **Só analisa JavaScript**: os `.js`, `.cjs` e `.mjs`, os arquivos que os scripts de instalação executam e os que o Node pode carregar como JavaScript (`main`, `bin`, `exports` e `require` com texto fixo, de qualquer extensão). Nomes de módulo e caminhos montados com constantes e operações simples de texto são resolvidos; os que dependem de algo que só existe em execução (uma função própria que decifra, um arquivo lido, a rede) não são. Arquivos acima de 5 MB (bundles como o do `plotly.js`) são verificados só como texto, até 50 MB; acima disso, não são lidos. Binários e WASM não são inspecionados, e pacotes só com um binário para uma plataforma (`@esbuild/*`: o nome cita a plataforma, sem script de instalação nem ponto de entrada em JavaScript) só têm os metadados analisados.
 - **No `yarn.lock` não dá para separar devDependencies**: o formato não registra isso, então `--prod` é ignorado (com aviso). Também não guarda o hash sha512 no yarn 2+, então lá a verificação de integridade do lockfile não se aplica.
 - **Typosquatting só por distância de edição**: compara com os 5 mil pacotes mais baixados e ignora nomes populares com menos de 5 letras para não gerar falsos positivos. Imitações com prefixo ou sufixo (`plain-crypto-js` × `crypto-js`, `react-dom-builtin`, `express-v4`) não são pegas por essa regra, mas os outros sinais costumam pegar: dos 76 pacotes maliciosos do acervo da Datadog com o nome de um pacote popular mais um afixo que finge ser o mesmo pacote (`-js`, `-v4`, `-latest`, `plain-`, `node-`…), 74 dão ALTO contando a idade da versão (script de instalação, pacote recém-criado). Uma regra para esses nomes foi medida e descartada: acrescentaria 1 caso e marcaria nomes legítimos como `dedent-js` e `http-proxy-3`.
 - **A regra de worm vê o jeito comum de publicar.** `worm-publish` pega `npm publish` (e equivalentes) junto com a busca de pacotes do mantenedor ou a troca do script de instalação. Um malware que publique chamando a API do registry direto (`PUT` no pacote), sem o CLI, não é pego por ela; os outros sinais (token, rede, script de instalação novo) continuam valendo.
@@ -459,6 +463,7 @@ src/
   registry.ts       registry.npmjs.org e api.npmjs.org
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST
+  resolve.ts        o que um nome ou texto vale: constantes, pedaços, codificados e apelidos de require/fetch/process
   typosquat.ts      distância de edição com troca de letras contra os nomes populares
   popular.ts        os 5 mil pacotes mais baixados (gerado por scripts/update-popular.mjs)
   score.ts          pesos e nível de risco

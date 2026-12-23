@@ -16,9 +16,8 @@
 // Precisa do registry e da API de downloads do npm (registry.npmjs.org e api.npmjs.org).
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { scanPackage } from "../dist/scan.js";
-import { fetchPackument, fetchWeeklyDownloads, prefetchWeeklyDownloads } from "../dist/registry.js";
+import { compareVersions, fetchPackument, fetchWeeklyDownloads, prefetchWeeklyDownloads } from "../dist/registry.js";
 import { mapLimit } from "../dist/pool.js";
-import { compareVersions } from "../dist/scan-lock.js";
 import { POPULAR } from "../dist/popular.js";
 import { setLang } from "../dist/i18n.js";
 

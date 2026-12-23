@@ -33,7 +33,6 @@ function badLevel(option: string, value: string, allowLow: boolean): never {
 }
 const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
-/** Opções comuns aos comandos que leem um lockfile inteiro (scan e baseline). */
 /** `--min-age`: dias de quarentena (número >= 0). Valor inválido encerra com código 2, como os níveis. */
 function parseMinAge(v: string | undefined): number | undefined {
   if (v === undefined || v === "") return undefined;
@@ -48,6 +47,7 @@ const OSV_HELP = () => t("não consulta a base de malware conhecido do OSV (envi
   "does not query OSV's known-malware database (sends the name and version of public dependencies)");
 const MIN_AGE_HELP = () => t("quarentena: versão publicada há menos dias que isso é risco ALTO", "quarantine: a version published fewer days ago than this is HIGH risk");
 
+/** Opções comuns aos comandos que leem um lockfile inteiro (scan e baseline). */
 interface LockCliOptions { concurrency: string; cache: boolean; prod?: boolean; minAge?: string; osv: boolean }
 const withLockOptions = (cmd: Command) =>
   cmd

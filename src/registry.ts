@@ -1,5 +1,6 @@
 import { fetchBody, fetchRetry, FinalError } from "./http.js";
 import { t } from "./i18n.js";
+import { INSTALL_SCRIPTS } from "./types.js";
 
 const REGISTRY = "https://registry.npmjs.org";
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
@@ -12,6 +13,8 @@ export interface VersionMeta {
   /** Conta que publicou esta versão ("GitHub Actions" quando sai por Trusted Publishing). */
   _npmUser?: { name?: string; trustedPublisher?: unknown };
   dist: { tarball: string; integrity?: string; attestations?: { provenance?: unknown } };
+  /** Só um binário para uma plataforma (ver isPrebuilt): dispensa baixar o tarball. */
+  prebuilt?: boolean;
 }
 
 export interface Packument {
@@ -26,6 +29,26 @@ export function parseSpec(spec: string): { name: string; version?: string } {
   const at = spec.lastIndexOf("@");
   if (at > 0) return { name: spec.slice(0, at), version: spec.slice(at + 1) };
   return { name: spec };
+}
+
+/** Sistema ou processador no nome do pacote: `@esbuild/linux-x64`, `lightningcss-darwin-arm64`, `@rollup/rollup-win32-x64-msvc`. */
+const PLATFORM_NAME = /(^|[-_./@])(linux|linuxmusl|darwin|macos|osx|win32|windows|freebsd|openbsd|netbsd|sunos|android|openharmony|aix|x64|x86|ia32|arm64|arm|aarch64|x86_64|amd64)([-_./]|$)/i;
+/** Se algum caminho de `main`/`exports` pode ser JavaScript: qualquer um que não seja binário nativo, wasm, JSON ou tipos. */
+function hasCodeEntry(v: unknown, depth = 0): boolean {
+  if (typeof v === "string") return !/\.(node|wasm|json|exe|dll|so|dylib|d\.[cm]?ts)$/i.test(v) && /\.[a-z]+$/i.test(v);
+  return !!v && typeof v === "object" && depth < 20 && Object.values(v).some((x) => hasCodeEntry(x, depth + 1));
+}
+/**
+ * Pacote que só traz um binário nativo para uma plataforma (esbuild, swc, rollup… publicam dezenas): baixar todos
+ * custaria centenas de MB e não há JavaScript para analisar. Quem decide é o registry, e não o `os`/`cpu` do lockfile,
+ * que um PR pode escrever à mão; e declarar `os` não basta (o systeminformation declara oito sistemas e é JavaScript):
+ * o nome tem de citar a plataforma, e o pacote não pode ter script de instalação nem ponto de entrada em JavaScript.
+ */
+export function isPrebuilt(name: string, m: { os?: unknown; cpu?: unknown; main?: unknown; exports?: unknown; scripts?: Record<string, string>; gypfile?: unknown }): boolean {
+  if (!Array.isArray(m.os) && !Array.isArray(m.cpu)) return false;
+  if (!PLATFORM_NAME.test(name) || m.gypfile === true) return false;
+  if (INSTALL_SCRIPTS.some((k) => m.scripts?.[k])) return false;
+  return !hasCodeEntry(m.main) && !hasCodeEntry(m.exports);
 }
 
 /**
@@ -44,6 +67,7 @@ function compact(p: Packument): Packument {
       deprecated: m.deprecated,
       _npmUser: m._npmUser ? { name: m._npmUser.name, trustedPublisher: m._npmUser.trustedPublisher } : undefined,
       dist: { tarball: m.dist?.tarball, integrity: m.dist?.integrity, attestations: m.dist?.attestations },
+      ...(isPrebuilt(p.name, m) ? { prebuilt: true } : {}),
     };
   }
   return { name: p.name, "dist-tags": p["dist-tags"] ?? {}, versions, time: p.time ?? {}, maintainers: p.maintainers };

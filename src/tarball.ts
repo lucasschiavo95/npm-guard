@@ -221,7 +221,7 @@ export function selectCode(all: Map<string, Buffer>, extra: Set<string>): Extrac
   const wanted = new Set([...all.keys()].filter((p) => JS_FILE.test(p) || extra.has(p)));
   const strict = new Set(wanted);
   for (const dir of packageDirs(all))
-    for (const p of entryPoints(all.get(`${dir}package.json`), dir)) if (all.has(p) && !NOT_CODE.test(p)) wanted.add(p);
+    for (const p of entryPoints(all, dir)) if (all.has(p) && !NOT_CODE.test(p)) wanted.add(p);
 
   const files: SourceFile[] = [];
   const skipped: Extracted["skipped"] = [];
@@ -267,7 +267,18 @@ export function packagePath(from: string, spec: string): string | null {
   return out.length ? out.join("/") : null;
 }
 
-/** `main`, `bin` e `exports` do package.json do próprio tarball (o que o Node lê ao carregar o pacote). */
+interface PackageJson { main?: unknown; module?: unknown; browser?: unknown; exports?: unknown; bin?: unknown; scripts?: Record<string, unknown>; gypfile?: unknown }
+
+/** O package.json de dentro do tarball; null se faltar, não for JSON ou não for um objeto. */
+export function readPackageJson(all: Map<string, Buffer>, dir = ""): PackageJson | null {
+  try {
+    const v: unknown = JSON.parse(all.get(`${dir}package.json`)?.toString("utf8") ?? "");
+    return v && typeof v === "object" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Pastas de pacote dentro do tarball: a raiz ("") e cada dependência embutida (bundleDependencies), em
  * node_modules/…/. O npm instala as embutidas junto com o pai e executa os scripts de instalação delas.
@@ -281,14 +292,10 @@ export function packageDirs(all: Map<string, Buffer>): string[] {
   return dirs;
 }
 
-function entryPoints(pkgJson: Buffer | undefined, dir = ""): string[] {
-  if (!pkgJson) return [];
-  let pkg: { main?: unknown; bin?: unknown; exports?: unknown };
-  try {
-    pkg = JSON.parse(pkgJson.toString("utf8"));
-  } catch {
-    return [];
-  }
+/** `main`, `bin` e `exports` do package.json do próprio tarball (o que o Node lê ao carregar o pacote). */
+function entryPoints(all: Map<string, Buffer>, dir = ""): string[] {
+  const pkg = readPackageJson(all, dir);
+  if (!pkg) return [];
   const out: string[] = [];
   const add = (v: unknown) => {
     if (typeof v === "string" && !v.includes("*")) {
@@ -303,9 +310,9 @@ function entryPoints(pkgJson: Buffer | undefined, dir = ""): string[] {
     else if (v && typeof v === "object")
       for (const [k, x] of Object.entries(v)) if (k !== "types" && k !== "typings") walk(x, depth + 1);
   };
-  add(pkg?.main);
-  walk(pkg?.bin, 1);
-  walk(pkg?.exports, 0);
+  add(pkg.main);
+  walk(pkg.bin, 1);
+  walk(pkg.exports, 0);
   return out;
 }
 
@@ -349,13 +356,12 @@ function pathsIn(v: unknown, depth = 0): string[] {
   return [];
 }
 
-/**
- * Arquivos que só o executável de linha de comando (`bin`) carrega: nem o `main`/`exports`/`module`/`browser`
- * (o que o projeto importa) nem a instalação. Ex.: o `dist/cli.cjs` do dotenv 18, que executa o comando
- * passado em `dotenv run`, enquanto o `dotenv/config` importado pelo projeto não executa nada.
- * Pacote sem código de biblioteca (só de linha de comando) devolve vazio: ali o `bin` é o próprio pacote.
- * Só a raiz do pacote; `require` com nome montado em tempo de execução não é seguido.
- */
+/** O que `require("pacote")` pode carregar: `main`, `module`, `exports` e `browser`; sem main nem exports, o index.js. */
+const libraryEntries = (pkg: PackageJson): string[] => [
+  ...pathsIn(pkg.main), ...pathsIn(pkg.module), ...pathsIn(pkg.exports), ...(typeof pkg.browser === "string" ? pathsIn(pkg.browser) : []),
+  ...(pkg.main === undefined && pkg.exports === undefined ? ["index.js"] : []),
+];
+
 /** Arquivos de teste, exemplo ou benchmark: `test/`, `__tests__/`, `bench/`, `examples/`, `fixtures/`, `*.test.js`, `*.spec.js`. */
 const TEST_PATH = /(^|\/)(__(tests|mocks|fixtures|benchmarks)__|tests?|specs?|benchmarks?|bench|examples?|fixtures?)\/|\.(test|spec)\.[cm]?[jt]sx?$/i;
 /**
@@ -373,17 +379,9 @@ const DYNAMIC_LOAD = /\b(?:require|import)\s*\(\s*(?!(["'])[^"'`\n]*\1\s*\))|\bn
 export function testOnlyFiles(all: Map<string, Buffer>, install: Set<string>): Set<string> {
   const candidates = [...all.keys()].filter((p) => TEST_PATH.test(p));
   if (!candidates.length) return new Set();
-  let pkg: { main?: unknown; module?: unknown; browser?: unknown; exports?: unknown; bin?: unknown };
-  try {
-    pkg = JSON.parse(all.get("package.json")?.toString("utf8") ?? "");
-  } catch {
-    return new Set();
-  }
-  if (!pkg || typeof pkg !== "object") return new Set();
-  const starts = [...pathsIn(pkg.main), ...pathsIn(pkg.module), ...pathsIn(pkg.exports), ...pathsIn(pkg.bin), ...install,
-    ...(typeof pkg.browser === "string" ? pathsIn(pkg.browser) : [])];
-  if (pkg.main === undefined && pkg.exports === undefined) starts.push("index.js");
-  const used = reachableFrom(all, starts);
+  const pkg = readPackageJson(all);
+  if (!pkg) return new Set();
+  const used = reachableFrom(all, [...libraryEntries(pkg), ...pathsIn(pkg.bin), ...install]);
   for (const f of used) {
     const data = all.get(f)!;
     if (data.length > MAX_FILE_BYTES || DYNAMIC_LOAD.test(data.toString("utf8"))) return new Set();
@@ -391,18 +389,17 @@ export function testOnlyFiles(all: Map<string, Buffer>, install: Set<string>): S
   return new Set(candidates.filter((p) => !used.has(p)));
 }
 
+/**
+ * Arquivos que só o executável de linha de comando (`bin`) carrega: nem o `main`/`exports`/`module`/`browser`
+ * (o que o projeto importa) nem a instalação. Ex.: o `dist/cli.cjs` do dotenv 18, que executa o comando
+ * passado em `dotenv run`, enquanto o `dotenv/config` importado pelo projeto não executa nada.
+ * Pacote sem código de biblioteca (só de linha de comando) devolve vazio: ali o `bin` é o próprio pacote.
+ * Só a raiz do pacote; `require` com nome montado em tempo de execução não é seguido.
+ */
 export function binOnlyFiles(all: Map<string, Buffer>, install: Set<string>): Set<string> {
-  let pkg: { main?: unknown; module?: unknown; browser?: unknown; exports?: unknown; bin?: unknown };
-  try {
-    pkg = JSON.parse(all.get("package.json")?.toString("utf8") ?? "");
-  } catch {
-    return new Set();
-  }
-  if (!pkg || typeof pkg !== "object") return new Set();
-  const lib = [...pathsIn(pkg.main), ...pathsIn(pkg.module), ...pathsIn(pkg.exports), ...(typeof pkg.browser === "string" ? pathsIn(pkg.browser) : [])];
-  // Sem main nem exports, `require("pacote")` carrega o index.js.
-  if (pkg.main === undefined && pkg.exports === undefined) lib.push("index.js");
-  const libFiles = reachableFrom(all, lib);
+  const pkg = readPackageJson(all);
+  if (!pkg) return new Set();
+  const libFiles = reachableFrom(all, libraryEntries(pkg));
   if (!libFiles.size) return new Set();
   const out = new Set<string>();
   for (const f of reachableFrom(all, pathsIn(pkg.bin))) if (!libFiles.has(f) && !install.has(f)) out.add(f);

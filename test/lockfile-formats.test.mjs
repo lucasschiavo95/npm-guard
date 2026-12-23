@@ -105,8 +105,6 @@ test("yarn.lock berry: resolution npm:, plataforma, workspace e patch interno ig
   assert.equal(r.format, "yarn");
   const d = by(r);
   assert.deepEqual(Object.keys(d).sort(), ["@esbuild/linux-x64@0.21.5", "string-width@4.2.3", "typescript@5.4.5"]);
-  assert.equal(d["@esbuild/linux-x64@0.21.5"].platformSpecific, true);
-  assert.equal(d["typescript@5.4.5"].platformSpecific, false);
   assert.deepEqual(r.skipped.map((s) => s.name), ["lib"]);
 });
 
@@ -152,7 +150,6 @@ test("pnpm-lock v6: peers no nome, dev, plataforma e tarball fora do registry", 
   assert.equal(d["typescript@5.4.5"].dev, true);
   assert.equal(d["react-dom@18.3.1"].dev, false);
   assert.equal(d["react-dom@18.3.1"].integrity, SRI);
-  assert.equal(d["@esbuild/linux-x64@0.21.5"].platformSpecific, true);
   assert.equal(r.skipped.length, 1);
 });
 
@@ -371,7 +368,6 @@ test("bun.lock: alias pelo nome real, versão aninhada, dev, plataforma, workspa
   assert.equal(d["ms@2.1.2"].dev, true, "o ms que só o debug (dev) usa");
   assert.equal(d["debug@4.3.4"].dev, true);
   assert.equal(d["@esbuild/linux-x64@0.25.4"].dev, false, "alcançado pela optionalDependency de produção");
-  assert.equal(d["@esbuild/linux-x64@0.25.4"].platformSpecific, true);
   assert.equal(d["ms@2.1.3"].integrity, SRI);
   assert.deepEqual(r.skipped.map((s) => s.name), ["isarray"]);
 });

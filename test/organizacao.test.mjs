@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareVersions } from "../dist/scan-lock.js";
+import { compareVersions } from "../dist/registry.js";
 import { printReport, printScan } from "../dist/report.js";
 import { buildReport, signalPoints, NEVER_BASELINE } from "../dist/score.js";
 import { LEVEL_RANK, levelOf } from "../dist/types.js";

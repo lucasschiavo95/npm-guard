@@ -83,11 +83,11 @@ export const parseLevel = (s: string): number =>
 const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta merece revisão manual; baixa não prova que é seguro.",
   "Note: a heuristic, not a guarantee. A high score calls for manual review; a low one does not prove it is safe.");
 
-/** Fora do modo --base, nada analisado e algo pulado: um "tudo certo" ali seria falso (ex.: lockfile de registry próprio). */
 /** No modo PR, as entradas "igual" são só as que o OSV acusou (já estavam no lockfile): não contam como mudança do PR. */
 const changedCount = (r: ScanResult) => r.entries.filter((e) => e.status !== "igual").length;
 const OSV_FAILED = () => t("A consulta à base de malware conhecido (OSV) falhou; o resto da análise rodou normalmente.",
   "The known-malware lookup (OSV) failed; the rest of the analysis ran normally.");
+/** Fora do modo --base, nada analisado e algo pulado: um "tudo certo" ali seria falso (ex.: lockfile de registry próprio). */
 const nothingAnalyzed = (r: ScanResult) => !r.baseMode && r.entries.length === 0 && r.skipped.length > 0;
 
 export function printScan(r: ScanResult, minLevel: number): void {

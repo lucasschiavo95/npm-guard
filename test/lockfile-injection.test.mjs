@@ -89,7 +89,7 @@ test("lockfile antigo com integridade sha1 não acusa adulteração; sha512 dife
 
 test("tirar o resolved e a integridade (omit-lockfile-registry-resolved) ou trocar o host do espelho não é origem alterada", async () => {
   const { classify, markChangedSources } = await import("../dist/scan-lock.js");
-  const dep = (extra) => ({ name: "a", version: "1.0.0", dev: false, platformSpecific: false, ...extra });
+  const dep = (extra) => ({ name: "a", version: "1.0.0", dev: false, ...extra });
   const base = [dep({ resolved: "https://registry.npmjs.org/a/-/a-1.0.0.tgz", integrity: "sha512-x" })];
   const status = (head) => {
     const all = classify([head], new Map([["a", ["1.0.0"]]]));

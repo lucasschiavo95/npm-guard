@@ -2,6 +2,15 @@
 
 ## Não publicado
 
+- **Segurança: o lockfile não tira mais uma dependência da análise.** Um PR podia marcar a dependência com `"inBundle": true` (ela saía como "embutida no pacote pai") ou com `"os"`/`"cpu"` (só os metadados eram vistos), e o npm a baixava e instalava do mesmo jeito. Agora:
+  - "embutida" só vale se um pacote acima dela declara `bundleDependencies` no lockfile. As dependências que o próprio projeto embute (como no npm/cli) também passam a ser analisadas;
+  - "binário por plataforma" é decidido pelo que o registry publica: o nome cita a plataforma e não há script de instalação nem ponto de entrada em JavaScript. Antes, bastava o pacote declarar `os`: `systeminformation`, `onnxruntime-node` e `fsevents`, que são JavaScript, nunca eram lidos.
+- **Nomes disfarçados**: `require("child_process")` é reconhecido com o nome numa constante, em pedaços (`join`, `split`/`reverse`, `concat`, `replace`), em base64, hexadecimal ou códigos de caractere, num objeto ou numa lista, e por `Module._load`, `createRequire` renomeado, `getBuiltinModule` desestruturado e `import("data:…")`. Também `fetch` e `process` guardados com outro nome, e caminhos como o `~/.npmrc` montados aos poucos ou dentro de um comando (`curl -d @$HOME/.npmrc`).
+- **Scripts de instalação**: o script chamado por outro (`"postinstall": "npm run setup"`) entra na análise; `python -c`, `perl -e`, `ruby -e`, `git clone`, `pip install`, `certutil` e `deno run https://…` contam como `install-script-dangerous`; o código de um `node -e` passa pelo analisador; um `curl … | sh` dentro do `.js` da instalação conta como `install-file-dangerous`. O motivo mostra o trecho perigoso, e não só o começo do script.
+- **Trocar o arquivo que a instalação já executava alerta**: um binário ou um `.sh` com o mesmo nome e outro conteúdo passava como "já fazia isso antes".
+- **Sinais novos**: `invisible-code` (40), código em caracteres invisíveis, como no GlassWorm; `bin-shadow` (30), um executável com o nome de `node`, `npm`, `git`… que roda no lugar do verdadeiro nos scripts do projeto. `exfil-endpoint` inclui bots do Telegram com o token no código, e `new-endpoint`, o `src` de imagens e scripts.
+- Correção: com um `binding.gyp` que executa comandos e só um `preinstall`, o motivo saía com "undefined" no texto.
+- Interno: a resolução de nomes e textos saiu do `analyzer.ts` para o `resolve.ts`; uma leitura só do `package.json` do tarball; a análise de um pacote sem rede virou uma função própria (`analyzePackage`).
 - **Mensagem do primeiro scan atualizada**: ela ainda dizia que ferramentas de build (vite, prisma, esbuild…) aparecem por natureza. Desde a comparação com uma versão estabelecida, quem costuma aparecer são pacotes com script de instalação, pouco baixados ou recém-criados.
 - **`new-publisher` continua valendo para quem já era mantenedor**: medimos deixar de alertar quando a conta já estava na lista de mantenedores havia pelo menos 14 dias, por causa do `typescript@7.0.2` (MÉDIO 45). Descartado: em 39 dos 52 ataques do acervo da Datadog com este sinal, a conta usada era assim. O motivo está em `docs/ALERTAS.md`.
 

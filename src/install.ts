@@ -1,4 +1,4 @@
-import { filesInScripts, packageDirs, packagePath } from "./tarball.js";
+import { filesInScripts, packageDirs, packagePath, readPackageJson } from "./tarball.js";
 import { INSTALL_SCRIPTS } from "./types.js";
 
 /**
@@ -28,13 +28,28 @@ export interface InstallPlan {
   files: Set<string>;
 }
 
-function readJson(b: Buffer | undefined): { scripts?: Record<string, unknown>; gypfile?: unknown } {
-  try {
-    const v: unknown = JSON.parse(b?.toString("utf8") ?? "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch {
-    return {}; // package.json ilegível: fica só o que o registry diz
+/** `npm run x`, `yarn x`, `pnpm run x`, `bun run x`, `node --run x`, e os atalhos `npm start`/`npm test`. */
+const RUN_SCRIPT = /\b(?:npm|pnpm|yarn|bun)\s+(?:(?:-\S+|--prefix\s+\S+)\s+)*(?:run(?:-script)?\s+(?:-\S+\s+)*)?([\w:.@/-]+)|\bnode\s+--run[= ]\s*([\w:.@/-]+)/g;
+
+/**
+ * O corpo de um script com os outros scripts do pacote que ele chama: `"postinstall": "npm run setup"` executa o
+ * `setup`, e é nele que está o comando. Sem isto, trocar só o `setup` por um `curl … | sh` não mudava nada no relatório.
+ */
+export function expandScript(body: string, scripts: Record<string, unknown>): string {
+  const out = [body];
+  const seen = new Set<string>();
+  for (let i = 0; i < out.length && out.length < 50; i++) {
+    for (const m of out[i].matchAll(RUN_SCRIPT)) {
+      const name = m[1] ?? m[2];
+      // O npm roda também o `pre` e o `post` do script pedido.
+      for (const k of [`pre${name}`, name, `post${name}`]) {
+        if (seen.has(k) || !Object.hasOwn(scripts, k) || typeof scripts[k] !== "string") continue;
+        seen.add(k);
+        out.push(scripts[k]);
+      }
+    }
   }
+  return out.join(" ; ");
 }
 
 /**
@@ -49,17 +64,17 @@ export function installPlan(registry: Record<string, string> | undefined, all: M
   const scripts: Record<string, string> = {};
   const files = new Set<string>();
   for (const dir of packageDirs(all)) {
-    const own = readJson(all.get(`${dir}package.json`));
+    const own = readPackageJson(all, dir) ?? {};
     const mine: Record<string, string> = {};
     for (const k of INSTALL_SCRIPTS) {
       const bodies = [dir === "" ? registry?.[k] : undefined, own.scripts?.[k]].filter((x): x is string => typeof x === "string" && x.trim() !== "");
-      if (bodies.length) mine[k] = [...new Set(bodies)].join(" ; ");
+      if (bodies.length) mine[k] = expandScript([...new Set(bodies)].join(" ; "), own.scripts ?? {});
     }
     const gyp = all.get(`${dir}binding.gyp`);
     if (gyp && own.gypfile !== false) {
       if (!mine.install && !mine.preinstall) mine.install = "node-gyp rebuild";
       const cmds = gypCommands(gyp.toString("utf8"));
-      if (cmds.length && INSTALL_SCRIPTS.some((k) => /\bnode-gyp\b/.test(mine[k] ?? ""))) mine.install = `${mine.install} ; binding.gyp: ${cmds.join(" ; ")}`;
+      if (cmds.length && INSTALL_SCRIPTS.some((k) => /\bnode-gyp\b/.test(mine[k] ?? ""))) mine.install = [mine.install, `binding.gyp: ${cmds.join(" ; ")}`].filter(Boolean).join(" ; ");
     }
     for (const [k, body] of Object.entries(mine)) {
       // Os arquivos citados no script são relativos à pasta do pacote que o executa.

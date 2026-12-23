@@ -9,8 +9,6 @@ export interface LockDep {
   /** URL de onde o gerenciador baixa o pacote (npm e yarn 1), conferida com a do registry. */
   resolved?: string;
   dev: boolean;
-  /** Pacote de binário por plataforma (os/cpu): só os metadados são analisados. */
-  platformSpecific: boolean;
   /**
    * Pode não vir do registry npm: baixado de um mirror (Artifactory, Nexus, Verdaccio…) ou sem URL no lockfile
    * (vem do registry configurado). É analisado a partir do npm, e a integridade do lockfile, se houver, tem de
@@ -78,7 +76,7 @@ class Collector {
   add(d: LockDep) {
     const key = `${d.name}@${d.version}`;
     const prev = this.deps.get(key);
-    if (prev) { prev.dev = prev.dev && d.dev; prev.platformSpecific = prev.platformSpecific && d.platformSpecific; return; }
+    if (prev) { prev.dev = prev.dev && d.dev; return; }
     this.deps.set(key, d);
   }
   skip(name: string, version: string | undefined, reason: string, source?: string) {
@@ -108,10 +106,31 @@ export function parseLockfile(file: string): ParsedLock {
 /** O que o package-lock.json traz de cada pacote (só os campos usados aqui; os outros são ignorados). */
 interface NpmLockEntry {
   name?: string; version?: string; resolved?: string; integrity?: string; link?: boolean;
-  dev?: boolean; inBundle?: boolean; bundled?: boolean; os?: unknown; cpu?: unknown;
+  dev?: boolean; inBundle?: boolean; bundled?: boolean;
+  bundleDependencies?: unknown; bundledDependencies?: unknown;
   dependencies?: Record<string, NpmLockEntry>; // v1: árvore aninhada
 }
 interface NpmLock { lockfileVersion?: number; packages?: Record<string, NpmLockEntry>; dependencies?: Record<string, NpmLockEntry> }
+
+/**
+ * Se a dependência em `path` vem mesmo dentro do tarball de outra. O `inBundle` sozinho não basta: marcado à mão num
+ * pacote comum, o npm o baixa do registry e instala do mesmo jeito. Só quando o pacote de fora (o primeiro acima que
+ * não é embutido) declara `bundleDependencies` no lockfile o npm deixa de baixá-lo. As dependências embutidas do
+ * próprio projeto (raiz ou workspace com `bundleDependencies`, como o npm/cli) também são baixadas do registry.
+ */
+function bundledInParent(path: string, packages: Record<string, NpmLockEntry>): boolean {
+  for (let p = path; ; ) {
+    const i = p.lastIndexOf("/node_modules/");
+    if (i === -1) return false;
+    p = p.slice(0, i);
+    if (!/(^|\/)node_modules\//.test(p)) return false; // workspace
+    const parent = packages[p];
+    if (!parent) return false;
+    if (parent.inBundle) continue;
+    const list = parent.bundleDependencies ?? parent.bundledDependencies;
+    return list === true || (Array.isArray(list) && list.length > 0);
+  }
+}
 
 function parseNpmLock(text: string): ParsedLock {
   let lock: NpmLock;
@@ -123,10 +142,10 @@ function parseNpmLock(text: string): ParsedLock {
   const lockfileVersion = lock?.lockfileVersion ?? 1;
   const c = new Collector();
 
-  const consider = (name: string, v: NpmLockEntry | null | undefined): void => {
+  const consider = (name: string, v: NpmLockEntry | null | undefined, bundled: boolean): void => {
     if (!v || !v.version || v.link) return;
     // Embutido: o código vem dentro do tarball do pacote pai, que é analisado.
-    if (v.inBundle || v.bundled) return c.skip(name, v.version, t("embutido no pacote pai", "bundled inside its parent package"));
+    if (bundled) return c.skip(name, v.version, t("embutido no pacote pai", "bundled inside its parent package"));
     const resolved = v.resolved;
     if (!resolved) {
       // Sem `resolved` (npm com `omit-lockfile-registry-resolved`, como no próprio npm/cli): o npm instala
@@ -134,15 +153,13 @@ function parseNpmLock(text: string): ParsedLock {
       // No lockfile v1, git e pasta local vêm sem `resolved` e com a origem no `version`: esses continuam de fora.
       if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]*)?$/.test(v.version))
         return c.skip(name, v.version, outside(v.version), v.version);
-      return c.add({ name, version: v.version, integrity: sha512(v.integrity), dev: v.dev === true,
-        platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu), mirror: true });
+      return c.add({ name, version: v.version, integrity: sha512(v.integrity), dev: v.dev === true, mirror: true });
     }
     const mirror = !resolved.startsWith(REGISTRY_PREFIX);
     if (mirror && !viaMirror(resolved, name, v.version, v.integrity)) return c.skip(name, v.version, outside(resolved), resolved);
     // Como no yarn e no pnpm, só o sha512: lockfiles antigos guardam sha1 (o `shasum`), e o registry publica
     // sha512 até para as versões antigas, então comparar os dois daria "lockfile adulterado" falso.
-    c.add({ name, version: v.version, integrity: sha512(v.integrity), resolved, dev: v.dev === true,
-      platformSpecific: Array.isArray(v.os) || Array.isArray(v.cpu), ...(mirror ? { mirror } : {}) });
+    c.add({ name, version: v.version, integrity: sha512(v.integrity), resolved, dev: v.dev === true, ...(mirror ? { mirror } : {}) });
   };
 
   if (lock?.packages) {
@@ -150,14 +167,15 @@ function parseNpmLock(text: string): ParsedLock {
     for (const [path, v] of Object.entries(lock.packages)) {
       const idx = path.lastIndexOf("node_modules/");
       if (idx === -1) continue; // raiz e workspaces
-      consider(v.name ?? path.slice(idx + "node_modules/".length), v);
+      consider(v.name ?? path.slice(idx + "node_modules/".length), v, v.inBundle === true && bundledInParent(path, lock.packages));
     }
   } else if (lock?.dependencies) {
     // lockfileVersion 1 (npm 6): árvore aninhada
-    const walk = (tree: Record<string, NpmLockEntry>) => {
+    const walk = (tree: Record<string, NpmLockEntry>, nested = false) => {
       for (const [name, v] of Object.entries(tree)) {
-        consider(name, v);
-        if (v?.dependencies) walk(v.dependencies);
+        // O v1 não diz quem embute: vale o `bundled` de uma dependência aninhada e sem URL própria, como o npm 6 grava.
+        consider(name, v, nested && v?.bundled === true && !v.resolved);
+        if (v?.dependencies) walk(v.dependencies, true);
       }
     };
     walk(lock.dependencies);
@@ -170,7 +188,7 @@ function parseNpmLock(text: string): ParsedLock {
 
 // ---------------------------------------------------------------------------------------------
 // bun.lock (Bun 1.2+): JSON com vírgulas sobrando. Cada pacote é uma lista:
-//   do registry:  "chave": ["nome@1.2.3", "<registry ou vazio>", { dependencies, os, cpu… }, "sha512-…"]
+//   do registry:  "chave": ["nome@1.2.3", "<registry ou vazio>", { dependencies… }, "sha512-…"]
 //   de fora:      "chave": ["nome@https://…tgz" | "nome@github:…" | "nome@workspace:…", { … }, "…"]
 // A chave é o caminho na árvore: "debug/ms" é o `ms` que só o `debug` usa.
 
@@ -197,7 +215,7 @@ function stripTrailingCommas(text: string): string {
   return out;
 }
 
-type BunMeta = { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; os?: unknown; cpu?: unknown };
+type BunMeta = { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> };
 interface BunLock {
   lockfileVersion?: number;
   workspaces?: Record<string, { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> }>;
@@ -264,12 +282,10 @@ function parseBunLock(text: string): ParsedLock | null {
     const fromRegistry = /^\d/.test(spec) && typeof registry === "string" && (registry === "" || /^https:\/\/registry\.npmjs\.org\/?$/.test(registry));
     // Registry próprio (mirror): o bun grava só o endereço do registry, e confere o tarball com a integridade.
     const mirror = !fromRegistry && /^\d/.test(spec) && typeof registry === "string" && /^https?:\/\/[^\s]+$/.test(registry) && !!integrity;
-    const meta = metaOf(entry);
-    const platformSpecific = meta.os !== undefined || meta.cpu !== undefined;
     // Declarada pela URL do tarball do registry ("ms203": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz"): é o pacote do npm.
     const fromUrl = !fromRegistry && !mirror && REGISTRY_HOSTS.test(spec) && integrity ? tarballPackage(spec) : null;
     if (fromUrl) {
-      c.add({ name: fromUrl.name, version: fromUrl.version, integrity, resolved: spec, dev: !prod.has(key), platformSpecific });
+      c.add({ name: fromUrl.name, version: fromUrl.version, integrity, resolved: spec, dev: !prod.has(key) });
       continue;
     }
     if (!fromRegistry && !mirror) {
@@ -277,15 +293,14 @@ function parseBunLock(text: string): ParsedLock | null {
       c.skip(name, /^\d/.test(spec) ? spec : undefined, outside(source), source);
       continue;
     }
-    c.add({ name, version: spec, integrity, dev: !prod.has(key), platformSpecific,
-      ...(mirror ? { mirror } : {}) });
+    c.add({ name, version: spec, integrity, dev: !prod.has(key), ...(mirror ? { mirror } : {}) });
   }
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------
 // yarn.lock e pnpm-lock.yaml: blocos "chave:" seguidos de campos indentados. Um leitor de linhas
-// basta para o que interessa (nome, versão, origem, integridade, os/cpu), sem dependência de YAML.
+// basta para o que interessa (nome, versão, origem, integridade), sem dependência de YAML.
 
 interface Block { key: string; fields: Map<string, string>; children: Map<string, Map<string, string>> }
 
@@ -352,7 +367,7 @@ function parseYarnLock(text: string): ParsedLock {
       // do npm aparece em outra entrada e é analisado lá.
       if (/^patch:.*#optional!builtin</.test(rest)) continue;
       if (!/^npm:\d/.test(rest)) { c.skip(name || splitSpec(firstSpec)[0], version, outside(rest), rest); continue; }
-      c.add({ name, version: rest.slice(4), dev: false, platformSpecific: /\b(os|cpu)=/.test(b.fields.get("conditions") ?? "") });
+      c.add({ name, version: rest.slice(4), dev: false });
     } else {
       const resolved = b.fields.get("resolved") ?? "";
       const declared = splitSpec(firstSpec)[0];
@@ -362,11 +377,11 @@ function parseYarnLock(text: string): ParsedLock {
         // O nome real vem da URL do tarball (no alias "x@npm:outro@1", o pacote baixado é "outro").
         const m = mirrorTarball(resolved);
         if (!m || !viaMirror(resolved, m.name, version, integrity)) { c.skip(declared, version, outside(resolved), resolved); continue; }
-        c.add({ name: m.name, version, integrity, resolved, dev: false, platformSpecific: false, mirror: true });
+        c.add({ name: m.name, version, integrity, resolved, dev: false, mirror: true });
         continue;
       }
       const path = resolved.replace(REGISTRY_HOSTS, "").split("/-/")[0];
-      c.add({ name: decodeURIComponent(path), version, integrity, resolved, dev: false, platformSpecific: false });
+      c.add({ name: decodeURIComponent(path), version, integrity, resolved, dev: false });
     }
   }
   return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };
@@ -425,13 +440,11 @@ function parsePnpmDoc(lines: string[], c: Collector): number {
     const integrity = resolution.match(/integrity:\s*([^,}\s]+)/)?.[1];
     const tarball = resolution.match(/tarball:\s*([^,}\s]+)/)?.[1];
     const dev = prodReachable ? !prodReachable.has(`${name}@${version}`) : b.fields.get("dev") === "true";
-    const platformSpecific = b.fields.has("os") || b.fields.has("cpu");
     // Dependência declarada pela URL do tarball ("zod443": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz", como no
     // zod): se a URL é a do registry, ou de um mirror com sha512, é o pacote do npm. Nome e versão vêm da URL.
     const fromUrl = tarball && !/\b(commit|repo|directory|type):/.test(resolution) ? tarballPackage(tarball) : null;
     if (fromUrl && sha512(integrity) && (REGISTRY_HOSTS.test(tarball!) || viaMirror(tarball!, fromUrl.name, fromUrl.version, integrity))) {
-      c.add({ name: fromUrl.name, version: fromUrl.version, integrity: sha512(integrity), resolved: tarball, dev, platformSpecific,
-        ...(REGISTRY_HOSTS.test(tarball!) ? {} : { mirror: true }) });
+      c.add({ name: fromUrl.name, version: fromUrl.version, integrity: sha512(integrity), resolved: tarball, dev, ...(REGISTRY_HOSTS.test(tarball!) ? {} : { mirror: true }) });
       continue;
     }
     // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {directory: …} não.
@@ -442,7 +455,7 @@ function parsePnpmDoc(lines: string[], c: Collector): number {
       c.skip(name, version, outside(source), source);
       continue;
     }
-    c.add({ name, version, integrity: sha512(integrity), dev, platformSpecific });
+    c.add({ name, version, integrity: sha512(integrity), dev });
   }
   return lockfileVersion;
 }

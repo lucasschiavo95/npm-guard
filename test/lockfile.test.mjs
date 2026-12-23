@@ -32,8 +32,6 @@ test("lockfile v3: dependências, dev, escopo, alias e plataforma", () => {
   assert.equal(by["a"].dev, false);
   assert.equal(by["a"].integrity, "sha512-aaa");
   assert.equal(by["@s/b"].dev, true);
-  assert.equal(by["@esbuild/linux-x64"].platformSpecific, true);
-  assert.equal(by["a"].platformSpecific, false);
 });
 
 test("dependências fora do registry npm ou embutidas são listadas como não analisadas", () => {
@@ -43,13 +41,14 @@ test("dependências fora do registry npm ou embutidas são listadas como não an
       "": {},
       "node_modules/gitdep": { version: "1.0.0", resolved: "git+ssh://git@github.com/x/y.git#abc" },
       "node_modules/semresolved": { version: "1.0.0" },
-      "node_modules/embutido": { version: "1.0.0", inBundle: true, resolved: "https://registry.npmjs.org/embutido/-/embutido-1.0.0.tgz" },
+      "node_modules/pai": { version: "1.0.0", resolved: "https://registry.npmjs.org/pai/-/pai-1.0.0.tgz", bundleDependencies: ["embutido"] },
+      "node_modules/pai/node_modules/embutido": { version: "1.0.0", inBundle: true },
       "node_modules/linked": { resolved: "../linked", link: true },
     },
   };
   const { deps, skipped } = parseLockfile(write(lock));
   // Sem `resolved` (omit-lockfile-registry-resolved): vem do registry configurado e é analisado pelo npm.
-  assert.deepEqual(deps.map((d) => [d.name, d.mirror]), [["semresolved", true]]);
+  assert.deepEqual(deps.map((d) => [d.name, d.mirror]), [["semresolved", true], ["pai", undefined]]);
   assert.deepEqual(skipped.map((s) => s.name).sort(), ["embutido", "gitdep"]);
   assert.match(skipped.find((s) => s.name === "gitdep").reason, /fora do registry/);
 });

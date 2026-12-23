@@ -1,7 +1,7 @@
 import { INSTALL_SCRIPTS, levelOf, type Finding, type Report, type Signal } from "./types.js";
 import { versionsByDate, type Packument, type VersionMeta } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
-import { EXFIL_ENDPOINT } from "./analyzer.js";
+import { analyzeFile, EXFIL_ENDPOINT } from "./analyzer.js";
 import { mirrorTarball } from "./lockfile.js";
 import { t } from "./i18n.js";
 
@@ -131,13 +131,23 @@ const SIGNALS = {
   },
   "exfil-endpoint": {
     points: 40,
-    reason: () => t("Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, Webhook Site, pipedream, webhook do Discord…)",
-      "References a data collection service (oastify, Burp Collaborator, interactsh, Webhook Site, pipedream, Discord webhook…)"),
+    reason: () => t("Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, Webhook Site, pipedream, webhook do Discord, bot do Telegram…)",
+      "References a data collection service (oastify, Burp Collaborator, interactsh, Webhook Site, pipedream, Discord webhook, Telegram bot…)"),
   },
   "hidden-code": {
     points: 40,
     reason: () => t("Código escondido depois de 150+ espaços na mesma linha (fica fora da tela no editor e no diff)",
       "Code hidden after 150+ spaces on the same line (off screen in the editor and in the diff)"),
+  },
+  "invisible-code": {
+    points: 40,
+    reason: () => t("Sequência longa de caracteres invisíveis (Unicode), que esconde código num texto que parece vazio (GlassWorm)",
+      "Long run of invisible Unicode characters, which hides code inside text that looks empty (GlassWorm)"),
+  },
+  "bin-shadow": {
+    points: 30,
+    reason: (cmds: string) => t(`Instala um executável com o nome de um comando do sistema (${cmds}): dentro dos scripts do projeto, ele roda no lugar do verdadeiro`,
+      `Installs an executable named after a system command (${cmds}): inside the project's scripts, it runs instead of the real one`),
   },
   obfuscation: { points: 25, reason: () => t("Código ofuscado (identificadores no estilo _0x…)", "Obfuscated code (_0x… style identifiers)") },
   "encoded-blob": {
@@ -214,7 +224,7 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "install-script-dangerous", "install-file-dangerous", "opaque-install-file",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -255,12 +265,33 @@ function mixedChains(f: Finding[]): string | null {
 // Palavras inteiras: sem o \b, "rsync", "npm run sync" e "func" contavam como `nc` (netcat).
 // npx/dlx/npm install na instalação baixam e executam pacotes que não estão no lockfile (nem foram analisados).
 const SHELL_FETCH_EXEC = /(\b(curl|wget|powershell|nc|npx|bunx|crontab|schtasks|launchctl)\b|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add|publish)\b|\b(trufflehog|gitleaks)\b|\bbash\s+-c\b|\|\s*(sh|bash)\b)/i;
+/** Código escrito na linha de comando de outra linguagem, ou programas que baixam e executam sem passar pelo curl. */
+const OTHER_FETCH_EXEC = /\b(python3?|py)\s+-c\b|\b(ruby|perl)\s+-e\b|\bphp\s+-r\b|\b(deno|bun)\s+run\b[^;&|]*\bhttps?:|\b(certutil|bitsadmin|mshta|osascript)\b|\bgit\s+clone\b|\bpip3?\s+install\b/i;
 /** Código inline (`node -e`) só é perigoso se baixar, decodificar ou executar algo: um
  *  `node -e "try{require('./postinstall')}catch(e){}"` (core-js) é só um jeito de rodar um arquivo. */
 const NODE_INLINE = /\bnode\s+(?:-e|--eval|-p|--print)\b/i;
 const INLINE_RISK = /(child_process|\b(exec|execSync|spawn|spawnSync|eval|Function|fetch|atob)\s*\(|require\(\s*['"](https?|net|dns|tls|dgram|child_process)['"]|https?:\/\/|base64)/i;
-export function dangerousInstallScript(body: string): boolean {
-  return SHELL_FETCH_EXEC.test(body) || (NODE_INLINE.test(body) && INLINE_RISK.test(body));
+const INLINE_CODE = /\bnode\s+(?:-e|--eval|-p|--print|-pe)\s+(?:"((?:\\.|[^"\\])*)"|'([^']*)')/gi;
+const INLINE_RULES = new Set(["child_process", "network", "eval", "code-load", "base64-decode", "sensitive-path", "env-bulk", "obfuscation"]);
+/** Onde está o comando perigoso num script de instalação, ou -1. */
+function dangerAt(body: string): number {
+  const direct = body.search(SHELL_FETCH_EXEC);
+  if (direct !== -1) return direct;
+  const other = body.search(OTHER_FETCH_EXEC);
+  if (other !== -1) return other;
+  const inline = body.search(NODE_INLINE);
+  if (inline === -1 || INLINE_RISK.test(body)) return inline;
+  // O mesmo código com os nomes montados em pedaços: passa pela análise dos arquivos.
+  const code = [...body.matchAll(INLINE_CODE)].find((m) =>
+    analyzeFile({ path: "node -e", content: m[1]?.replace(/\\(["\\$`])/g, "$1") ?? m[2] ?? "" }).some((f) => INLINE_RULES.has(f.rule)));
+  return code?.index ?? -1;
+}
+export const dangerousInstallScript = (body: string): boolean => dangerAt(body) !== -1;
+
+/** O trecho do script que o motivo mostra: o que importa pode estar no fim, depois de muito texto inofensivo. */
+function excerpt(body: string, at: number): string {
+  const start = at < 60 ? 0 : at - 20;
+  return `${start ? "…" : ""}${body.slice(start, start + 80)}`;
 }
 
 /** Cria o sinal `id` com os pontos e o motivo da tabela. */
@@ -359,7 +390,8 @@ export function buildReport(i: ScoreInput): Report {
     if (prevBody !== body) add("install-script", installScripts.join(", "));
     // A anterior não tinha nenhum: o jeito mais comum de uma versão comprometida rodar código (Toptal, vant, is, Shai-Hulud).
     if (prevBody === "") add("new-install-script", i.version);
-    if (dangerousInstallScript(body)) add("install-script-dangerous", body.slice(0, 80));
+    const danger = dangerAt(body);
+    if (danger !== -1) add("install-script-dangerous", excerpt(body, danger));
     scriptExfil = EXFIL_ENDPOINT.test(body) && !(prevBody && EXFIL_ENDPOINT.test(prevBody));
   }
 
@@ -384,13 +416,15 @@ export function buildReport(i: ScoreInput): Report {
   // Aninhamento fundo demais para o parser: o arquivo foi lido só como texto (o que o texto mostra pontua à parte).
   // Vale pouco: código gerado (concatenações e cadeias enormes) também chega lá.
   if (fresh(rule("too-deep"))) add("too-deep");
-  if (fresh(rule("opaque-install-file"))) add("opaque-install-file");
-  if (fresh(rule("install-file-dangerous"))) add("install-file-dangerous");
+  // Pelo conteúdo, e não só pela regra: trocar o binário ou o .sh que a instalação já executava é código novo na máquina.
+  const same = (x: Finding) => !!prev?.some((p) => p.rule === x.rule && p.file === x.file && p.hash === x.hash);
+  for (const r of ["opaque-install-file", "install-file-dangerous"] as const) if (cur.some((x) => x.rule === r && !same(x))) add(r);
+  const shadowed = cur.filter((x) => x.rule === "bin-shadow" && !prev?.some((p) => p.rule === x.rule && p.detail === x.detail)).map((x) => x.detail);
+  if (shadowed.length) add("bin-shadow", shadowed.join(", "));
 
   // Arquivo grande demais para analisar: no diff, pontua se for novo OU se o conteúdo mudou (hash diferente);
   // senão um ataque escondido num arquivo grande que o pacote já publicava passaria sem alerta.
-  const unchanged = (x: Finding) => !!prev?.some((p) => p.rule === "skipped-file" && p.file === x.file && p.hash === x.hash);
-  const skippedNew = cur.filter((x) => x.rule === "skipped-file" && !unchanged(x));
+  const skippedNew = cur.filter((x) => x.rule === "skipped-file" && !same(x));
   if (skippedNew.length) {
     const changed = prev ? skippedNew.filter((x) => prev.some((p) => p.rule === "skipped-file" && p.file === x.file)).length : 0;
     add("skipped-file", skippedNew.length, changed);
@@ -402,6 +436,7 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
   if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
   if (fresh(rule("hidden-code"))) add("hidden-code");
+  if (fresh(rule("invisible-code"))) add("invisible-code");
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);
