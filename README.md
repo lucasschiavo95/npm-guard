@@ -133,7 +133,7 @@ Sem o `npm link`, rode direto: `node dist/cli.js check express`.
 
 ### Projeto inteiro
 
-Dentro da pasta de um projeto que tenha `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock` (o primeiro que existir, nessa ordem; ou passe o caminho: `npm-guard scan pnpm-lock.yaml`):
+Dentro da pasta de um projeto que tenha `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock` (se houver mais de um, todos são analisados juntos; ou passe o caminho: `npm-guard scan pnpm-lock.yaml`):
 
 ```bash
 npm-guard scan
@@ -144,7 +144,7 @@ npm-guard scan
 | `--all` | Mostra todos os pacotes, inclusive os de risco baixo |
 | `--min <nivel>` | Nível mínimo mostrado: `baixo`, `medio` (padrão) ou `alto` |
 | `--prod` | Ignora `devDependencies` |
-| `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile |
+| `--base <lockfile>` | Analisa só o que é novo ou mudou em relação a outro lockfile (ou aos de uma pasta) |
 | `--no-osv` | Não consulta a base de malware conhecido do OSV |
 | `--min-age <dias>` | Quarentena: versão publicada há menos dias que isso é risco **ALTO** (ex.: `3`) |
 | `--fail-on <nivel>` | Código de saída 1 se houver pacote **não aprovado** com risco >= `medio` ou `alto` (ou, com `--base`, um que passou a vir de fora do registry); 2 se algum pacote não pôde ser analisado |
@@ -195,9 +195,11 @@ on:
   pull_request:
     paths:
       - package-lock.json
+      - npm-shrinkwrap.json
       - pnpm-lock.yaml
       - yarn.lock
       - bun.lock
+      - .npmrc
 
 permissions:
   contents: read
@@ -216,7 +218,7 @@ jobs:
 
 | Entrada | Padrão | O que faz |
 |---|---|---|
-| `lockfile` | o que existir na raiz | Caminho do `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock`, relativo à raiz do repositório |
+| `lockfile` | todos os da raiz | Caminho do `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` ou `bun.lock`, relativo à raiz do repositório |
 | `fail-on` | `none` | Reprova o job se houver dependência não aprovada com risco >= `medio` ou `alto` |
 | `min-level` | `medio` | Nível mínimo mostrado no relatório |
 | `osv` | `true` | Consulta a base de malware conhecido do OSV (envia nome e versão das dependências do registry npm; as de mirror não vão) |
@@ -396,7 +398,7 @@ Usa o test runner nativo do Node, **sem dependências extras**, e roda **offline
 - **Tarballs montados para enganar**: o leitor de tar segue as regras do tar que o npm usa para instalar (tipos de arquivo, blocos de zeros, tamanhos em base-256, cabeçalhos PAX, checksum inválido); código em arquivo sem extensão `.js` carregado por `main`, `bin`, `exports` ou `require` é analisado.
 - **Scripts de instalação escondidos**: script que só existe no `package.json` de dentro do tarball, `binding.gyp` que executa comandos (o npm roda o `node-gyp` sozinho) e scripts de dependências embutidas (`bundleDependencies`).
 - **Nomes disfarçados**: `require` com o nome do módulo numa constante, em pedaços (`join`, `reverse`, `concat`, `replace`), em base64, hexadecimal ou códigos de caractere, por `Module._load` ou por um `createRequire` renomeado; `fetch` e `process` por outro nome; caminhos como o `~/.npmrc` montados aos poucos; código em caracteres invisíveis.
-- **Lockfile que mente**: uma dependência marcada à mão como embutida (`inBundle`) ou de binário por plataforma (`os`/`cpu`), que o npm instala do mesmo jeito, é analisada.
+- **Lockfile que mente**: uma dependência marcada à mão como embutida (`inBundle`) ou de binário por plataforma (`os`/`cpu`), que o npm instala do mesmo jeito, é analisada. Também uma segunda cópia da mesma versão com outro tarball, um `integrity` com dois hashes, um `npm-shrinkwrap.json` (que o npm usa no lugar do `package-lock.json`) e um lockfile limpo de outro gerenciador posto de isca.
 - **Arquivos ilegíveis**: código escondido depois de milhares de parênteses aninhados (que estoura a pilha do parser) ou em sintaxe que o parser não lê (Flow, JSX) continua sendo analisado, como texto.
 - **Roubo de dados e malware que se espalha**: senhas do navegador, carteiras de criptomoedas, troca de endereço na área de transferência, persistência, publicação no npm e runner do GitHub, cada regra com casos que devem alertar e casos legítimos medidos em projetos reais (axios, @sentry/node, dotenvx, nx, webpack, @octokit, puppeteer, playwright).
 - **Pontuação, typosquatting, tarball e lockfile** (`package-lock.json` v1, v2 e v3, `pnpm-lock.yaml`, `yarn.lock` clássico e Berry, `bun.lock`).

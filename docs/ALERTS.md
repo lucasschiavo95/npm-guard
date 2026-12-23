@@ -51,7 +51,7 @@ Signs that what is about to be installed is **not** what was published. The allo
 ### `lock-mismatch`
 **50 points.** The hash (`integrity`) recorded in the lockfile differs from the one published in the registry for that version.
 
-- **Example:** a PR replaces the `integrity` of `lodash@4.17.21` in `package-lock.json` with the hash of another tarball.
+- **Example:** a PR replaces the `integrity` of `lodash@4.17.21` in `package-lock.json` with the hash of another tarball, adds a second hash next to the right one (npm accepts either) or adds another, nested copy of the same version with a different tarball.
 - **Legitimate when:** almost never. It may show up if the package was unpublished and republished. With a mirror (Artifactory, Nexus…), it also shows up when a **private** package has the same name and version as a public npm package: check that nobody registered the name on npm to trick the installer (_dependency confusion_).
 - **What to do:** delete that part of the lockfile and regenerate it (`npm install`). In someone else's PR, be suspicious.
 

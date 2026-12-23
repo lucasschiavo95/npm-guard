@@ -1,7 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
-import { parseLockfile, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
+import { parseLockfiles, sourceOf, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
 import { compareVersions, forgetPackument, NotOnNpm, prefetchWeeklyDownloads } from "./registry.js";
 import { scanPackage } from "./scan.js";
@@ -38,6 +38,8 @@ export interface Entry {
 
 export interface ScanResult {
   lockfile: string;
+  /** Só com lockfiles de mais de um gerenciador na pasta: todos os analisados, com o principal primeiro. */
+  lockfiles?: string[];
   entries: Entry[];
   skipped: SkippedDep[];
   /** Total de dependências no lockfile (no modo --base, `entries` traz só as que mudaram). */
@@ -60,8 +62,8 @@ export interface LockScanOptions {
   concurrency: number;
   useCache: boolean;
   prodOnly: boolean;
-  /** Lockfile de referência (ex.: o da branch base do PR): analisa só o que é novo ou mudou em relação a ele. */
-  baseLock?: string;
+  /** Lockfile (ou lockfiles) de referência, ex.: o da branch base do PR: analisa só o que é novo ou mudou em relação a ele. */
+  baseLock?: string | readonly string[];
   /** Quarentena: versões publicadas há menos dias que isso são risco ALTO (0 ou ausente: desligada). */
   minAgeDays?: number;
   /** Consulta o OSV (malware conhecido). Padrão: true. */
@@ -93,19 +95,6 @@ export function closestPrevious(seen: readonly string[], version: string): strin
   const below = sorted.filter((v) => compareVersions(v, version) < 0);
   const major = (v: string) => v.split(".")[0];
   return below.filter((v) => major(v) === major(version)).at(-1) ?? below.at(-1) ?? sorted.find((v) => compareVersions(v, version) > 0);
-}
-
-/** URL de download para comparar: o registry npm e o espelho do yarn são o mesmo; o `#sha1` do yarn 1 não conta. */
-function sourceOf(url: string | undefined): string {
-  if (!url) return "";
-  try {
-    const u = new URL(url);
-    if (/^registry\.(npmjs\.org|yarnpkg\.com)$/.test(u.hostname) && u.protocol === "https:" && !u.port) return decodeURIComponent(u.pathname);
-    u.hash = "";
-    return u.href;
-  } catch {
-    return url;
-  }
 }
 
 /**
@@ -217,16 +206,19 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
   }
 }
 
-export async function scanLockfile(lockPath: string, opts: LockScanOptions): Promise<ScanResult> {
-  const abs = resolve(lockPath);
-  const parsed = parseLockfile(abs);
+const absolute = (paths: string | readonly string[]) => (typeof paths === "string" ? [paths] : paths).map((p) => resolve(p));
+
+export async function scanLockfile(lockPaths: string | readonly string[], opts: LockScanOptions): Promise<ScanResult> {
+  const files = absolute(lockPaths);
+  const abs = files[0];
+  const parsed = parseLockfiles(files);
   const deps = opts.prodOnly ? parsed.deps.filter((d) => !d.dev) : parsed.deps;
   const cfg = loadConfig(dirname(abs));
   const cache = loadCache();
 
   // Estado anterior: o lockfile base (PR) ou o snapshot do último scan deste lockfile.
-  const baseMode = !!opts.baseLock;
-  const baseParsed = baseMode ? parseLockfile(resolve(opts.baseLock!)) : null;
+  const baseMode = !!opts.baseLock?.length;
+  const baseParsed = baseMode ? parseLockfiles(absolute(opts.baseLock!)) : null;
   const cached = cache.snapshots[abs];
   const snapshot = baseParsed ? toSnapshot(baseParsed.deps) : cached ? new Map(Object.entries(cached)) : undefined;
   const origins: Origins | undefined = baseParsed || !cached ? undefined : new Map(Object.entries(cache.origins[abs] ?? {}));
@@ -275,7 +267,7 @@ export async function scanLockfile(lockPath: string, opts: LockScanOptions): Pro
   analyzed.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
   // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
   const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped)];
-  return { lockfile: abs, entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,
+  return { lockfile: abs, ...(files.length > 1 ? { lockfiles: files } : {}), entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,
     prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed, osv };
 }
 
@@ -293,15 +285,14 @@ async function checkKnownMalware(deps: LockDep[], entries: Entry[]): Promise<"ok
     return "falhou";
   }
   if (!found.size) return "ok";
-  const byKey = new Map(entries.map((e) => [`${e.dep.name}@${e.dep.version}`, e]));
   for (const [key, ids] of found) {
-    const e = byKey.get(key);
-    if (e) {
+    const same = entries.filter((e) => depKey(e.dep) === key);
+    for (const e of same) {
       e.report = e.report ? withKnownMalware(e.report, ids) : knownMalwareReport(e.dep.name, e.dep.version, ids);
       e.error = undefined;
       e.allowed = false;
-      continue;
     }
+    if (same.length) continue;
     const dep = deps.find((d) => `${d.name}@${d.version}` === key);
     if (dep) entries.push({ dep, status: "igual", fromCache: false, allowed: false, report: knownMalwareReport(dep.name, dep.version, ids) });
   }
@@ -320,8 +311,8 @@ export interface BaselineResult {
  * MÉDIO/ALTO que NÃO têm sinal forte. Daí em diante só o que mudar volta a alertar.
  * Atenção: um pacote já comprometido hoje, sem sinal forte, seria aceito. É o preço de ter um ponto de partida.
  */
-export async function baselineLockfile(lockPath: string, opts: LockScanOptions): Promise<BaselineResult> {
-  const result = await scanLockfile(lockPath, opts);
+export async function baselineLockfile(lockPaths: string | readonly string[], opts: LockScanOptions): Promise<BaselineResult> {
+  const result = await scanLockfile(lockPaths, opts);
   const accepted: { name: string; version: string }[] = [];
   const excluded: Entry[] = [];
   for (const e of result.entries) {
@@ -332,6 +323,6 @@ export async function baselineLockfile(lockPath: string, opts: LockScanOptions):
     if (strong) excluded.push(e);
     else accepted.push({ name: e.dep.name, version: e.dep.version });
   }
-  if (accepted.length) addAllow(dirname(resolve(lockPath)), accepted);
+  if (accepted.length) addAllow(dirname(result.lockfile), accepted);
   return { lockfile: result.lockfile, accepted, excluded };
 }

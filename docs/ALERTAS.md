@@ -51,7 +51,7 @@ Sinais de que o que vai ser instalado **não é** o que foi publicado. A allowli
 ### `lock-mismatch`
 **50 pontos.** O hash (`integrity`) gravado no lockfile é diferente do publicado no registry para essa versão.
 
-- **Exemplo:** um PR troca o `integrity` de `lodash@4.17.21` no `package-lock.json` pelo hash de outro tarball.
+- **Exemplo:** um PR troca o `integrity` de `lodash@4.17.21` no `package-lock.json` pelo hash de outro tarball, acrescenta um segundo hash ao lado do certo (o npm aceita qualquer um dos dois) ou põe mais uma cópia da mesma versão, aninhada, com outro tarball.
 - **Legítimo quando:** quase nunca. Pode aparecer se o pacote foi despublicado e republicado. Com um mirror (Artifactory, Nexus…), também aparece quando um pacote **privado** tem o mesmo nome e versão de um pacote público do npm: confira se ninguém registrou o nome no npm para enganar o instalador (_dependency confusion_).
 - **O que fazer:** apague o trecho do lockfile e gere de novo (`npm install`). Num PR de outra pessoa, desconfie.
 

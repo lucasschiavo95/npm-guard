@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { scanPackage } from "./scan.js";
 import { baselineLockfile, scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
+import { LOCKFILES, lockfilesIn, usedLockfile } from "./lockfile.js";
 import { parseSpec } from "./registry.js";
 import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 import { setLang, t } from "./i18n.js";
@@ -21,9 +22,12 @@ if (langArg !== -1) {
   if (!setLang(v ?? "")) { console.error(`--lang: use pt ou en / use pt or en (${v ?? ""})`); process.exit(2); }
 }
 
-const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock"];
-/** O primeiro lockfile que existir na pasta atual (ou package-lock.json, para a mensagem de erro). */
-const findLockfile = () => LOCKFILES.find((f) => existsSync(f)) ?? LOCKFILES[0];
+/** O lockfile indicado ou, sem ele, todos os da pasta atual (package-lock.json, para a mensagem de erro, se não houver). */
+function lockfilesFor(arg: string | undefined): string[] {
+  if (arg) return [usedLockfile(arg)];
+  const found = lockfilesIn(".");
+  return found.length ? found : ["package-lock.json"];
+}
 /** Nível digitado errado: recusa em vez de adivinhar (um "--fail-on hgih" não pode virar "médio"). */
 function badLevel(option: string, value: string, allowLow: boolean): never {
   const pt = allowLow ? "baixo, medio ou alto" : "medio ou alto";
@@ -101,25 +105,28 @@ program
   });
 
 withLockOptions(program.command("scan [lockfile]"))
-  .description(t("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml, yarn.lock ou bun.lock (padrão: o que existir na pasta)",
-    "Analyzes every dependency in a lockfile: package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock (default: whichever exists in the folder)"))
+  .description(t("Analisa todas as dependências de um lockfile: package-lock.json, pnpm-lock.yaml, yarn.lock ou bun.lock (padrão: todos os que existirem na pasta)",
+    "Analyzes every dependency in a lockfile: package-lock.json, pnpm-lock.yaml, yarn.lock or bun.lock (default: every one in the folder)"))
   .option("--all", t("mostra todos os pacotes, inclusive de risco baixo", "shows every package, including low risk"))
   .option(t("--min <nivel>", "--min <level>"), t("nível mínimo exibido: baixo | medio | alto", "minimum level shown: low | medium | high"), t("medio", "medium"))
-  .option("--base <lockfile>", t("analisa só o que é novo ou mudou em relação a este lockfile (ex.: o da branch base do PR)",
-    "analyzes only what is new or changed compared with this lockfile (e.g. the PR base branch's)"))
+  .option("--base <lockfile>", t("analisa só o que é novo ou mudou em relação a este lockfile, ou aos desta pasta (ex.: o da branch base do PR)",
+    "analyzes only what is new or changed compared with this lockfile, or with the ones in this folder (e.g. the PR base branch's)"))
   .option("--json", t("saída em JSON", "JSON output"))
   .option("--markdown", t("saída em Markdown (comentário de PR)", "Markdown output (PR comment)"))
   .option(t("--sarif <arquivo>", "--sarif <file>"), t("também grava os alertas em SARIF (aba Security do GitHub)", "also writes the alerts as SARIF (GitHub Security tab)"))
   .option(t("--fail-on <nivel>", "--fail-on <level>"), t("sai com código 1 se algum pacote não aprovado tiver risco >= nivel (medio|alto)",
     "exits with code 1 if any unapproved package has risk >= level (medium|high)"))
   .action(async (lockfile: string | undefined, o: LockCliOptions & { all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; sarif?: string; failOn?: string }) => {
-    const file = lockfile ?? findLockfile();
+    const files = lockfilesFor(lockfile);
+    const file = files[0];
     if (!existsSync(file)) {
       console.error(t(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`,
         `File not found: ${file}\nRun inside a project folder that has ${LOCKFILES.join(", ")} (or generate one with: npm install --package-lock-only).`));
       process.exit(2);
     }
-    if (o.base && !existsSync(o.base)) {
+    // Uma pasta em --base: os lockfiles que ela tiver, com as mesmas regras (é o que a Action usa).
+    const base = o.base && existsSync(o.base) ? (statSync(o.base).isDirectory() ? lockfilesIn(o.base) : [usedLockfile(o.base)]) : [];
+    if (o.base && !base.length) {
       console.error(t(`Lockfile base não encontrado: ${o.base}`, `Base lockfile not found: ${o.base}`));
       process.exit(2);
     }
@@ -130,9 +137,9 @@ withLockOptions(program.command("scan [lockfile]"))
     // Só num terminal: num pipe ou arquivo (npm-guard scan | tee log), o "\r" não apaga a linha e o progresso vira uma linha enorme.
     const showProgress = !o.json && !o.markdown && !process.env.CI && !!process.stderr.isTTY;
     try {
-      const result = await scanLockfile(file, {
+      const result = await scanLockfile(files, {
         ...lockScanOptions(o),
-        baseLock: o.base,
+        baseLock: base,
         onProgress: showProgress ? (d, n) => process.stderr.write(`\r${c.dim(`${t("analisando", "analyzing")} ${d}/${n}`)}   `) : undefined,
       });
       if (showProgress) process.stderr.write("\r" + " ".repeat(30) + "\r");
@@ -164,13 +171,14 @@ withLockOptions(program.command("baseline [lockfile]"))
   .description(t("Aceita o estado atual do lockfile (menos pacotes com sinal forte): depois só o que mudar alerta",
     "Accepts the lockfile's current state (except packages with strong signals): from then on only what changes alerts"))
   .action(async (lockfile: string | undefined, o: LockCliOptions) => {
-    const file = lockfile ?? findLockfile();
+    const files = lockfilesFor(lockfile);
+    const file = files[0];
     if (!existsSync(file)) {
       console.error(t(`Arquivo não encontrado: ${file}`, `File not found: ${file}`));
       process.exit(2);
     }
     try {
-      const r = await baselineLockfile(file, lockScanOptions(o));
+      const r = await baselineLockfile(files, lockScanOptions(o));
       log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
       console.log(r.accepted.length
         ? t(`${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).`,

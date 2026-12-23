@@ -93,7 +93,7 @@ const nothingAnalyzed = (r: ScanResult) => !r.baseMode && r.entries.length === 0
 export function printScan(r: ScanResult, minLevel: number): void {
   const { errors, cached, allowed, metaOnly, shown, injected } = summarize(r, minLevel);
 
-  log(`\n${c.bold("npm-guard scan")}  ${c.dim(r.lockfile)}`);
+  log(`\n${c.bold("npm-guard scan")}  ${c.dim((r.lockfiles ?? [r.lockfile]).join(" + "))}`);
   const parts = r.baseMode
     ? [t(`${changedCount(r)} novo(s) ou alterado(s) de ${r.totalInLock}`, `${changedCount(r)} new or changed of ${r.totalInLock}`), t(`${cached} do cache`, `${cached} from cache`)]
     : [t(`${r.entries.length} pacotes`, `${r.entries.length} packages`), t(`${cached} do cache`, `${cached} from cache`)];
@@ -190,6 +190,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
           `Analyzed **${changedCount(r)}** ${changedCount(r) === 1 ? "dependency" : "dependencies"} added or changed by this PR (out of ${r.totalInLock} in the lockfile).`)
       : t(`Analisei **${r.entries.length}** dependência(s).`, `Analyzed **${r.entries.length}** ${r.entries.length === 1 ? "dependency" : "dependencies"}.`),
   );
+  if (r.lockfiles) out.push(`Lockfiles: ${r.lockfiles.map((f) => code(relLock(f))).join(" + ")}.`);
   if (allowed) out.push(t(`${allowed} já aprovada(s) em \`.npm-guard.json\`.`, `${allowed} already approved in \`.npm-guard.json\`.`));
   out.push("");
 

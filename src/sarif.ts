@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { LockDep, SkippedDep } from "./lockfile.js";
 import { relative } from "node:path";
 import type { ScanResult } from "./scan-lock.js";
 import type { Level } from "./types.js";
@@ -54,9 +55,26 @@ export function sourceLine(lines: string[], entryLine: number, field: "resolved"
 }
 
 export function renderSarif(r: ScanResult, version: string, cwd = process.cwd()): string {
-  let lines: string[] = [];
-  try { lines = readFileSync(r.lockfile, "utf8").split(/\r?\n/); } catch { /* sem linhas: aponta para a linha 1 */ }
-  const uri = relative(cwd, r.lockfile).split("\\").join("/");
+  const read = new Map<string, string[]>();
+  const linesOf = (file: string): string[] => {
+    let lines = read.get(file);
+    if (!lines) {
+      try { lines = readFileSync(file, "utf8").split(/\r?\n/); } catch { lines = []; /* aponta para a linha 1 */ }
+      read.set(file, lines);
+    }
+    return lines;
+  };
+  /** Arquivo e linha da dependência; com `field`, a linha do campo de origem (a que o PR mudou). */
+  const location = (d: LockDep | SkippedDep, field?: "resolved" | "integrity") => {
+    const file = d.file ?? r.lockfile;
+    const lines = linesOf(file);
+    // O mesmo nome@versão pode estar em mais de uma entrada: o próprio valor mostra qual é a alterada.
+    const value = field && "dev" in d ? d[field] : undefined;
+    const exact = value ? lines.findIndex((l) => l.includes(value)) : -1;
+    const entry = lockLine(lines, d.name, d.version ?? "");
+    const startLine = exact !== -1 ? exact + 1 : field ? sourceLine(lines, entry, field) : entry;
+    return [{ physicalLocation: { artifactLocation: { uri: relative(cwd, file).split("\\").join("/") }, region: { startLine } } }];
+  };
 
   const { shown, injected } = summarize(r, 1); // médio ou alto, sem os aprovados
   const results = shown
@@ -72,8 +90,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
           text: `${rep.name}@${rep.version}${change}: ${t("risco", "risk")} ${rep.score}/100\n${reasons}\n` +
             t(`Depois de revisar: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`, `After reviewing: ${allowCommand(r.lockfile, `${rep.name}@${rep.version}`, cwd)}`),
         },
-        locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: e.status === "origem-alterada"
-          ? sourceLine(lines, lockLine(lines, rep.name, rep.version), e.changedField) : lockLine(lines, rep.name, rep.version) } } }],
+        locations: location(e.dep, e.status === "origem-alterada" ? e.changedField ?? "resolved" : undefined),
         partialFingerprints: { "npmGuardPackage/v1": `${rep.name}@${rep.version}` },
         properties: { score: rep.score, signals: rep.signals.map((s) => s.id) },
       };
@@ -91,7 +108,7 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
           `${id} now comes from outside the npm registry (${d.source || "no source URL"}) and cannot be analyzed.\n` +
           `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, id, cwd)}`),
       },
-      locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine: sourceLine(lines, lockLine(lines, d.name, d.version ?? "")) } } }],
+      locations: location(d, "resolved"),
       partialFingerprints: { "npmGuardPackage/v1": `${id}|${d.source ?? ""}` },
       properties: { score: 100, signals: ["outside-registry"] },
     });

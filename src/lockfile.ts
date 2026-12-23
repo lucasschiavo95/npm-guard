@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { t } from "./i18n.js";
 
 export interface LockDep {
@@ -15,6 +15,8 @@ export interface LockDep {
    * ser a publicada lá. Ausente no npm: pacote privado.
    */
   mirror?: boolean;
+  /** Só com mais de um lockfile na pasta: em qual deles a dependência está, quando não é no principal. */
+  file?: string;
 }
 export interface SkippedDep {
   name: string;
@@ -22,6 +24,8 @@ export interface SkippedDep {
   reason: string;
   /** De onde viria o pacote (URL, git…; vazio se o lockfile não diz). Ausente nos embutidos no pacote pai. */
   source?: string;
+  /** Como em LockDep. */
+  file?: string;
 }
 export type LockFormat = "npm" | "yarn" | "pnpm" | "bun";
 export interface ParsedLock {
@@ -69,23 +73,94 @@ const viaMirror = (url: string, name: string, version: string, integrity?: strin
   return !!m && m.name === name && m.path.endsWith(`-${version}.tgz`) && !!sha512(integrity);
 };
 
-/** Coleta as dependências sem repetir nome@versão (o mesmo pacote aparece em vários pontos da árvore). */
-class Collector {
-  deps = new Map<string, LockDep>();
-  skipped = new Map<string, SkippedDep>();
-  add(d: LockDep) {
-    const key = `${d.name}@${d.version}`;
-    const prev = this.deps.get(key);
-    if (prev) { prev.dev = prev.dev && d.dev; return; }
-    this.deps.set(key, d);
-  }
-  skip(name: string, version: string | undefined, reason: string, source?: string) {
-    this.skipped.set(`${name}@${version}|${source}`, { name, version, reason, source });
+/** URL de download para comparar: o registry npm e o espelho do yarn são o mesmo; o `#sha1` do yarn 1 não conta. */
+export function sourceOf(url: string | undefined): string {
+  if (!url) return "";
+  try {
+    const u = new URL(url);
+    if (/^registry\.(npmjs\.org|yarnpkg\.com)$/.test(u.hostname) && u.protocol === "https:" && !u.port) return decodeURIComponent(u.pathname);
+    u.hash = "";
+    return u.href;
+  } catch {
+    return url;
   }
 }
 
-/** Só integridade sha512 é comparada com o registry: sha1 antigo de lockfile daria divergência falsa. */
-const sha512 = (s?: string) => s?.split(/\s+/).find((x) => x.startsWith("sha512-"));
+/** Se duas entradas do mesmo nome@versão instalam o mesmo tarball: mesma integridade ou, sem as duas, mesma URL. */
+function sameTarball(a: LockDep, b: LockDep): boolean {
+  if (a.integrity && b.integrity) return a.integrity === b.integrity;
+  return !a.resolved || !b.resolved || sourceOf(a.resolved) === sourceOf(b.resolved);
+}
+
+/**
+ * Coleta as dependências sem repetir nome@versão (o mesmo pacote aparece em vários pontos da árvore). Uma cópia com
+ * outra integridade ou outra URL é outra dependência: o gerenciador baixa cada entrada da URL dela, e juntar as duas
+ * esconderia um `ms` aninhado que não é o `ms` do npm.
+ */
+class Collector {
+  private readonly byId = new Map<string, LockDep[]>();
+  skipped = new Map<string, SkippedDep>();
+  add(d: LockDep) {
+    const id = `${d.name}@${d.version}`;
+    const list = this.byId.get(id);
+    if (!list) { this.byId.set(id, [d]); return; }
+    const prev = list.find((p) => sameTarball(p, d));
+    if (!prev) { list.push(d); return; }
+    prev.dev = prev.dev && d.dev;
+    prev.integrity ??= d.integrity;
+    prev.resolved ??= d.resolved;
+    if (!d.mirror) delete prev.mirror;
+  }
+  get deps(): LockDep[] {
+    return [...this.byId.values()].flat();
+  }
+  skip(name: string, version: string | undefined, reason: string, source?: string, file?: string) {
+    const key = `${name}@${version}|${source}`;
+    if (!this.skipped.has(key)) this.skipped.set(key, { name, version, reason, source, ...(file ? { file } : {}) });
+  }
+}
+
+/**
+ * Só integridade sha512 é comparada com o registry: sha1 antigo de lockfile daria divergência falsa. Havendo mais de
+ * um sha512, voltam todos: o npm aceita o tarball que bater com qualquer um, e o registry publica um só. Olhar só o
+ * primeiro deixava passar `"sha512-<o do npm> sha512-<o de outro tarball>"`.
+ */
+function sha512(s?: string): string | undefined {
+  const all = new Set(s?.split(/\s+/).filter((x) => x.startsWith("sha512-")).map((x) => x.split("?")[0]));
+  return all.size ? [...all].join(" ") : undefined;
+}
+
+export const LOCKFILES = ["npm-shrinkwrap.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock"];
+const hasText = (f: string) => existsSync(f) && readFileSync(f, "utf8").trim() !== "";
+
+/** O lockfile que o npm usa de fato: com um `npm-shrinkwrap.json` ao lado, ele ignora o `package-lock.json`. */
+export function usedLockfile(file: string): string {
+  const shrinkwrap = join(dirname(file), "npm-shrinkwrap.json");
+  return basename(file) === "package-lock.json" && hasText(shrinkwrap) ? shrinkwrap : file;
+}
+
+/**
+ * Todos os lockfiles que valem numa pasta. Com os de dois gerenciadores (package-lock.json e yarn.lock), não há como
+ * saber qual o projeto usa: escolher um só deixaria um PR acrescentar um lockfile limpo, de isca, e alterar o outro.
+ * Um arquivo vazio não conta (um `yarn.lock` vazio só marca a raiz do projeto no yarn berry).
+ */
+export function lockfilesIn(dir: string): string[] {
+  const found = LOCKFILES.map((f) => join(dir, f)).filter(hasText);
+  return found.filter((f) => usedLockfile(f) === f);
+}
+
+/** Lê um ou mais lockfiles como um só. O primeiro é o principal: dá o formato e o nome nos relatórios. */
+export function parseLockfiles(files: readonly string[]): ParsedLock {
+  const [main, ...others] = files.map(parseLockfile);
+  if (!others.length) return main;
+  const c = new Collector();
+  [main, ...others].forEach((p, i) => {
+    const file = i ? { file: files[i] } : {};
+    for (const d of p.deps) c.add({ ...d, ...file });
+    for (const s of p.skipped) c.skip(s.name, s.version, s.reason, s.source, i ? files[i] : undefined);
+  });
+  return { ...main, deps: c.deps, skipped: [...c.skipped.values()], knowsDev: [main, ...others].every((p) => p.knowsDev) };
+}
 
 export function parseLockfile(file: string): ParsedLock {
   // bun.lockb é binário (Bun antes da 1.2): sem esta checagem, o erro seria um JSON inválido sem explicação.
@@ -183,7 +258,7 @@ function parseNpmLock(text: string): ParsedLock {
     throw new Error(t("Arquivo não parece um package-lock.json (sem 'packages' nem 'dependencies').", "File does not look like a package-lock.json (no 'packages' or 'dependencies')."));
   }
 
-  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
+  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -295,7 +370,7 @@ function parseBunLock(text: string): ParsedLock | null {
     }
     c.add({ name, version: spec, integrity, dev: !prod.has(key), ...(mirror ? { mirror } : {}) });
   }
-  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
+  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -384,7 +459,7 @@ function parseYarnLock(text: string): ParsedLock {
       c.add({ name: decodeURIComponent(path), version, integrity, resolved, dev: false });
     }
   }
-  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };
+  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };
 }
 
 /** Chave de pacote do pnpm → nome e versão. v5: "/nome/1.0.0_peer"; v6: "/nome@1.0.0(peer)"; v9: "nome@1.0.0". */
@@ -418,7 +493,7 @@ function parsePnpmLock(text: string): ParsedLock {
     else doc.push(line);
   }
   flush();
-  return { deps: [...c.deps.values()], skipped: [...c.skipped.values()], lockfileVersion, format: "pnpm", knowsDev: true };
+  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion, format: "pnpm", knowsDev: true };
 }
 
 /** Um documento do pnpm-lock.yaml: guarda os pacotes em `c` e devolve o lockfileVersion dele. */

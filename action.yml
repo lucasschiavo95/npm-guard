@@ -7,7 +7,7 @@ branding:
 
 inputs:
   lockfile:
-    description: "Caminho do lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock ou bun.lock), relativo à raiz do repositório. Vazio: usa o primeiro que existir na raiz."
+    description: "Caminho do lockfile (package-lock.json, pnpm-lock.yaml, yarn.lock ou bun.lock), relativo à raiz do repositório. Vazio: todos os que existirem na raiz."
     default: ""
   fail-on:
     description: "Falha o job se houver dependência não aprovada com risco igual ou maior: medio, alto ou none."
@@ -45,8 +45,8 @@ runs:
         NPM_GUARD_LANG: ${{ inputs.lang }}
       run: |
         if [ -z "$LOCKFILE" ]; then
-          for f in package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock bun.lock; do
-            if [ -f "$f" ]; then LOCKFILE="$f"; break; fi
+          for f in npm-shrinkwrap.json package-lock.json pnpm-lock.yaml yarn.lock bun.lock; do
+            if [ -s "$f" ]; then LOCKFILE="$f"; break; fi
           done
         fi
         if [ -z "$LOCKFILE" ] || [ ! -f "$LOCKFILE" ]; then
@@ -87,13 +87,33 @@ runs:
       if: github.event_name == 'pull_request'
       shell: bash
       env:
+        INPUT_LOCKFILE: ${{ inputs.lockfile }}
         LOCKFILE: ${{ steps.lock.outputs.path }}
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
         NPM_GUARD_LANG: ${{ inputs.lang }}
       run: |
-        out="$RUNNER_TEMP/npm-guard-base-$(basename "$LOCKFILE")"
-        if git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null && git show "FETCH_HEAD:$LOCKFILE" > "$out" 2>/dev/null; then
-          echo "path=$out" >> "$GITHUB_OUTPUT"
+        # Sem a entrada 'lockfile', todos os da raiz; com ela, só aquele (e o par do npm: o PR pode ter criado um
+        # npm-shrinkwrap.json, que o npm usa no lugar do package-lock.json).
+        dir=$(dirname "$LOCKFILE")
+        if [ -z "$INPUT_LOCKFILE" ]; then
+          names=(npm-shrinkwrap.json package-lock.json pnpm-lock.yaml yarn.lock bun.lock)
+        else
+          names=("$(basename "$LOCKFILE")")
+          case "${names[0]}" in npm-shrinkwrap.json|package-lock.json) names=(npm-shrinkwrap.json package-lock.json) ;; esac
+        fi
+        out="$RUNNER_TEMP/npm-guard-base"
+        rm -rf "$out" && mkdir -p "$out"
+        base=""
+        if git fetch --no-tags --depth=1 origin "$BASE_SHA" 2>/dev/null; then
+          for f in "${names[@]}"; do
+            p="$dir/$f"; p="${p#./}"
+            if git show "FETCH_HEAD:$p" > "$out/$f" 2>/dev/null && [ -s "$out/$f" ]; then base="$out/$f"; else rm -f "$out/$f"; fi
+          done
+        fi
+        if [ -n "$base" ]; then
+          # A pasta inteira, ou o arquivo quando o nome informado não é um dos conhecidos.
+          if [ -z "$INPUT_LOCKFILE" ] || [ ${#names[@]} -gt 1 ]; then base="$out"; fi
+          echo "path=$base" >> "$GITHUB_OUTPUT"
         elif [[ "$NPM_GUARD_LANG" == pt* ]]; then
           echo "Lockfile não encontrado na branch base: todas as dependências serão analisadas."
         else
@@ -104,6 +124,7 @@ runs:
       id: scan
       shell: bash
       env:
+        INPUT_LOCKFILE: ${{ inputs.lockfile }}
         LOCKFILE: ${{ steps.lock.outputs.path }}
         FAIL_ON: ${{ inputs.fail-on }}
         MIN_LEVEL: ${{ inputs.min-level }}
@@ -115,7 +136,9 @@ runs:
         SARIF: ${{ inputs.sarif }}
       run: |
         report="$RUNNER_TEMP/npm-guard-report.md"
-        args=(scan "$LOCKFILE" --min "$MIN_LEVEL" --markdown)
+        args=(scan)
+        if [ -n "$INPUT_LOCKFILE" ]; then args+=("$INPUT_LOCKFILE"); fi # sem caminho, analisa todos os da raiz
+        args+=(--min "$MIN_LEVEL" --markdown)
         if [ -n "$BASE_LOCK" ]; then args+=(--base "$BASE_LOCK"); fi
         if [ "$FAIL_ON" != "none" ]; then args+=(--fail-on "$FAIL_ON"); fi
         if [ -n "$SARIF" ]; then args+=(--sarif "$SARIF"); fi
@@ -135,12 +158,12 @@ runs:
             printf '\n> ⚠️ **This PR changes `.npm-guard.json`** (the list of approved dependencies). Review that change carefully: dependencies approved there do not show up in this report.\n' >> "$report"
           fi
         fi
-        # .npmrc, .yarnrc e .yarnrc.yml escolhem o registry: um PR que aponta para outro registry (e tira o
+        # .npmrc, .yarnrc, .yarnrc.yml e bunfig.toml escolhem o registry, e o .pnpmfile troca as dependências: um PR que aponta para outro registry (e tira o
         # `integrity` do lockfile, que o npm não exige) instala pacotes que não são os analisados aqui.
         if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null; then
           rcs=()
           for d in . "$dir"; do
-            for f in .npmrc .yarnrc .yarnrc.yml; do
+            for f in .npmrc .yarnrc .yarnrc.yml bunfig.toml .pnpmfile.cjs .pnpmfile.mjs; do
               p="$d/$f"; p="${p#./}"
               if ! git diff --quiet "$BASE_SHA" HEAD -- "$p" 2>/dev/null; then rcs+=("\`$p\`"); fi
             done

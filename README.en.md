@@ -131,7 +131,7 @@ Without `npm link`, run it directly: `node dist/cli.js check express`.
 
 ### Whole project
 
-Inside a project that has a `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` (the first one found, in that order; or pass the path: `npm-guard scan pnpm-lock.yaml`):
+Inside a project that has a `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` (if there is more than one, they are all analyzed together; or pass the path: `npm-guard scan pnpm-lock.yaml`):
 
 ```bash
 npm-guard scan
@@ -142,7 +142,7 @@ npm-guard scan
 | `--all` | Show every package, including low risk |
 | `--min <level>` | Minimum level shown: `low`, `medium` (default) or `high` |
 | `--prod` | Ignore `devDependencies` |
-| `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile |
+| `--base <lockfile>` | Analyze only what is new or changed compared to another lockfile (or the ones in a folder) |
 | `--no-osv` | Does not query OSV's known-malware database |
 | `--min-age <days>` | Quarantine: a version published fewer days ago than this is **HIGH** risk (e.g. `3`) |
 | `--fail-on <level>` | Exit code 1 if an **unapproved** package has risk >= `medium` or `high` (or, with `--base`, one that started coming from outside the registry); 2 if some package could not be analyzed |
@@ -193,9 +193,11 @@ on:
   pull_request:
     paths:
       - package-lock.json
+      - npm-shrinkwrap.json
       - pnpm-lock.yaml
       - yarn.lock
       - bun.lock
+      - .npmrc
 
 permissions:
   contents: read
@@ -213,7 +215,7 @@ jobs:
 
 | Input | Default | What it does |
 |---|---|---|
-| `lockfile` | whichever exists at the root | Path to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, relative to the repository root |
+| `lockfile` | all of them at the root | Path to `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`, relative to the repository root |
 | `fail-on` | `none` | Fails the job if an unapproved dependency has risk >= `medium` or `high` |
 | `min-level` | `medium` | Minimum level shown in the report (`low`, `medium` or `high`) |
 | `osv` | `true` | Queries OSV's known-malware database (sends the name and version of npm registry dependencies; mirror ones are not sent) |
@@ -392,7 +394,7 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 - **Analyzer**: fixtures with attack patterns described in public incident reports (reading `~/.npmrc` and `~/.ssh`, `process.env` sent in a request, base64 + `eval`, obfuscation, `curl | sh`) and benign fixtures, to make sure they raise no alarm.
 - **Tarballs built to deceive**: the tar reader follows the rules of the tar npm uses to install (file types, zero blocks, base-256 sizes, PAX headers, bad checksums); code in a file without a `.js` extension loaded through `main`, `bin`, `exports` or `require` is analyzed.
 - **Disguised names**: `require` with the module name in a constant, in pieces (`join`, `reverse`, `concat`, `replace`), in base64, hex or character codes, through `Module._load` or a renamed `createRequire`; `fetch` and `process` under another name; paths like `~/.npmrc` built bit by bit; code in invisible characters.
-- **A lockfile that lies**: a dependency marked by hand as bundled (`inBundle`) or as a per-platform binary (`os`/`cpu`), which npm installs all the same, is analyzed.
+- **A lockfile that lies**: a dependency marked by hand as bundled (`inBundle`) or as a per-platform binary (`os`/`cpu`), which npm installs all the same, is analyzed. So are a second copy of the same version with another tarball, an `integrity` with two hashes, an `npm-shrinkwrap.json` (which npm uses instead of `package-lock.json`) and a clean lockfile from another package manager added as a decoy.
 - **Hidden install scripts**: a script that only exists in the `package.json` inside the tarball, a `binding.gyp` that runs commands (npm runs `node-gyp` on its own) and scripts of bundled dependencies (`bundleDependencies`).
 - **Unreadable files**: code hidden after thousands of nested parentheses (which overflows the parser's stack) or written in syntax the parser does not read (Flow, JSX) is still analyzed, as text.
 - **Data theft and self-spreading malware**: browser passwords, crypto wallets, clipboard address swaps, persistence, npm publishing and GitHub runners, each rule with cases that must alert and legitimate cases measured in real projects (axios, @sentry/node, dotenvx, nx, webpack, @octokit, puppeteer, playwright).

@@ -1,5 +1,18 @@
 # Changelog
 
+## Não publicado
+
+- **Segurança: quatro formas de instalar outro pacote com o relatório limpo**, todas por um PR que mexe no lockfile. Nas três primeiras, conferimos com o `npm ci` que o pacote trocado era instalado:
+  - **uma segunda cópia da mesma versão**: as entradas eram juntadas por nome e versão, e um `ms@2.1.3` aninhado que baixa outro tarball sumia atrás do `ms@2.1.3` verdadeiro. Agora, com outra integridade ou outra URL, é analisada como outra dependência (nos quatro gerenciadores);
+  - **dois hashes no `integrity`**: o npm aceita o tarball que bater com qualquer um, e só o primeiro era comparado com o do registry;
+  - **`npm-shrinkwrap.json`**: o npm o usa no lugar do `package-lock.json`, que era o arquivo analisado quando os dois existiam;
+  - **lockfile de isca**: num projeto que usa yarn, pnpm ou bun, um PR podia acrescentar um `package-lock.json` limpo, e só ele era lido. Agora, sem um caminho informado, todos os lockfiles da pasta são analisados juntos, no `scan`, no `baseline` e na Action.
+- **Quem já usa a Action deve incluir `npm-shrinkwrap.json` e `.npmrc` na lista `paths` do workflow** (exemplo atualizado): sem isso, um PR que só acrescenta um desses arquivos nem dispara a análise.
+- `--base` aceita uma pasta: usa os lockfiles que houver nela.
+- O aviso da Action sobre mudança na configuração do gerenciador inclui `bunfig.toml` e `.pnpmfile.cjs`/`.pnpmfile.mjs`.
+- O alerta do Code scanning aponta para a linha da cópia alterada, mesmo com a mesma versão em outras entradas.
+- Medido: em 36.111 dependências de 20 projetos reais, nenhuma passou a aparecer repetida.
+
 ## 0.5.33
 
 - **Segurança: o lockfile não tira mais uma dependência da análise.** Um PR podia marcar a dependência com `"inBundle": true` (ela saía como "embutida no pacote pai") ou com `"os"`/`"cpu"` (só os metadados eram vistos), e o npm a baixava e instalava do mesmo jeito. Agora:
