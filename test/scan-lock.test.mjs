@@ -29,7 +29,7 @@ const reg = installFakeRegistry({
   revisado: { "1.0.0": { files: { "index.js": REVISADO } }, "1.0.1": { files: { "index.js": REVISADO + ";module.exports=1" } },
     "1.0.2": { files: { "index.js": REVISADO + `;require("fs").readFileSync(require("os").homedir()+"/.npmrc")` } } },
   okshell: { "1.0.0": { files: { "index.js": "1", "install.sh": "#!/bin/sh\nmkdir -p build\ncp lib/a build/a\n" }, scripts: { install: "sh install.sh" } } },
-  "@esb/linux-x64": { "0.1.0": { os: ["linux"], cpu: ["x64"], files: { "bin/esb": "\x7fELF" } } },
+  "@esb/linux-x64": { "0.1.0": { os: ["linux"], cpu: ["x64"], unpackedSize: 9e6, files: { "bin/esb": "\x7fELF" } } },
 });
 after(() => reg.restore());
 

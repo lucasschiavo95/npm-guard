@@ -66,7 +66,7 @@ export function installFakeRegistry(packages, { osv = "ok" } = {}) {
         scripts: spec.scripts,
         ...Object.fromEntries(["os", "cpu", "main", "exports"].filter((k) => spec[k] !== undefined).map((k) => [k, spec[k]])),
         repository: { url: "git+https://example.invalid/repo.git" },
-        dist: { tarball: url, integrity: sri, ...(spec.provenance ? { attestations: { provenance: {} } } : {}) },
+        dist: { tarball: url, integrity: sri, unpackedSize: spec.unpackedSize ?? tgz.length, ...(spec.provenance ? { attestations: { provenance: {} } } : {}) },
         ...(spec.npmUser ? { _npmUser: { name: spec.npmUser } } : {}),
       };
       pk.time[version] = spec.time ?? `2021-01-${String(day).padStart(2, "0")}T00:00:00.000Z`;

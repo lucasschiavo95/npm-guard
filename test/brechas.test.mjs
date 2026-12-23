@@ -59,13 +59,18 @@ test("embutida de verdade: só com um pacote pai que declara bundleDependencies"
 });
 
 test("binário por plataforma: decide o que o registry publica, e não o lockfile", () => {
-  assert.ok(isPrebuilt("@esbuild/linux-x64", { os: ["linux"], cpu: ["x64"] }));
-  assert.ok(isPrebuilt("@parcel/watcher-linux-x64-glibc", { os: ["linux"], main: "watcher.node" }));
-  assert.ok(!isPrebuilt("@esbuild/linux-x64", {}), "sem os/cpu");
-  assert.ok(!isPrebuilt("systeminformation", { os: ["linux", "darwin", "win32"], main: "./dist/index.js" }), "JavaScript que declara os sistemas");
-  assert.ok(!isPrebuilt("@esbuild/linux-x64", { os: ["linux"], scripts: { postinstall: "node x.js" } }), "com script de instalação");
-  assert.ok(!isPrebuilt("@esbuild/linux-x64", { os: ["linux"], main: "index.js" }), "com ponto de entrada em JavaScript");
-  assert.ok(!isPrebuilt("@esbuild/linux-x64", { os: ["linux"], exports: { ".": { default: "./a.cjs" } } }));
+  const big = { os: ["linux"], cpu: ["x64"], dist: { unpackedSize: 9e6 } };
+  const esb = (x, versions) => isPrebuilt("@esbuild/linux-x64", { ...big, ...x }, versions);
+  assert.ok(esb({}));
+  assert.ok(esb({ main: "watcher.node" }));
+  assert.ok(!esb({ os: undefined, cpu: undefined }), "sem os/cpu");
+  assert.ok(!esb({ dist: { unpackedSize: 20_000 } }), "pequeno: analisar sai barato");
+  assert.ok(!isPrebuilt("systeminformation", { ...big, main: "./dist/index.js" }), "JavaScript que declara os sistemas");
+  assert.ok(!isPrebuilt("systeminformation", big), "nome sem plataforma");
+  assert.ok(!esb({ scripts: { postinstall: "node x.js" } }), "com script de instalação");
+  for (const main of ["index.js", "index", "./lib", "payload.dat", "x.b1"]) assert.ok(!esb({ main }), `main ${main}`);
+  assert.ok(!esb({ exports: { ".": { default: "./a.cjs" } } }));
+  assert.ok(!esb({}, [{ main: "watcher.node" }]), "perdeu o main nativo que tinha: o nome passa a carregar um index.js");
 });
 
 test("script de instalação que chama outro script do pacote", async () => {
