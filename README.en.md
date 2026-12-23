@@ -37,7 +37,7 @@ npm-guard looks at what a package **does**: it downloads the published code, rea
 
 ### On a pull request
 
-When a PR changes the lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`), the Action analyzes **only the new or updated dependencies** and comments the result:
+When a PR changes the lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock`), the Action analyzes **only the new or updated dependencies** and comments the result:
 
 > ### 🛡️ npm-guard
 >
@@ -94,7 +94,7 @@ The attack samples come from [Datadog's public dataset](https://github.com/DataD
 - 🪪 **Who published it**: flags a version published **without the provenance badge** earlier versions had (a typical sign of a stolen account, as in the 2026 axios attack) or by an account that **never published** the package before.
 - ☠️ **Known malware**: queries the OpenSSF malicious packages database through [OSV](https://osv.dev) with **every** dependency in the lockfile, not only the ones the PR changed. A version found to be malicious after it entered the project alerts on the next PR, and the allowlist does not silence it.
 - ⏳ **Quarantine for freshly published versions**: almost all malware is removed from npm within hours or a few days. Versions up to 72 hours old add points to the other signals, and with `min-age: 3` no version younger than 3 days gets in without review.
-- 🔤 **Typosquatting**: compares every new name with the **5,000 most downloaded** npm packages (`lodahs`, `crossenv`, `@type/node`).
+- 🔤 **Typosquatting**: compares every new name with the **5,000 most downloaded** npm packages (`lodahs`, `crossenv`, `@type/node`). It also warns when npm has already removed the package and left only a placeholder under the name.
 - 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
 - 🚨 **SARIF**: alerts can go to GitHub's Security tab, pointing at the line in the lockfile.
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
@@ -131,7 +131,7 @@ Without `npm link`, run it directly: `node dist/cli.js check express`.
 
 ### Whole project
 
-Inside a project that has a `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` (if there is more than one, they are all analyzed together; or pass the path: `npm-guard scan pnpm-lock.yaml`):
+Inside a project that has a `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` or `bun.lock` (if there is more than one, they are all analyzed together; or pass the path of a file or a folder: `npm-guard scan apps/web`):
 
 ```bash
 npm-guard scan
@@ -181,6 +181,20 @@ npm-guard check express
 npm-guard check axios@1.7.0 -v      # -v shows file:line for each finding
 npm-guard check some-package --diff # compare with the previous version
 ```
+
+`check` looks only at the package you ask for, not at the dependencies it brings.
+
+### Before installing a new dependency
+
+An attack can be in a dependency of the dependency, as with axios in 2026. To analyze everything the install would bring, without installing or running anything:
+
+```bash
+npm install some-package --package-lock-only --ignore-scripts   # only updates package.json and the lockfile
+npm-guard scan                                                  # analyzes the package and everything it brings
+npm ci                                                          # if all is well, install
+```
+
+Changed your mind? `git checkout package.json package-lock.json`. With pnpm, the first command is `pnpm add some-package --lockfile-only`; with Bun, `bun add some-package --lockfile-only`.
 
 ## GitHub Action
 
@@ -316,6 +330,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Version published fewer days ago than the quarantine (`--min-age`) | 50 |
 | Version published **without the provenance badge** the previous one in the same line (or, for the first of a new major, the previous one) had | 30 |
 | Name close to a popular package | 30 |
+| npm removed the original package, almost always for malware, and left an empty placeholder under the name (`0.0.1-security`) | 25 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
 | Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
 | Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key (`.bashrc`/`.zshrc` only count when they show up in a new version) | 25 |
@@ -375,7 +390,7 @@ npm test          # builds and runs the tests
 npm run coverage  # the same, measuring coverage (Node 22.8+); CI requires 90% of lines
 ```
 
-It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are over 500 tests, covering:
+It uses Node's built-in test runner, with **no extra dependencies**, and runs **offline**: an in-memory fake registry serves the test packages. There are over 600 tests, covering:
 
 - **Real attacks**: 9 reproductions of 7 known incidents (Shai-Hulud in three variants), run through the same flow as a PR (lockfile before and after the attack). All of them come out **HIGH**:
 

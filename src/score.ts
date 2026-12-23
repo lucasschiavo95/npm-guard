@@ -62,6 +62,11 @@ const SIGNALS = {
     reason: (version: string, r: string) => t(`Versão ${version} passou a usar "${r}", mas só em testes, exemplos ou benchmarks publicados com o pacote, que nada do pacote carrega`,
       `Version ${version} started using "${r}", but only in tests, examples or benchmarks shipped with the package, which nothing in the package loads`),
   },
+  "removed-package": {
+    points: 25,
+    reason: () => t("O npm removeu o pacote original (quase sempre por malware) e deixou um marcador vazio com este nome: confira se o nome está certo",
+      "npm removed the original package (almost always for malware) and left an empty placeholder under this name: check that the name is right"),
+  },
   deprecated: { points: 5, reason: () => t("Versão marcada como deprecated", "Version marked as deprecated") },
   "known-malware": {
     points: 100,
@@ -224,7 +229,7 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -375,7 +380,8 @@ export function buildReport(i: ScoreInput): Report {
   if (ageDays < 30) add("new-package", Math.floor(ageDays));
 
   // Typosquat é um nome NOVO imitando um famoso: pacote antigo ou muito baixado é só um nome parecido (color, preact…).
-  const established = ageDays > 730 || (i.weeklyDownloads ?? 0) >= 50_000;
+  // No marcador do npm, a idade é a do pacote malicioso que estava ali: não prova que o nome é legítimo.
+  const established = (ageDays > 730 && !i.meta.placeholder) || (i.weeklyDownloads ?? 0) >= 50_000;
   const lookalike = established ? null : findLookalike(i.packument.name);
   if (lookalike) add("typosquat", lookalike);
 
@@ -395,7 +401,9 @@ export function buildReport(i: ScoreInput): Report {
     scriptExfil = EXFIL_ENDPOINT.test(body) && !(prevBody && EXFIL_ENDPOINT.test(prevBody));
   }
 
-  s.push(...publishSignals(i.packument, i.version, i.meta));
+  // O marcador é publicado pela conta do npm: "nunca tinha publicado" é verdade, mas só confunde.
+  if (i.meta.placeholder) add("removed-package");
+  else s.push(...publishSignals(i.packument, i.version, i.meta));
 
   if (i.meta.deprecated) add("deprecated");
   if (i.integrityOk === false) add("integrity-mismatch");

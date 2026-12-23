@@ -163,6 +163,10 @@ export function parseLockfiles(files: readonly string[]): ParsedLock {
 }
 
 export function parseLockfile(file: string): ParsedLock {
+  // O package.json também tem `dependencies`: lido como lockfile, daria "0 pacotes, nenhum pede atenção".
+  if (basename(file) === "package.json")
+    throw new Error(t("O package.json não diz quais versões são instaladas: passe o lockfile. Para gerar um sem instalar nada: npm install --package-lock-only",
+      "package.json does not say which versions get installed: pass the lockfile. To generate one without installing anything: npm install --package-lock-only"));
   // bun.lockb é binário (Bun antes da 1.2): sem esta checagem, o erro seria um JSON inválido sem explicação.
   if (/bun\.lockb$/.test(basename(file)))
     throw new Error(t("O bun.lockb (binário) não é suportado. Gere o bun.lock em texto com: bun install --save-text-lockfile",

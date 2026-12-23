@@ -115,6 +115,13 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Legítimo quando:** forks e adaptadores com nomes parecidos. Pacotes antigos ou muito baixados não recebem este sinal.
 - **O que fazer:** confira se você quis mesmo instalar este pacote, e não o popular. Este sinal não é aceito pelo `baseline`.
 
+### `removed-package`
+**25 pontos.** O npm removeu o pacote original e publicou no lugar um marcador vazio (`0.0.1-security`, "security holding package"). É o que ele faz com pacotes maliciosos.
+
+- **Exemplo:** `lodahs` e `crossenv`, que imitavam `lodash` e `cross-env`.
+- **Legítimo quando:** o marcador em si é inofensivo, mas quase nunca é o que se queria instalar. Nomes que o npm só reserva e os de módulos do Node (`fs`, `http`) não recebem este sinal.
+- **O que fazer:** confira o nome e troque pelo pacote certo. Se uma versão anterior deste pacote já foi instalada, trate como incidente. Este sinal não é aceito pelo `baseline`.
+
 ### `low-downloads`
 **10 pontos.** Menos de 500 downloads por semana.
 

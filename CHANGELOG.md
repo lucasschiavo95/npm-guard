@@ -1,5 +1,17 @@
 # Changelog
 
+## Não publicado
+
+Correções achadas usando a ferramenta como quem acabou de conhecê-la, com o README na mão:
+
+- **`scan package.json` dizia "Nenhum pacote pede atenção" sem analisar nada** (e passava no `--fail-on`). Agora explica que é preciso o lockfile e como gerá-lo sem instalar.
+- **Sinal novo, `removed-package` (25)**: o npm removeu o pacote original, quase sempre por malware, e deixou um marcador vazio com o nome. `lodahs` e `crossenv`, os exemplos de typosquatting do README, davam BAIXO; agora alertam, e contam também como `typosquat` (a idade era a do pacote malicioso que estava ali). Nos 5.007 pacotes mais baixados, dispara em um: `solana-web3.js`, de fato removido.
+- **`check` aceita tags** (`express@latest`) e, com uma versão que não existe, mostra a mais recente. Um nome que não existe no npm ganha um "Você quis dizer …?" (`@type/node` → `@types/node`), e `github:a/b` ou uma URL, uma explicação no lugar do "405".
+- **`allow lodash@^4` dizia "Aprovado" e não aprovava nada**: a aprovação é por versão exata, e faixas e tags agora são recusadas.
+- `scan` e `baseline` aceitam uma pasta (`npm-guard scan apps/web`; antes, "EISDIR"). Sem lockfile, dizem se há um numa pasta acima ou um `bun.lockb` binário.
+- `npm-guard express` explica que o comando é `npm-guard check express`, e `npm-guard -v` mostra a versão.
+- README: como analisar uma dependência nova, com tudo o que ela traz, **antes** de instalar.
+
 ## 0.5.34
 
 - **Segurança: quatro formas de instalar outro pacote com o relatório limpo**, todas por um PR que mexe no lockfile. Nas três primeiras, conferimos com o `npm ci` que o pacote trocado era instalado:

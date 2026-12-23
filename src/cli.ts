@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { existsSync, statSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { Command } from "commander";
 import { scanPackage } from "./scan.js";
 import { baselineLockfile, scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
 import { LOCKFILES, lockfilesIn, usedLockfile } from "./lockfile.js";
-import { parseSpec } from "./registry.js";
+import { NotOnNpm, parseSpec } from "./registry.js";
+import { findLookalike } from "./typosquat.js";
 import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 import { setLang, t } from "./i18n.js";
 import { renderSarif } from "./sarif.js";
@@ -22,12 +23,38 @@ if (langArg !== -1) {
   if (!setLang(v ?? "")) { console.error(`--lang: use pt ou en / use pt or en (${v ?? ""})`); process.exit(2); }
 }
 
-/** O lockfile indicado ou, sem ele, todos os da pasta atual (package-lock.json, para a mensagem de erro, se não houver). */
+/** O lockfile indicado ou, com uma pasta ou sem nada, todos os da pasta. Sem nenhum, explica o que fazer e sai com código 2. */
 function lockfilesFor(arg: string | undefined): string[] {
-  if (arg) return [usedLockfile(arg)];
-  const found = lockfilesIn(".");
-  return found.length ? found : ["package-lock.json"];
+  const dir = arg === undefined ? "." : existsSync(arg) && statSync(arg).isDirectory() ? arg : null;
+  // usedLockfile antes de conferir: um package-lock.json trocado por npm-shrinkwrap.json não existe mais, e o outro vale.
+  if (dir === null && existsSync(usedLockfile(arg!))) return [usedLockfile(arg!)];
+  const found = dir === null ? [] : lockfilesIn(dir);
+  if (found.length) return found;
+  console.error(dir === null || dir === "."
+    ? t(`Arquivo não encontrado: ${arg && dir === null ? arg : "package-lock.json"}`, `File not found: ${arg && dir === null ? arg : "package-lock.json"}`)
+    : t(`Nenhum lockfile em ${dir}`, `No lockfile in ${dir}`));
+  console.error(dir === null ? whereToRun() : noLockfileHint(dir));
+  process.exit(2);
 }
+const whereToRun = () => t(`Rode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`,
+  `Run inside a project folder that has ${LOCKFILES.join(", ")} (or generate one with: npm install --package-lock-only).`);
+/** O motivo mais provável de não haver lockfile na pasta: um bun.lockb binário, ou estar numa subpasta do projeto. */
+function noLockfileHint(dir: string): string {
+  if (existsSync(join(dir, "bun.lockb")))
+    return t("Há um bun.lockb (binário), que não é suportado. Gere o bun.lock em texto com: bun install --save-text-lockfile",
+      "There is a bun.lockb (binary), which is not supported. Generate the text bun.lock with: bun install --save-text-lockfile");
+  for (let up = resolve(dir); dirname(up) !== up;) {
+    up = dirname(up);
+    if (!lockfilesIn(up).length) continue;
+    const path = relative(process.cwd(), up) || ".";
+    return t(`Há um lockfile em ${path}: rode lá, ou use npm-guard scan ${path}`, `There is a lockfile in ${path}: run there, or use npm-guard scan ${path}`);
+  }
+  return whereToRun();
+}
+/** `github:a/b`, uma URL ou `./pasta`: não são nomes do registry npm, e o erro do registry (405) não explicaria. */
+const REGISTRY_NAME = /^(@[^/\s@:]+\/)?[^/\s@:]+$/;
+/** Faixa (`^4`, `1.x`) ou tag (`latest`) no lugar da versão: a aprovação é exata, e gravar isso não aprovaria nada. */
+const NOT_EXACT = /^[\^~<>=*]|^[a-z]+$|(^|\.)[xX*](\.|$)|\s|\|\||^\d+(\.\d+)?$/;
 /** Nível digitado errado: recusa em vez de adivinhar (um "--fail-on hgih" não pode virar "médio"). */
 function badLevel(option: string, value: string, allowLow: boolean): never {
   const pt = allowLow ? "baixo, medio ou alto" : "medio ou alto";
@@ -64,6 +91,13 @@ const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Numbe
   minAgeDays: parseMinAge(o.minAge), osv: o.osv });
 
 const program = new Command();
+// Num programa sem subcomando, `-v` é a versão, como no npm e no node (no `check`, é o --verbose).
+if (process.argv.length === 3 && process.argv[2] === "-v") { console.log(version); process.exit(0); }
+program.on("command:*", ([cmd]: string[]) => {
+  console.error(t(`Comando desconhecido: ${cmd}. Os comandos são check, scan, baseline e allow (veja npm-guard --help).\nPara analisar um pacote: npm-guard check ${cmd}`,
+    `Unknown command: ${cmd}. The commands are check, scan, baseline and allow (see npm-guard --help).\nTo analyze a package: npm-guard check ${cmd}`));
+  process.exit(1);
+});
 program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
   .option("--lang <pt|en>", t("idioma da saída (padrão: o do sistema)", "output language (default: the system's)"));
 
@@ -83,7 +117,9 @@ program
     const reports = [];
     for (const spec of pkgs) {
       try {
-        let r = withReleaseAge(await scanPackage(spec, { diff: o.diff, establishedDiff: !o.diff }), { minAgeDays });
+        if (!REGISTRY_NAME.test(parseSpec(spec).name))
+          throw new Error(t("só pacotes do registry npm podem ser analisados (ex.: express ou express@4.18.2).", "only packages from the npm registry can be analyzed (e.g. express or express@4.18.2)."));
+        let r = withReleaseAge(await scanPackage(spec, { allowTag: true, diff: o.diff, establishedDiff: !o.diff }), { minAgeDays });
         if (o.osv) {
           try {
             const ids = (await knownMalicious([{ name: r.name, version: r.version }])).get(`${r.name}@${r.version}`);
@@ -97,6 +133,9 @@ program
         worst = Math.max(worst, LEVEL_RANK[r.level]);
       } catch (e) {
         console.error(`${t("Erro em", "Error in")} ${spec}: ${(e as Error).message}`);
+        // Nome que não existe: digitação errada, ou inventado por um assistente de IA. Alguém pode registrá-lo amanhã.
+        const like = e instanceof NotOnNpm && findLookalike(parseSpec(spec).name);
+        if (like) console.error(t(`Você quis dizer ${like}?`, `Did you mean ${like}?`));
         process.exitCode = 2;
       }
     }
@@ -118,12 +157,6 @@ withLockOptions(program.command("scan [lockfile]"))
     "exits with code 1 if any unapproved package has risk >= level (medium|high)"))
   .action(async (lockfile: string | undefined, o: LockCliOptions & { all?: boolean; min: string; base?: string; json?: boolean; markdown?: boolean; sarif?: string; failOn?: string }) => {
     const files = lockfilesFor(lockfile);
-    const file = files[0];
-    if (!existsSync(file)) {
-      console.error(t(`Arquivo não encontrado: ${file}\nRode dentro da pasta de um projeto que tenha ${LOCKFILES.join(", ")} (ou gere com: npm install --package-lock-only).`,
-        `File not found: ${file}\nRun inside a project folder that has ${LOCKFILES.join(", ")} (or generate one with: npm install --package-lock-only).`));
-      process.exit(2);
-    }
     // Uma pasta em --base: os lockfiles que ela tiver, com as mesmas regras (é o que a Action usa).
     const base = o.base && existsSync(o.base) ? (statSync(o.base).isDirectory() ? lockfilesIn(o.base) : [usedLockfile(o.base)]) : [];
     if (o.base && !base.length) {
@@ -172,11 +205,6 @@ withLockOptions(program.command("baseline [lockfile]"))
     "Accepts the lockfile's current state (except packages with strong signals): from then on only what changes alerts"))
   .action(async (lockfile: string | undefined, o: LockCliOptions) => {
     const files = lockfilesFor(lockfile);
-    const file = files[0];
-    if (!existsSync(file)) {
-      console.error(t(`Arquivo não encontrado: ${file}`, `File not found: ${file}`));
-      process.exit(2);
-    }
     try {
       const r = await baselineLockfile(files, lockScanOptions(o));
       log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
@@ -209,7 +237,7 @@ program
   .action((specs: string[], o: { lockfile?: string }) => {
     const parsed = specs.map((s) => {
       const { name, version } = parseSpec(s);
-      if (!version) { console.error(t(`Informe a versão exata: ${s}@1.2.3`, `Give the exact version: ${s}@1.2.3`)); process.exit(2); }
+      if (!version || NOT_EXACT.test(version)) { console.error(t(`Informe a versão exata: ${name}@1.2.3`, `Give the exact version: ${name}@1.2.3`)); process.exit(2); }
       return { name, version };
     });
     const f = addAllow(o.lockfile ? dirname(resolve(o.lockfile)) : process.cwd(), parsed);

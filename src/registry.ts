@@ -1,3 +1,4 @@
+import { builtinModules } from "node:module";
 import { fetchBody, fetchRetry, FinalError } from "./http.js";
 import { t } from "./i18n.js";
 import { INSTALL_SCRIPTS } from "./types.js";
@@ -15,6 +16,8 @@ export interface VersionMeta {
   dist: { tarball: string; integrity?: string; unpackedSize?: number; attestations?: { provenance?: unknown } };
   /** Só um binário para uma plataforma (ver isPrebuilt): dispensa baixar o tarball. */
   prebuilt?: boolean;
+  /** O npm removeu o pacote original e deixou este marcador vazio no lugar (ver isPlaceholder). */
+  placeholder?: boolean;
 }
 
 export interface Packument {
@@ -58,6 +61,17 @@ export function isPrebuilt(name: string, m: Manifest, versions: readonly (Manife
 }
 
 /**
+ * O marcador que o npm publica no nome de um pacote removido, quase sempre por malware (`lodahs`, `crossenv`). Os nomes
+ * que ele só guarda, como o `fs`, usam o mesmo repositório e a mesma versão, mas com outra descrição, e ficam de fora.
+ * Os de módulos do Node (`http`) também: o `require` carrega o do Node, e o marcador sobra em muitos projetos reais.
+ */
+function isPlaceholder(name: string, m: VersionMeta & { description?: unknown }): boolean {
+  if (builtinModules.includes(name)) return false;
+  const repo = typeof m.repository === "string" ? m.repository : m.repository?.url;
+  return /^security holding package$/i.test(String(m.description ?? "").trim()) && /\bnpm\/security-holder\b/.test(String(repo ?? ""));
+}
+
+/**
  * Só o que o npm-guard usa do packument. O original traz o README e o package.json inteiro de cada versão já
  * publicada (o do `next`, com milhares de canaries, tem dezenas de MB): guardar milhares deles até o fim do scan
  * levava um lockfile de 3 mil pacotes a 2,5 GB de memória.
@@ -75,6 +89,7 @@ function compact(p: Packument): Packument {
       _npmUser: m._npmUser ? { name: m._npmUser.name, trustedPublisher: m._npmUser.trustedPublisher } : undefined,
       dist: { tarball: m.dist?.tarball, integrity: m.dist?.integrity, attestations: m.dist?.attestations },
       ...(isPrebuilt(p.name, m, all) ? { prebuilt: true } : {}),
+      ...(isPlaceholder(p.name, m) ? { placeholder: true } : {}),
     };
   }
   return { name: p.name, "dist-tags": p["dist-tags"] ?? {}, versions, time: p.time ?? {}, maintainers: p.maintainers };

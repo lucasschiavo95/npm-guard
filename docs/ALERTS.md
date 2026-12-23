@@ -115,6 +115,13 @@ Weak on their own; they add up with other signals.
 - **Legitimate when:** forks and adapters with similar names. Old or heavily downloaded packages do not get this signal.
 - **What to do:** make sure you meant this package and not the popular one. `baseline` never accepts this signal.
 
+### `removed-package`
+**25 points.** npm removed the original package and published an empty placeholder in its place (`0.0.1-security`, "security holding package"). That is what it does with malicious packages.
+
+- **Example:** `lodahs` and `crossenv`, which imitated `lodash` and `cross-env`.
+- **Legitimate when:** the placeholder itself is harmless, but it is almost never what you meant to install. Names npm merely reserves and those of Node modules (`fs`, `http`) do not get this signal.
+- **What to do:** check the name and switch to the right package. If an earlier version of this package was ever installed, treat it as an incident. `baseline` never accepts this signal.
+
 ### `low-downloads`
 **10 points.** Fewer than 500 downloads a week.
 

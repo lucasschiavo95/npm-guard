@@ -90,6 +90,8 @@ export function analyzePackage(name: string, registryScripts: Record<string, str
 }
 
 export interface ScanOptions {
+  /** Aceita uma dist-tag (`latest`, `next`) no lugar da versão. Só no `check`: num lockfile, a versão tem de ser exata. */
+  allowTag?: boolean;
   /** Compara com a versão publicada imediatamente antes. */
   diff?: boolean;
   /** Compara com uma versão específica (usado pelo `scan` para o que mudou no lockfile). */
@@ -107,9 +109,11 @@ export interface ScanOptions {
 export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise<Report> {
   const { name, version: requested } = parseSpec(spec);
   const packument = await fetchPackument(name);
-  const version = requested ?? packument["dist-tags"].latest;
-  const meta = packument.versions[version];
-  if (!meta) throw new NotOnNpm(t(`Versão ${version} não encontrada em ${name}`, `Version ${version} not found in ${name}`));
+  const tags = packument["dist-tags"];
+  const version = requested === undefined ? tags.latest : (opts.allowTag && Object.hasOwn(tags, requested) ? tags[requested] : requested);
+  const meta = Object.hasOwn(packument.versions, version) ? packument.versions[version] : undefined;
+  if (!meta) throw new NotOnNpm(t(`Versão ${version} não encontrada em ${name}`, `Version ${version} not found in ${name}`)
+    + (opts.allowTag && tags.latest ? t(`. Informe a versão exata; a mais recente é ${name}@${tags.latest}`, `. Give an exact version; the latest is ${name}@${tags.latest}`) : ""));
 
   if (opts.skipPrebuilt && meta.prebuilt) {
     const weeklyDownloads = await fetchWeeklyDownloads(name);
