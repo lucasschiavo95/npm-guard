@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.34
 
 - **Segurança: quatro formas de instalar outro pacote com o relatório limpo**, todas por um PR que mexe no lockfile. Nas três primeiras, conferimos com o `npm ci` que o pacote trocado era instalado:
   - **uma segunda cópia da mesma versão**: as entradas eram juntadas por nome e versão, e um `ms@2.1.3` aninhado que baixa outro tarball sumia atrás do `ms@2.1.3` verdadeiro. Agora, com outra integridade ou outra URL, é analisada como outra dependência (nos quatro gerenciadores);
