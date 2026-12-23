@@ -120,7 +120,8 @@ export const EXFIL_ENDPOINT = /\b(?:oastify\.com|burpcollaborator\.net|oast\.(?:
  */
 const INVISIBLE_RUN = /[\u{FE00}-\u{FE0F}\u{E0000}-\u{E01EF}\u{200B}-\u{200F}\u{2060}-\u{2064}\u{3164}\u{FFA0}\u{FEFF}]{16,}/u;
 /** Baixar e executar numa linha só. Fora da instalação não pontua (é o texto de ajuda de muita ferramenta). */
-const PIPE_TO_SHELL = /\b(curl|wget)\b[^\n]*\|\s*(sudo\s+)?(sh|bash|zsh|node|python3?)\b|\bpowershell\b[^\n]*(-enc\b|DownloadString|Invoke-WebRequest|\biwr\b|\biex\b)/i;
+const isPipeToShell = (s: string) => (/\b(curl|wget)\b/i.test(s) && /\|\s*(sudo\s+)?(sh|bash|zsh|node|python3?)\b/i.test(s)) ||
+  (/\bpowershell\b/i.test(s) && /-enc\b|DownloadString|Invoke-WebRequest|\b(iwr|iex)\b/i.test(s));
 /** Um trecho de código depois de 150 espaços na mesma linha: fica fora da tela no editor e no diff do GitHub. */
 const HIDDEN_GAP = /\S[ \t]{150,}\S/;
 const EXEC_FNS = /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|execa|execaSync|execaCommand|execaCommandSync)$/;
@@ -134,7 +135,7 @@ const STRING_RULES: [rule: string, test: (s: string) => boolean, max: number][] 
   ["npm-publish", (s) => PUBLISH_CMD.test(s), 2000], ["maintainer-enum", (s) => MAINTAINER_ENUM.test(s), 2000],
   // Uma rota com {placeholder} é a lista de endpoints de um cliente da API (o @octokit tem todas), não uma chamada.
   ["github-backdoor", (s) => GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s), 2000], ["secret-scanner", (s) => SECRET_SCANNER.test(s), 2000],
-  ["exfil-endpoint", (s) => EXFIL_ENDPOINT.test(s), 2000], ["pipe-to-shell", (s) => PIPE_TO_SHELL.test(s), 2000],
+  ["exfil-endpoint", (s) => EXFIL_ENDPOINT.test(s), 2000], ["pipe-to-shell", isPipeToShell, 2000],
 ];
 const stringRules = (s: string) => STRING_RULES.filter(([, test, max]) => s.length < max && test(s)).map(([rule]) => rule);
 

@@ -10,6 +10,8 @@ const CHILD = {
   "constante em cadeia": `const a = "child_process", b = a; require(b)`,
   "constante com outra declaração do mesmo nome": `const m = "child_process"; function f(m) { return m } require(m)`,
   "reatribuição": `let m = "fs"; m = "child_process"; require(m)`,
+  "muitas reatribuições antes": `let m; ${Array.from({ length: 50 }, (_, i) => `m = "m${i}";`).join("")} m = "child_process"; require(m)`,
+  "cadeia longa de apelidos fora de ordem": `${Array.from({ length: 300 }, (_, i) => (i * 7) % 300).map((i) => `var r${i + 1} = r${i};`).join("")} var r0 = require; r300("child_process")`,
   "condicional": `require(process.pid ? "child_process" : "fs")`,
   "join": `require(["child", "process"].join("_"))`,
   "split, reverse e join": `require("ssecorp_dlihc".split("").reverse().join(""))`,
@@ -57,6 +59,11 @@ test("definições circulares e cadeias enormes terminam", () => {
   const messy = names.flatMap((x) => names.map((y) => `${x} = ${y} + ${x} + g(${y});`)).join("\n");
   rules(`let ${names.join()};\n${messy}\nrequire(a); require(b.join(c)); require(d.concat(e, f));`);
   assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
+  const many = (one, use) => `let e;${Array.from({ length: 8000 }, (_, i) => one(i)).join("")}${use.repeat(2000)}`;
+  const t1 = Date.now();
+  rules(many((i) => `e = "m${i}";`, "require(e);"));
+  rules(many((i) => `e = { a: "m${i}" };`, "require(e.a);"));
+  assert.ok(Date.now() - t1 < 4000, `${Date.now() - t1} ms`);
   rules(`const x0 = "aaaaaaaa";${Array.from({ length: 60 }, (_, i) => `const x${i + 1} = x${i} + x${i};`).join("")}require(x60)`);
 });
 

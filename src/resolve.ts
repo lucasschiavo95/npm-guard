@@ -6,7 +6,9 @@ type Maybe = Node | null | undefined;
 
 /** Limites da avaliação: ela serve para nomes de módulo e caminhos, não para executar o programa. */
 const MAX_DEPTH = 24;
-const MAX_VALUES = 8;
+const MAX_COMBINED = 64;
+/** Quantos valores de um mesmo nome se guardam: com poucos, bastava reatribuir o nome antes para esconder o que importa. */
+const MAX_VALUES = 1000;
 const MAX_LENGTH = 4000;
 
 const GLOBALS = new Set(["globalThis", "global", "window", "self"]);
@@ -42,6 +44,8 @@ export class Names {
    * gravado antes de calcular encerra as definições circulares.
    */
   private readonly texts = [new WeakMap<Node, string[]>(), new WeakMap<Node, string[]>()];
+  /** Os valores de cada nome (e de cada `objeto.chave`): um nome com milhares de atribuições é percorrido uma vez só. */
+  private readonly named = new Map<string, string[]>();
   private readonly lists = [new WeakMap<Node, string[] | null>(), new WeakMap<Node, string[] | null>()];
 
   constructor(ast: acorn.Node) {
@@ -82,10 +86,17 @@ export class Names {
   /** Nomes que recebem uma referência, direto ou por outro nome (`const a = require; const b = a`), em qualquer ordem. */
   private closure(isRef: (value: Node, known: Set<string>) => boolean): Set<string> {
     const known = new Set<string>();
-    for (let size = -1; size !== known.size; ) {
-      size = known.size;
-      for (const [name, values] of this.inits) if (!known.has(name) && values.some((v) => isRef(v, known))) known.add(name);
+    const none = new Set<string>();
+    /** Nome → os nomes que o recebem: quando um vira referência, só esses são vistos de novo. */
+    const copies = new Map<string, string[]>();
+    for (const [name, values] of this.inits) {
+      for (let v of values) {
+        while (v.type === "SequenceExpression") v = last(v);
+        if (isRef(v, none)) known.add(name);
+        else if (v.type === "Identifier") { const list = copies.get(v.name); if (list) list.push(name); else copies.set(v.name, [name]); }
+      }
     }
+    for (const name of known) for (const copy of copies.get(name) ?? []) known.add(copy); // o Set cresce durante a volta
     return known;
   }
 
@@ -144,11 +155,28 @@ export class Names {
       case "SequenceExpression": return this.eval(last(node), any);
       case "ConditionalExpression": return any ? [...this.eval(node.consequent, any), ...this.eval(node.alternate, any)] : [];
       case "LogicalExpression": return any ? [...this.eval(node.left, any), ...this.eval(node.right, any)] : [];
-      case "Identifier": return this.valuesOf(node, any).flatMap((v) => this.eval(v, any));
-      case "MemberExpression": return this.members(node, any).flatMap((v) => this.eval(v, any));
+      case "Identifier": return this.once(`${any}:${node.name}`, () => this.valuesOf(node, any), any);
+      case "MemberExpression": {
+        const key = node.object.type === "Identifier" ? memberKey(node) ?? this.propName(node) : null;
+        return key === null ? [] : this.once(`${any}:${(node.object as acorn.Identifier).name}.${key}`, () => this.members(node, any), any);
+      }
       case "CallExpression": return this.call(node, any);
       default: return [];
     }
+  }
+
+  private once(key: string, nodes: () => Node[], any: boolean): string[] {
+    const known = this.named.get(key);
+    if (known) return known;
+    this.named.set(key, []);
+    const found = new Set<string>();
+    for (const n of nodes()) {
+      for (const s of this.eval(n, any)) found.add(s);
+      if (found.size >= MAX_VALUES) break;
+    }
+    const out = [...found];
+    this.named.set(key, out);
+    return out;
   }
 
   /** O que um nome recebe: qualquer valor (`any`), ou só se for um e único. */
@@ -160,7 +188,7 @@ export class Names {
   /** `k.a` e `k[0]`, quando `k` é um objeto ou uma lista escritos no arquivo. */
   private members(node: acorn.MemberExpression, any: boolean): Node[] {
     if (node.object.type === "Super") return [];
-    const index = node.computed && node.property.type === "Literal" && typeof node.property.value === "number" ? node.property.value : null;
+    const index = memberKey(node);
     const key = index === null ? this.propName(node) : null;
     const out: Node[] = [];
     for (const v of this.valuesOf(node.object as Node, any)) {
@@ -403,7 +431,16 @@ export class Names {
   }
 }
 
-const cross = (a: string[], b: string[]) => a.flatMap((x) => b.map((y) => x + y)).slice(0, MAX_VALUES);
+/** Todas as combinações de dois textos possíveis, até um limite. */
+function cross(a: string[], b: string[]): string[] {
+  const out: string[] = [];
+  for (const x of a) for (const y of b) { if (out.length >= MAX_COMBINED) return out; out.push(x + y); }
+  return out;
+}
+
+/** O índice de `k[0]`. */
+const memberKey = (n: acorn.MemberExpression): number | null =>
+  n.computed && n.property.type === "Literal" && typeof n.property.value === "number" ? n.property.value : null;
 
 function numberOf(n: Maybe): number | null {
   if (n?.type === "UnaryExpression" && n.operator === "-") { const v = numberOf(n.argument); return v === null ? null : -v; }
