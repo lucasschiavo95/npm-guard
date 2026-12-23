@@ -3,17 +3,17 @@
  "fonte": "top 500 de src/popular.ts + 78 pacotes pesados",
  "resumo": {
   "total": 563,
-  "erros": 1,
+  "erros": 0,
   "novo": {
-   "analisados": 562,
+   "analisados": 563,
    "ALTO": 3,
-   "MÉDIO": 6,
-   "BAIXO": 553,
+   "MÉDIO": 5,
+   "BAIXO": 555,
    "sinaisEmAlertas": {
     "network": 4,
     "install-script": 4,
-    "env-exfil": 3,
     "new-network": 2,
+    "env-exfil": 2,
     "sensitive-path": 2,
     "new-publisher": 1,
     "deprecated": 1,
@@ -26,28 +26,27 @@
    }
   },
   "menor": {
-   "analisados": 480,
+   "analisados": 481,
    "ALTO": 0,
-   "MÉDIO": 3,
-   "BAIXO": 477,
+   "MÉDIO": 2,
+   "BAIXO": 479,
    "sinaisEmAlertas": {
     "network": 1,
     "new-network": 1,
-    "env-exfil": 1,
     "install-script": 1
    }
   },
   "major": {
-   "analisados": 451,
+   "analisados": 452,
    "ALTO": 13,
-   "MÉDIO": 15,
-   "BAIXO": 423,
+   "MÉDIO": 14,
+   "BAIXO": 425,
    "sinaisEmAlertas": {
     "install-script": 11,
     "new-network": 7,
     "eval": 6,
-    "env-exfil": 6,
     "network": 6,
+    "env-exfil": 5,
     "new-sensitive-path": 4,
     "sensitive-path": 4,
     "child_process": 4,
@@ -58,11 +57,11 @@
     "new-publisher": 1,
     "new-bin-behavior": 1,
     "decode-spawn": 1,
+    "new-endpoint": 1,
     "new-shell-rc": 1,
     "skipped-file": 1,
     "install-script-dangerous": 1,
-    "no-repo": 1,
-    "new-endpoint": 1
+    "no-repo": 1
    }
   }
  },
@@ -9553,27 +9552,21 @@
    "version": "1.22.0",
    "novo": {
     "prev": "1.21.1",
-    "level": "MÉDIO",
-    "score": 25,
-    "signals": [
-     "env-exfil"
-    ]
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
    },
    "menor": {
     "prev": "1.21.1",
-    "level": "MÉDIO",
-    "score": 25,
-    "signals": [
-     "env-exfil"
-    ]
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
    },
    "major": {
     "prev": "0.36.0",
-    "level": "MÉDIO",
-    "score": 25,
-    "signals": [
-     "env-exfil"
-    ]
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
    }
   },
   {
@@ -10188,7 +10181,24 @@
   {
    "name": "@prisma/client",
    "version": "7.10.1",
-   "error": "The operation was aborted due to timeout"
+   "novo": {
+    "prev": "7.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "menor": {
+    "prev": "7.10.0",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   },
+   "major": {
+    "prev": "6.19.3",
+    "level": "BAIXO",
+    "score": 0,
+    "signals": []
+   }
   },
   {
    "name": "next",

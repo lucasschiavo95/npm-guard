@@ -77,8 +77,8 @@ HIGH   100  widget@1.0.1  [updated from 1.0.0]
 |---|---|
 | Legitimate libraries compromised in real attacks, compared with the previous version | **201 of 206** with an alert, 180 HIGH |
 | Real packages made to attack | **481 of 499** with an alert, 366 HIGH |
-| False alarms: same-major updates of legitimate packages | **0 HIGH** and 3 MEDIUM out of 481 |
-| False alarms: major updates of legitimate packages | 13 HIGH and 15 MEDIUM out of 452 |
+| False alarms: same-major updates of legitimate packages | **0 HIGH** and 2 MEDIUM out of 481 |
+| False alarms: major updates of legitimate packages | 13 HIGH and 14 MEDIUM out of 452 |
 
 The attack samples come from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset), read as text only. The legitimate ones are the 500 most downloaded npm packages plus 63 tools. How it was measured, and what the numbers do **not** prove: [Limitations](#limitations-read-before-trusting-it).
 
@@ -222,7 +222,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.34
+      - uses: lucasschiavo95/npm-guard@v0.5.35
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -270,7 +270,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.34
+      - uses: lucasschiavo95/npm-guard@v0.5.35
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -293,7 +293,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.34
+      - uses: lucasschiavo95/npm-guard@v0.5.35
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -430,9 +430,9 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 
 - **False positives on the first scan.** With no previous version in the lockfile, an established package is compared with one of its versions from at least 14 days earlier (see [How it works](#how-it-works)); the others are analyzed in full, and rarely downloaded or freshly created build tools show up as risky. Run `npm-guard baseline` after reviewing: from then on only what **changes** alerts again.
 - **False alarms measured on legitimate packages.** A workflow analyzes 563 pinned versions (the 500 most downloaded npm packages plus 63 large, native or command-line tools) in the three PR scenarios, and fails if any case goes up a level (`scripts/benignos.mjs`, baseline in `bench/benignos.json`):
-  - **update within the major**, the typical Dependabot PR: **no HIGH** and 3 MEDIUM out of 481;
-  - **major update**: 13 HIGH (2.9%) and 15 MEDIUM out of 452, almost always a new install script, or network and sensitive-file reads the new version started having (pnpm 11 → 12, vite 7 → 8, @sentry/cli 3 → 4);
-  - **new dependency**: 3 HIGH (0.5%) and 6 MEDIUM out of 562. Before the comparison with an established version it was 32 HIGH (5.7%), almost all build tools, deploy CLIs and observability SDKs (vite, next, prisma, wrangler, dd-trace). The 3 left are packages with no reference version (`@sentry/cli`, `@smithy/core`) or rarely downloaded ones (`@apminsight/native-stats`, whose install script runs `npx`).
+  - **update within the major**, the typical Dependabot PR: **no HIGH** and 2 MEDIUM out of 481;
+  - **major update**: 13 HIGH (2.9%) and 14 MEDIUM out of 452, almost always a new install script, or network and sensitive-file reads the new version started having (pnpm 11 → 12, vite 7 → 8, @sentry/cli 3 → 4);
+  - **new dependency**: 3 HIGH (0.5%) and 5 MEDIUM out of 563. Before the comparison with an established version it was 32 HIGH (5.7%), almost all build tools, deploy CLIs and observability SDKs (vite, next, prisma, wrangler, dd-trace). The 3 left are packages with no reference version (`@sentry/cli`, `@smithy/core`) or rarely downloaded ones (`@apminsight/native-stats`, whose install script runs `npx`).
 - **For a new dependency on an established package, what it already did does not count.** Only what changed since a version from at least 14 days earlier scores. A popular package that was always malicious, or an attack that goes undiscovered for more than 14 days, would not alert this way. On the 219 compromised libraries in Datadog's dataset, treating **all** of them as established (the worst case), HIGH went from 207 to 212 and 3 lost their alert, because it came only from network use the package always had, not from the malicious code. With the 3-day quarantine, 217 HIGH before and after.
 - **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals, versions published less than 72 hours ago and versions that lost the provenance badge.
 - **It does not tell intent apart.** It sees behavior. A compromised version of a legitimate library shows the same signals as the original; the **diff** is what helps.

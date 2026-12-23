@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.35
 
 Correções achadas usando a ferramenta como quem acabou de conhecê-la, com o README na mão:
 
@@ -11,6 +11,7 @@ Correções achadas usando a ferramenta como quem acabou de conhecê-la, com o R
 - `scan` e `baseline` aceitam uma pasta (`npm-guard scan apps/web`; antes, "EISDIR"). Sem lockfile, dizem se há um numa pasta acima ou um `bun.lockb` binário.
 - `npm-guard express` explica que o comando é `npm-guard check express`, e `npm-guard -v` mostra a versão.
 - README: como analisar uma dependência nova, com tudo o que ela traz, **antes** de instalar.
+- Medido no CI, com downloads reais: nos 563 pacotes legítimos, nenhum subiu de nível e o `axios` desceu de MÉDIO para BAIXO nos três cenários (base e números do README atualizados).
 
 ## 0.5.34
 

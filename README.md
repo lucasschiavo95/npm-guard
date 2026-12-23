@@ -79,8 +79,8 @@ ALTO   100  widget@1.0.1  [atualizado de 1.0.0]
 |---|---|
 | Bibliotecas legítimas comprometidas em ataques reais, comparadas com a versão anterior | **201 de 206** com alerta, 180 em ALTO |
 | Pacotes reais criados para atacar | **481 de 499** com alerta, 366 em ALTO |
-| Alarme falso: atualização de pacote legítimo na mesma major | **0 ALTO** e 3 MÉDIO em 481 |
-| Alarme falso: atualização de major de pacote legítimo | 13 ALTO e 15 MÉDIO em 452 |
+| Alarme falso: atualização de pacote legítimo na mesma major | **0 ALTO** e 2 MÉDIO em 481 |
+| Alarme falso: atualização de major de pacote legítimo | 13 ALTO e 14 MÉDIO em 452 |
 
 As amostras de ataque são do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset), lidas só como texto. Os legítimos são os 500 pacotes mais baixados do npm e mais 63 ferramentas. Como foi medido e o que os números **não** provam: [Limitações](#limitações-leia-antes-de-confiar).
 
@@ -224,7 +224,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.34
+      - uses: lucasschiavo95/npm-guard@v0.5.35
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -273,7 +273,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.34
+      - uses: lucasschiavo95/npm-guard@v0.5.35
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -296,7 +296,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.34
+      - uses: lucasschiavo95/npm-guard@v0.5.35
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -433,9 +433,9 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 
 - **Falsos positivos no primeiro scan.** Sem versão anterior no lockfile, um pacote estabelecido é comparado com uma versão dele de pelo menos 14 dias antes (ver [Como funciona](#como-funciona)); os outros são analisados por inteiro, e ferramentas de build pouco baixadas ou recém-criadas aparecem como risco. Rode `npm-guard baseline` depois de revisar: a partir daí só o que **mudar** volta a alertar.
 - **Alarmes falsos medidos em pacotes legítimos.** Um workflow analisa 563 versões fixadas (os 500 pacotes mais baixados do npm e mais 63 ferramentas grandes, nativas ou de linha de comando) nos três cenários de um PR, e reprova se algum caso subir de nível (`scripts/benignos.mjs`, base em `bench/benignos.json`):
-  - **atualização dentro da major**, o PR típico do Dependabot: **nenhum ALTO** e 3 MÉDIO em 481;
-  - **atualização de major**: 13 ALTO (2,9%) e 15 MÉDIO em 452, quase sempre um script de instalação novo, ou rede e leitura de arquivos sensíveis que a versão nova passou a ter (pnpm 11 → 12, vite 7 → 8, @sentry/cli 3 → 4);
-  - **dependência nova**: 3 ALTO (0,5%) e 6 MÉDIO em 562. Antes da comparação com uma versão estabelecida eram 32 ALTO (5,7%), quase todos ferramentas de build, CLIs de deploy e SDKs de observabilidade (vite, next, prisma, wrangler, dd-trace). Os 3 que sobram são pacotes sem versão de referência (`@sentry/cli`, `@smithy/core`) ou pouco baixados (`@apminsight/native-stats`, com script de instalação que roda `npx`).
+  - **atualização dentro da major**, o PR típico do Dependabot: **nenhum ALTO** e 2 MÉDIO em 481;
+  - **atualização de major**: 13 ALTO (2,9%) e 14 MÉDIO em 452, quase sempre um script de instalação novo, ou rede e leitura de arquivos sensíveis que a versão nova passou a ter (pnpm 11 → 12, vite 7 → 8, @sentry/cli 3 → 4);
+  - **dependência nova**: 3 ALTO (0,5%) e 5 MÉDIO em 563. Antes da comparação com uma versão estabelecida eram 32 ALTO (5,7%), quase todos ferramentas de build, CLIs de deploy e SDKs de observabilidade (vite, next, prisma, wrangler, dd-trace). Os 3 que sobram são pacotes sem versão de referência (`@sentry/cli`, `@smithy/core`) ou pouco baixados (`@apminsight/native-stats`, com script de instalação que roda `npx`).
 - **Numa dependência nova de pacote estabelecido, o que ele já fazia não conta.** Só pontua o que mudou desde uma versão de pelo menos 14 dias antes. Um pacote popular malicioso desde sempre, ou um ataque que passe mais de 14 dias sem ser descoberto, não alertaria por esse caminho. Nas 219 bibliotecas comprometidas do acervo da Datadog, tratando **todas** como estabelecidas (o pior caso), as em ALTO foram de 207 para 212 e 3 deixaram de ter alerta, porque o alerta delas vinha só do uso de rede, que o pacote sempre teve, e não do código malicioso. Com a quarentena de 3 dias, 217 em ALTO antes e depois.
 - **O `baseline` aceita o que já está no lockfile.** Um pacote já comprometido hoje, sem sinal forte, seria aceito. Por isso ele deixa de fora os pacotes com sinal forte, as versões publicadas há menos de 72 horas e as que perderam o selo de provenance.
 - **Não distingue intenção.** Ele vê comportamentos. Uma versão comprometida de uma biblioteca legítima tem os mesmos sinais que a original; é o **diff** que ajuda.
