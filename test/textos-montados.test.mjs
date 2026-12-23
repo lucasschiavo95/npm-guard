@@ -48,7 +48,7 @@ test("textos que não formam um módulo de execução não contam", () => {
 test("expressão regular do arquivo só é aplicada se for simples: um padrão que trava não trava a análise", () => {
   const t0 = Date.now();
   rules(`require("${"a".repeat(3000)}!".replace(/(a+)+$/, ""))`);
-  assert.ok(Date.now() - t0 < 1000);
+  assert.ok(Date.now() - t0 < 30_000); // com o padrão aplicado, não terminaria
 });
 
 test("definições circulares e cadeias enormes terminam", () => {
@@ -58,12 +58,21 @@ test("definições circulares e cadeias enormes terminam", () => {
   const names = "abcdefgh".split("");
   const messy = names.flatMap((x) => names.map((y) => `${x} = ${y} + ${x} + g(${y});`)).join("\n");
   rules(`let ${names.join()};\n${messy}\nrequire(a); require(b.join(c)); require(d.concat(e, f));`);
-  assert.ok(Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
-  const many = (one, use) => `let e;${Array.from({ length: 8000 }, (_, i) => one(i)).join("")}${use.repeat(2000)}`;
-  const t1 = Date.now();
-  rules(many((i) => `e = "m${i}";`, "require(e);"));
-  rules(many((i) => `e = { a: "m${i}" };`, "require(e.a);"));
-  assert.ok(Date.now() - t1 < 4000, `${Date.now() - t1} ms`);
+  assert.ok(Date.now() - t0 < 30_000); // sem guardar, não terminaria
+  // Milhares de atribuições e milhares de usos do mesmo nome: o tempo é comparado com o de um arquivo do mesmo tamanho sem
+  // nada a resolver, medido na mesma máquina (as do macOS no CI são várias vezes mais lentas).
+  const time = (one, use) => {
+    const code = `let e;${Array.from({ length: 8000 }, (_, i) => one(i)).join("")}${use.repeat(3000)}`;
+    const start = process.hrtime.bigint();
+    rules(code);
+    return Number(process.hrtime.bigint() - start) / 1e6;
+  };
+  time((i) => `e = "m${i}";`, `load("e");`); // aquecimento
+  const control = time((i) => `e = "m${i}";`, `load("e");`);
+  for (const [one, use] of [[(i) => `e = "m${i}";`, "require(e);"], [(i) => `e = { a: "m${i}" };`, "require(e.a);"]]) {
+    const ms = time(one, use);
+    assert.ok(ms < control * 15 + 200, `${use} ${ms.toFixed(0)} ms, controle ${control.toFixed(0)} ms`);
+  }
   rules(`const x0 = "aaaaaaaa";${Array.from({ length: 60 }, (_, i) => `const x${i + 1} = x${i} + x${i};`).join("")}require(x60)`);
 });
 

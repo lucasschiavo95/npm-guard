@@ -377,6 +377,14 @@ export function analyzeFile(file: SourceFile): Finding[] {
   // Só procura instruções escondidas se a linha longa existe: o caso comum não paga nada.
   const gapInFile = HIDDEN_GAP.test(file.content);
   let hidden = false;
+  const isWatched = (m: string) => [EXEC_MODULES, EXEC_LIBS, NETWORK_MODULES, CLIPBOARD_MODULES, DPAPI_MODULES].some((s) => s.has(m)) || /^data:/i.test(m);
+  /** Os módulos que interessam numa lista de nomes possíveis; a mesma lista, de um nome usado muitas vezes, é filtrada uma vez. */
+  const watchedIn = new WeakMap<string[], string[]>();
+  const watched = (list: string[]) => {
+    let out = watchedIn.get(list);
+    if (!out) watchedIn.set(list, out = list.filter(isWatched));
+    return out;
+  };
   const checkModule = (m: string | null, node: acorn.Node) => {
     if (!m) return;
     if (EXEC_MODULES.has(m)) add("child_process", node, m);
@@ -428,7 +436,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           const callee = node.callee;
           checkComposed(node, ancestors[ancestors.length - 2]);
           endpoint(node, requestHost(names, node));
-          for (const m of names.loadedModules(node)) checkModule(m, node);
+          for (const m of watched(names.loadedModules(node))) checkModule(m, node);
           if (callee.type === "MemberExpression" && /^(binding|_linkedBinding)$/.test(names.propName(callee) ?? "")) {
             const b = names.string(node.arguments[0]);
             if (b && BINDING_EXEC.has(b)) add("child_process", node, `process.binding("${b}")`);
@@ -474,7 +482,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         }
         case "ImportExpression": // import("child_process")
-          for (const m of names.strings(node.source)) {
+          for (const m of watched(names.strings(node.source))) {
             checkModule(m, node);
             // import("data:text/javascript;base64,…"): o módulo é o próprio texto.
             if (/^data:/i.test(m)) { add("eval", node, 'import("data:…")'); if (/;base64,/i.test(m)) add("base64-decode", node, 'import("data:…;base64")'); }

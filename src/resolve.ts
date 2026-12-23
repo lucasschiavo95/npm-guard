@@ -128,7 +128,10 @@ export class Names {
     memo.set(node, []);
     this.depth++;
     try {
-      const out = [...new Set(this.evalNode(node, any))].filter((s) => s.length <= MAX_LENGTH).slice(0, MAX_VALUES);
+      const found = this.evalNode(node, any);
+      // O que vem de um nome já está pronto (once), e a mesma lista serve para todos os usos dele.
+      const out = node.type === "Identifier" || node.type === "MemberExpression" ? found
+        : [...new Set(found)].filter((s) => s.length <= MAX_LENGTH).slice(0, MAX_VALUES);
       memo.set(node, out);
       return out;
     } finally {
