@@ -1,6 +1,6 @@
 # Changelog
 
-## Não publicado
+## 0.5.33
 
 - **Segurança: o lockfile não tira mais uma dependência da análise.** Um PR podia marcar a dependência com `"inBundle": true` (ela saía como "embutida no pacote pai") ou com `"os"`/`"cpu"` (só os metadados eram vistos), e o npm a baixava e instalava do mesmo jeito. Agora:
   - "embutida" só vale se um pacote acima dela declara `bundleDependencies` no lockfile. As dependências que o próprio projeto embute (como no npm/cli) também passam a ser analisadas;
