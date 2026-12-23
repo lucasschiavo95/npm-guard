@@ -1,5 +1,10 @@
 # Changelog
 
+## Não publicado
+
+- **Mensagem do primeiro scan atualizada**: ela ainda dizia que ferramentas de build (vite, prisma, esbuild…) aparecem por natureza. Desde a comparação com uma versão estabelecida, quem costuma aparecer são pacotes com script de instalação, pouco baixados ou recém-criados.
+- **`new-publisher` continua valendo para quem já era mantenedor**: medimos deixar de alertar quando a conta já estava na lista de mantenedores havia pelo menos 14 dias, por causa do `typescript@7.0.2` (MÉDIO 45). Descartado: em 39 dos 52 ataques do acervo da Datadog com este sinal, a conta usada era assim. O motivo está em `docs/ALERTAS.md`.
+
 ## 0.5.32
 
 - **Action em inglês para quem usa em inglês**: três mensagens do log (lockfile não encontrado, lockfile ausente na branch base e o motivo de o job reprovar) saíam sempre em português. Agora seguem a entrada `lang`, como o relatório.

@@ -81,6 +81,7 @@ Signs of **how** the version was published. Stolen accounts usually publish from
 - **Example:** `event-stream@3.3.5` was published by a new maintainer, who added the malicious dependency.
 - **Legitimate when:** the project gained a new maintainer or changed the publishing account.
 - **What to do:** check the repository to see whether that person is part of the project.
+- **Being a long-time maintainer does not clear the account:** the alert shows up even if it was already on the maintainer list, as with `typescript@7.0.2`, published by a maintainer account that had never published it. We measured that discount and dropped it: in 39 of the 52 attacks in Datadog's dataset with this signal, the account used had been a maintainer for at least 14 days.
 
 ---
 

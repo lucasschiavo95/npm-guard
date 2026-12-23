@@ -81,6 +81,7 @@ Sinais de **como** a versão foi publicada. Contas roubadas costumam publicar do
 - **Exemplo:** `event-stream@3.3.5` foi publicada por um mantenedor novo, que adicionou a dependência maliciosa.
 - **Legítimo quando:** o projeto ganhou um mantenedor novo ou trocou a conta que publica.
 - **O que fazer:** veja no repositório se a pessoa faz parte do projeto.
+- **Ser mantenedora antiga não livra a conta:** o alerta aparece mesmo que ela já estivesse na lista de mantenedores, como no `typescript@7.0.2`, publicado por uma conta mantenedora que nunca tinha publicado. Medimos esse desconto e descartamos: em 39 dos 52 ataques do acervo da Datadog com este sinal, a conta usada já era mantenedora havia pelo menos 14 dias.
 
 ---
 

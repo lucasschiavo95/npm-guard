@@ -103,8 +103,8 @@ export function printScan(r: ScanResult, minLevel: number): void {
 
   const first = !r.baseMode && r.entries.length > 0 && r.entries.every((e) => e.status === "primeiro-scan");
   if (first) {
-    log(c.dim(t("Primeiro scan deste lockfile. Ferramentas de build (vite, prisma, esbuild…) usam processos e rede por natureza.",
-      "First scan of this lockfile. Build tools (vite, prisma, esbuild…) use processes and the network by nature.")));
+    log(c.dim(t("Primeiro scan deste lockfile. Pacotes com script de instalação, pouco baixados ou recém-criados costumam aparecer.",
+      "First scan of this lockfile. Packages with an install script, rarely downloaded or freshly created usually show up.")));
     log(c.dim(t("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta.",
       "After reviewing, run `npm-guard baseline` to accept the current state: from then on only what changes alerts.")));
   }
