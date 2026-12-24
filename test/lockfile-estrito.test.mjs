@@ -56,7 +56,7 @@ test("pnpm-lock: o que o pnpm entende e ele não grava nunca passa em silêncio"
     "seção entre aspas": evil.replace("packages:", '"packages":'),
     "seção com espaço antes dos dois-pontos": evil.replace("packages:", "packages :"),
     "seção em outra indentação": evil.replace(evilMs, `      ms@2.1.3:\n          resolution: {tarball: ${EVIL}}`),
-    "quebra de linha só com \\r": PNPM.replace(MS, `  # nota\r${evilMs.replace("\n", "\r")}\r  #`),
+    "quebra de linha só com \\r": PNPM.replace(MS, `  # nota\r${evilMs.replaceAll("\n", "\r")}\r  #`),
     "hash verdadeiro num comentário": PNPM.replace(RES, `    resolution: {"tarball": "${EVIL}"} # integrity: ${SRI}`),
     "hash verdadeiro dentro de outro texto": PNPM.replace(RES, `    resolution: {x: "integrity: ${SRI}", "tarball": "${EVIL}"}`),
     "resolution falso dentro de um texto em várias linhas": PNPM.replace(RES, `    resolution: {tarball: ${EVIL}}\n    deprecated: "\n${RES}\n     "`),
