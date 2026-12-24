@@ -501,6 +501,10 @@ src/
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST
   resolve.ts        o que um nome ou texto vale: constantes, pedaços, codificados e apelidos de require/fetch/process
+  remote-deps.ts    dependências que vêm de um site ou do git, fora do npm
+  native-file.ts    programa executável com nome de arquivo de dados
+  osv.ts            consulta à base de malware conhecido
+  pr-config.ts      o que o PR muda na instalação fora do lockfile
   typosquat.ts      distância de edição com troca de letras contra os nomes populares
   popular.ts        os 5 mil pacotes mais baixados (gerado por scripts/update-popular.mjs)
   score.ts          pesos e nível de risco
