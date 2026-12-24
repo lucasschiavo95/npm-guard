@@ -467,9 +467,14 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (!(node.callee.type === "Identifier" || names.isFunctionCtor(node.callee as acorn.AnyNode) || names.isGlobalRef(node.callee as acorn.AnyNode, "eval") || names.isGlobalRef(node.callee as acorn.AnyNode, "Function"))) add("eval", node, names.calleeName(node.callee as acorn.AnyNode) ?? undefined);
     if (args.slice(0, -1).some((a) => /(^|[\s,])require($|[\s,])/.test(names.string(a) ?? ""))) add("eval-require", node);
   };
-  // Nomes dos arquivos que o código grava e dos que carrega ou executa, e se ele decodifica algo.
-  const written = new Map<string, acorn.Node>(), executed = new Set<string>();
+  // Nomes dos arquivos que o código grava, dos que carrega ou executa e dos que apaga, e se ele decodifica algo.
+  const written = new Map<string, acorn.Node>(), executed = new Set<string>(), removed = new Set<string>();
   let decodes = false;
+  // `spawn("node")` sem arquivo espera o código pela entrada padrão; e quem lê o usuário e o nome da máquina.
+  let nodeStdin: acorn.Node | undefined, stdinFed = false;
+  const userNames: acorn.Node[] = [], hostNames: acorn.Node[] = [];
+  const isNode = (a: acorn.AnyNode | undefined) => /^(.*[\\/])?node(\.exe)?$/i.test(names.string(a) ?? "") ||
+    (a?.type === "MemberExpression" && names.propName(a) === "execPath");
   const base = (p: string | null | undefined) => (p ? RUNNABLE.exec(p)?.[1] : undefined);
   const loads = (node: acorn.AnyNode | undefined) => {
     const p = names.path(node);
@@ -484,10 +489,24 @@ export function analyzeFile(file: SourceFile): Finding[] {
       if (name) written.set(name, node);
       const enc = args[2]?.type === "ObjectExpression" ? args[2].properties.flatMap((p) => (p.type === "Property" && names.keyName(p.key) === "encoding" ? [p.value] : []))[0] : args[2];
       if (/^(base64(url)?|hex)$/.test(names.string(enc) ?? "")) decodes = true;
+    } else if (/^(unlink|unlinkSync|rm|rmSync)$/.test(fn)) {
+      const name = base(names.path(args[0]));
+      if (name) removed.add(name);
     } else if (EXEC_FNS.test(fn) || fn === "fork") {
       const list = args[1]?.type === "ArrayExpression" ? (args[1].elements as (acorn.AnyNode | null)[]) : [];
+      if (/\bwhoami\b/.test(names.string(args[0]) ?? "")) userNames.push(node);
+      const plain = args[1]?.type === "ArrayExpression" ? list.every((a) => names.string(a ?? undefined) === "-") : !args[1] || args[1].type === "ObjectExpression";
+      if (fn !== "fork" && plain && isNode(args[0])) {
+        nodeStdin ??= node;
+        if (args.some((a) => a.type === "ObjectExpression" && a.properties.some((p) => p.type === "Property" && names.keyName(p.key) === "input"))) stdinFed = true;
+      }
       for (const a of [args[0], ...list]) for (const word of (names.path(a ?? undefined) ?? "").split(/[\s"']+/)) { const name = base(word); if (name) executed.add(name); }
     } else if (names.isBufferFrom(node.callee as acorn.AnyNode) && names.string(args[1]) === "hex") decodes = true;
+    else if (fn === "userInfo") userNames.push(node);
+    else if (fn === "hostname" && !args.length) hostNames.push(node);
+    else if (/^(write|end)$/.test(fn) && args.length && node.callee.type === "MemberExpression" && names.calleeName(node.callee.object as acorn.AnyNode) === "stdin") stdinFed = true;
+    // CryptoJS.AES.decrypt(…): o mesmo que o createDecipheriv, numa biblioteca muito usada por malware.
+    else if (fn === "decrypt" && node.callee.type === "MemberExpression" && /^(AES|DES|TripleDES|RC4|RC4Drop|Rabbit|RabbitLegacy|Blowfish)$/.test(names.calleeName(node.callee.object as acorn.AnyNode) ?? "")) add("base64-decode", node, "CryptoJS");
   };
   const invisible = INVISIBLE_RUN.exec(file.content);
   if (invisible) findings.push({ rule: "invisible-code", file: file.path, line: lineAt(file.content, invisible.index),
@@ -659,8 +678,15 @@ export function analyzeFile(file: SourceFile): Finding[] {
   }
 
   // Decodifica, grava num arquivo e carrega ou executa esse mesmo arquivo.
+  if (nodeStdin && stdinFed) add("eval", nodeStdin, t("código entregue ao node pela entrada padrão", "code handed to node through standard input"));
+  // Perto um do outro: num bundle, o `z.hostname()` de uma biblioteca fica a milhares de linhas do `userInfo()` de outra.
+  const who = userNames.find((u) => hostNames.some((h) => Math.abs(u.start - h.start) < 5000));
+  if (who) add("machine-id", who);
   const dropped = [...written].find(([name]) => executed.has(name) || executed.has(name.replace(/\.[cm]?js$/, "")));
-  if (dropped && (decodes || findings.some((f) => f.rule === "base64-decode"))) add("drop-and-run", dropped[1], dropped[0]);
+  if (dropped && (decodes || findings.some((f) => f.rule === "base64-decode"))) {
+    add("drop-and-run", dropped[1], dropped[0]);
+    if (removed.has(dropped[0])) add("cover-tracks", dropped[1], dropped[0]);
+  }
   for (const [rule, [node, s]] of composed) if (!findings.some((f) => f.rule === rule)) add(rule, node, s.replace(/\u0001/g, "…").slice(0, 80));
   return findings;
 }

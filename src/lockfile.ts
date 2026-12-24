@@ -25,6 +25,8 @@ export interface SkippedDep {
   reason: string;
   /** De onde viria o pacote (URL, git…; vazio se o lockfile não diz). Ausente nos embutidos no pacote pai. */
   source?: string;
+  /** Hashes do que é baixado, quando o lockfile os traz (os programas que o pnpm 12 instala do GitHub). */
+  hash?: string;
   /** Como em LockDep. */
   file?: string;
 }
@@ -132,9 +134,9 @@ class Collector {
   get deps(): LockDep[] {
     return [...this.byId.values()].flat();
   }
-  skip(name: string, version: string | undefined, reason: string, source?: string, file?: string) {
+  skip(name: string, version: string | undefined, reason: string, source?: string, file?: string, hash?: string) {
     const key = `${name}@${version}|${source}`;
-    if (!this.skipped.has(key)) this.skipped.set(key, { name, version, reason, source, ...(file ? { file } : {}) });
+    if (!this.skipped.has(key)) this.skipped.set(key, { name, version, reason, source, ...(file ? { file } : {}), ...(hash ? { hash } : {}) });
   }
 }
 
@@ -176,7 +178,7 @@ export function parseLockfiles(files: readonly string[]): ParsedLock {
   [main, ...others].forEach((p, i) => {
     const file = i ? { file: files[i] } : {};
     for (const d of p.deps) c.add({ ...d, ...file });
-    for (const s of p.skipped) c.skip(s.name, s.version, s.reason, s.source, i ? files[i] : undefined);
+    for (const s of p.skipped) c.skip(s.name, s.version, s.reason, s.source, i ? files[i] : undefined, s.hash);
   });
   return { ...main, deps: c.deps, skipped: [...c.skipped.values()], patches: c.patches, knowsDev: [main, ...others].every((p) => p.knowsDev) };
 }
@@ -204,6 +206,8 @@ const FORMAT_OF: Record<string, LockFormat | undefined> = {
 };
 
 function parseText(text: string): ParsedLock {
+  // O v13 do pnpm começa com `{`, como o do npm e o do bun, mas só ele escreve a versão entre aspas.
+  if (/^\s*\{\s*"lockfileVersion":\s*"/.test(text)) return parsePnpmLock(text);
   if (/^\s*\{/.test(text)) return parseBunLock(text) ?? parseNpmLock(text);
   if (/^lockfileVersion:/m.test(text)) return parsePnpmLock(text);
   if (/^# yarn lockfile v1/m.test(text) || /^__metadata:/m.test(text)) return parseYarnLock(text);
@@ -453,6 +457,9 @@ function parseYarnLock(text: string): ParsedLock {
       // do npm aparece em outra entrada e é analisado lá.
       if (/^patch:.*#optional!builtin</.test(rest)) continue;
       // "npm:1.2.3::__archiveUrl=…": baixado dessa URL, e não do registry.
+      // Declarada pela URL do tarball no registry: é o pacote do npm. Nome e versão vêm da URL.
+      const fromUrl = REGISTRY_HOSTS.test(rest) ? tarballPackage(rest) : null;
+      if (fromUrl) { c.add({ ...fromUrl, resolved: rest, dev: false }); continue; }
       if (!/^npm:\d[^:]*$/.test(rest)) { c.skip(name || splitSpec(key.split(/,\s*/)[0])[0], version, outside(rest), rest); continue; }
       c.add({ name, version: rest.slice(4), dev: false });
     }
@@ -508,11 +515,13 @@ function parsePnpmLock(text: string): ParsedLock {
 function parsePnpmDoc(doc: YamlMap, c: Collector): number {
   const declared = asText(doc.get("lockfileVersion")) ?? "";
   const lockfileVersion = Number(declared);
-  // Um formato novo tem os pacotes em outro lugar (o do pnpm 13 já não tem `snapshots`): lido como o antigo, daria zero.
-  if (!(lockfileVersion >= 5 && lockfileVersion < 10))
-    throw new Error(t(`O lockfileVersion "${declared.slice(0, 20)}" do pnpm-lock.yaml não é suportado (aceita do 5 ao 9, do pnpm 5 ao 12).`,
-      `pnpm-lock.yaml lockfileVersion "${declared.slice(0, 20)}" is not supported (5 to 9 are, from pnpm 5 to 12).`));
+  // Um formato novo tem os pacotes em outro lugar: lido como um dos conhecidos, daria zero.
+  if (!(lockfileVersion >= 5 && lockfileVersion < 10) && declared !== "13.0")
+    throw new Error(t(`O lockfileVersion "${declared.slice(0, 20)}" do pnpm-lock.yaml não é suportado (aceita do 5 ao 9 e o 13.0).`,
+      `pnpm-lock.yaml lockfileVersion "${declared.slice(0, 20)}" is not supported (5 to 9 and 13.0 are).`));
   const v5 = lockfileVersion < 6;
+  const v13 = lockfileVersion === 13;
+  if (v13) doc = fromV13(doc);
   const packages = asMap(doc.get("packages"));
   checkPnpmNames(doc);
   // O valor é o hash do patch ou `{hash, path}`.
@@ -522,7 +531,7 @@ function parsePnpmDoc(doc: YamlMap, c: Collector): number {
     if (asMap(snap).has("resolution")) c.skip(key, undefined, t("origem declarada em `snapshots`", "source declared in `snapshots`"), "snapshots");
 
   // v9 não marca dev por pacote: dev é o que só é alcançável a partir das devDependencies dos importers.
-  const prodReachable = lockfileVersion >= 9 ? pnpmProdSet(doc) : null;
+  const prodReachable = v13 ? v13ProdSet(doc) : lockfileVersion >= 9 ? pnpmProdSet(doc) : null;
 
   for (const [key, entry] of packages) {
     const nv = pnpmKey(key, v5);
@@ -532,6 +541,7 @@ function parsePnpmDoc(doc: YamlMap, c: Collector): number {
     const [tarball, repo, commit] = [field("tarball"), field("repo"), field("commit")];
     // Pasta local do próprio repositório (`file:./pacote`): é código que está no PR, como o `link` do npm.
     if (res.has("directory") && !tarball && !repo) continue;
+    if (v13 && !res.size && /^file:/.test(nv?.[1] ?? "")) continue;
     // Chave sem nome@versão ("github.com/dono/repo/commit", até o pnpm 8): o nome vem dos campos do bloco.
     const [name, version] = nv ?? [asText(b.get("name")) ?? key, asText(b.get("version"))];
     const integrity = sha512(field("integrity"));
@@ -545,9 +555,10 @@ function parsePnpmDoc(doc: YamlMap, c: Collector): number {
       continue;
     }
     // resolution: {integrity: …} é do registry; {tarball: …}, {commit: …, repo: …}, {type: …} não.
-    if (!nv || !version || !plain || tarball || !field("integrity")) {
-      const source = tarball ?? (repo ? `${repo}${commit ? `#${commit}` : ""}` : urlsIn(res).join(" "));
-      c.skip(name, version, outside(source), source);
+    // `rg@crate:14.1.0`, `z3@gh-release:dono/repo@5.3`, `node@runtime:22.0.0`: programas que o pnpm 12 instala de fora do npm.
+    if (!nv || !version || !plain || tarball || !field("integrity") || !/^\d/.test(version)) {
+      const source = tarball ?? (repo ? `${repo}${commit ? `#${commit}` : ""}` : urlsIn(res).join(" ") || (version ?? ""));
+      c.skip(name, version, outside(source), source, undefined, hashesIn(res).join(" "));
       continue;
     }
     c.add({ name, version, integrity, dev });
@@ -555,11 +566,74 @@ function parsePnpmDoc(doc: YamlMap, c: Collector): number {
   return lockfileVersion;
 }
 
+/**
+ * O formato v13 (`lockfile.format: v13` no pnpm 12, e o do pnpm 13) nas mesmas seções do v9. O hash sai de dentro do
+ * `resolution`, que falta nos pacotes do registry, e os patches ficam em `settings`.
+ */
+function fromV13(doc: YamlMap): YamlMap {
+  const packages: YamlMap = new Map();
+  for (const [key, entry] of asMap(doc.get("packages"))) {
+    const b = asMap(entry);
+    const res: YamlMap = new Map(asMap(b.get("resolution")));
+    const hash = b.get("integrity");
+    if (hash !== undefined) {
+      if (res.has("integrity") && res.get("integrity") !== hash)
+        throw new Error(t(`O lockfile tem dois hashes diferentes para ${key.slice(0, 80)}.`, `The lockfile has two different hashes for ${key.slice(0, 80)}.`));
+      res.set("integrity", hash);
+    }
+    packages.set(key, new Map([...b, ["resolution", res]]));
+  }
+  return new Map([...doc, ["packages", packages], ["importers", doc.get("projects") ?? new Map()],
+    ["patchedDependencies", new Map([...asMap(doc.get("patchedDependencies")), ...asMap(asMap(doc.get("settings")).get("patchedDependencies"))])]]);
+}
+
+/**
+ * v13: nome@versão de tudo que as dependências de produção alcançam. O valor é a versão, `npm:outro@1.0.0`, `catalog:`
+ * ou `{version, with}`. Se algum não levar a um pacote do arquivo, devolve null, e tudo conta como produção.
+ */
+function v13ProdSet(doc: YamlMap): Set<string> | null {
+  const packages = asMap(doc.get("packages"));
+  const catalogs = asMap(asMap(doc.get("settings")).get("catalogs"));
+  const out = new Set<string>();
+  const stack: string[] = [];
+  let lost = false;
+  const visit = (alias: string, dep: Yaml, optional: boolean) => {
+    let v = asText(dep) ?? asText(asMap(dep).get("version"));
+    for (const [peer, bound] of asMap(asMap(dep).get("with"))) visit(peer, bound, true);
+    if (v?.startsWith("catalog:")) {
+      const entry = asMap(catalogs.get(v.slice(8).trim() || "default")).get(alias);
+      v = asText(entry) ?? asText(asMap(entry).get("version"));
+    }
+    if (v && /^(link|workspace):/.test(v)) return;
+    const key = v && [v.replace(/^npm:/, ""), `${alias}@${v}`].find((k) => packages.has(k));
+    if (key) stack.push(key);
+    else if (!optional) lost = true;
+  };
+  const groups = (m: YamlMap, kinds: readonly string[]) => {
+    for (const kind of kinds) for (const [name, dep] of asMap(m.get(kind)))
+      visit(name, dep, kind !== "dependencies" || asMap(dep).get("optional") === "true");
+  };
+  for (const project of asMap(doc.get("importers")).values()) groups(asMap(project), PROD_KINDS);
+  while (stack.length) {
+    const key = stack.pop()!;
+    if (out.has(key)) continue;
+    out.add(key);
+    const entry = asMap(packages.get(key));
+    const snapshots = entry.get("snapshots");
+    for (const m of [entry, ...(Array.isArray(snapshots) ? snapshots.map(asMap) : [])]) groups(m, ["dependencies", "optionalDependencies", "peerDependencies"]);
+  }
+  return lost ? null : out;
+}
+
 /** As URLs de um `resolution` com várias opções (o Node que o próprio pnpm baixa, um arquivo por sistema). */
 function urlsIn(v: Yaml): string[] {
   if (typeof v === "string") return /^https?:/.test(v) ? [v] : [];
   return [...new Set([...v.values()].flatMap(urlsIn))];
 }
+
+/** Os hashes de um `resolution`, dele ou de cada opção. */
+const hashesIn = (v: Yaml): string[] => (typeof v === "string" ? [] : v instanceof Map
+  ? [...v].flatMap(([k, x]) => (k === "integrity" && typeof x === "string" ? [x] : hashesIn(x))) : v.flatMap(hashesIn));
 
 /** Confere os nomes de todas as dependências declaradas: com um apelido (`apelido: npm:outro@1`), só aparecem aqui. */
 function checkPnpmNames(doc: YamlMap): void {

@@ -59,6 +59,13 @@ test("drop-and-run: o arquivo gravado de outras formas", () => {
   ]);
 });
 
+test("cover-tracks: apaga o arquivo que decodificou e executou", () => {
+  const d = `fs.writeFileSync(path.join(root,"t.js"),Buffer.from(x,"base64"));require(path.join(root,"t.js"));`;
+  has("cover-tracks", [`${d}fs.unlinkSync(path.join(root,"t.js"))`, `${d}fs.unlink(path.join(root,"t.js"),()=>{})`, `${d}fs.rmSync("./t.js",{force:true})`]);
+  // Sem conteúdo decodificado é só um temporário (o vite grava a própria configuração, carrega e apaga); e apagar outro arquivo não conta.
+  hasNot("cover-tracks", [d, `${d}fs.unlinkSync("./cache.js")`, `fs.writeFileSync("./t.mjs",code);await import("./t.mjs");fs.unlinkSync("./t.mjs")`, `fs.unlinkSync("./t.js")`]);
+});
+
 const kinds = (spec) => remoteDeps({ dependencies: { x: spec } }).map((d) => `${d.kind} ${d.origin}`).join();
 test("dependência por endereço: o que é de fora do registry, e de onde", () => {
   for (const s of ["^1.0.0", "latest", "", "1.x || 2", "npm:x@1", "workspace:*", "file:../a", "./a", "../a/b", "~/x/y", "@scope/name", "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz", 5, null])

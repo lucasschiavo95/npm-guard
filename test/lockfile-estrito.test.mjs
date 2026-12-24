@@ -75,9 +75,157 @@ test("pnpm-lock: o que o pnpm entende e ele não grava nunca passa em silêncio"
 });
 
 test("pnpm-lock: formato de um pnpm mais novo dá erro claro, em vez de zero pacotes", () => {
-  const v13 = `${PNPM}---\n{\n\t"lockfileVersion": "13.0",\n\t"packages": {\n\t\t"ms@2.1.3": {"integrity": "${SRI}"},\n\t},\n}\n`;
-  assert.throws(() => parse("pnpm", v13), /lockfileVersion "13\.0" do pnpm-lock\.yaml não é suportado/);
+  assert.throws(() => parse("pnpm", V13.replace('"13.0"', '"14.0"')), /lockfileVersion "14\.0" do pnpm-lock\.yaml não é suportado/);
   assert.throws(() => parse("pnpm", PNPM.replace("'9.0'", "nove")), /lockfileVersion "nove"/);
+});
+
+// O formato que o pnpm 12 grava com `lockfile.format: v13`, com o que ele instala de fora do npm.
+const SRI2 = "sha512-" + "B".repeat(86) + "==";
+const V13 = `---
+lockfileVersion: '9.0'
+
+---
+{
+	"lockfileVersion": "13.0",
+
+	"settings": {
+		"catalogs": {
+			"default": {
+				"zod": {
+					"specifier": "^4.0.0",
+					"version": "4.1.0",
+				},
+				"semver": "7.8.5",
+			},
+		},
+		"patchedDependencies": {
+			"ms@2.1.3": "68ebc232025360cb3dcd3081f4067f4e9fc022ab6b6f71a3230e86c7a5b337d1",
+		},
+	},
+
+	"projects": {
+		".": {
+			"dependencies": {
+				"apelido": "npm:ms@2.1.3",
+				"zod": "catalog:",
+				"semver": "catalog:",
+				"local": {
+					"specifier": "file:./local",
+					"version": "file:local",
+				},
+				"irmao": "workspace:*",
+			},
+			"devDependencies": {
+				"debug": {
+					"specifier": "^4.3.0",
+					"version": "4.4.3",
+				},
+				"rg": "crate:ripgrep@14.1.0",
+				"z3": "gh-release:Z3Prover/z3@5.3.2",
+			},
+		},
+	},
+
+	"packages": {
+		"debug@4.4.3": {
+			"integrity": "${SRI}",
+			"engines": {"node": ">=6.0"},
+			"dependencies": {
+				"ms": "2.1.3",
+			},
+		},
+
+		"local@file:local": {
+			"dependencies": {
+				"has-flag": "4.0.0",
+			},
+		},
+
+		"has-flag@4.0.0": {
+			"integrity": "${SRI}",
+		},
+
+		"ms@2.1.3": {
+			"integrity": "${SRI}",
+		},
+
+		"ripgrep@crate:14.1.0": {
+			"integrity": "sha256-QQ==",
+			"version": "14.1.0",
+		},
+
+		"semver@7.8.5": {
+			"integrity": "${SRI}",
+			"hasBin": true,
+		},
+
+		"z3@gh-release:Z3Prover/z3@5.3.2": {
+			"resolution": {
+				"type": "variations",
+				"variants": [
+					{
+						"integrity": "sha256-AA==",
+						"resolution": {
+							"type": "binary",
+							"url": "https://github.com/Z3Prover/z3/releases/download/z3-5.3.2/z3.zip",
+						},
+						"targets": [{"cpu": "x64", "os": "linux"}],
+					},
+				],
+			},
+			"version": "5.3.2",
+		},
+
+		"zod@4.1.0": {
+			"integrity": "${SRI}",
+		},
+	},
+}
+`;
+
+test("pnpm-lock v13: pacotes, produção e dev, catálogo, patches e programas de fora do npm", () => {
+  const r = parse("pnpm", V13);
+  assert.deepEqual(r.deps.map((d) => [`${d.name}@${d.version}`, d.dev]),
+    [["debug@4.4.3", true], ["has-flag@4.0.0", false], ["ms@2.1.3", false], ["semver@7.8.5", false], ["zod@4.1.0", false]]);
+  assert.ok(r.deps.every((d) => d.integrity === SRI));
+  assert.deepEqual(r.patches.map((p) => p.id), ["ms@2.1.3"]);
+  assert.deepEqual(r.skipped.map((s) => [s.name, s.reason]), [
+    ["ripgrep", "fora do registry npm (crate:14.1.0)"],
+    ["z3", "fora do registry npm (https://github.com/Z3Prover/z3/releases/download/z3-5.3.2/z3.zip)"],
+  ]);
+  const alone = V13.slice(V13.indexOf("{\n"));
+  for (const same of [alone, alone.replace(/\s+/g, ""), `\ufeff${alone.replace(/\n/g, "\r\n")}`])
+    assert.deepEqual(parse("pnpm", same).deps, r.deps, "sozinho no arquivo, sem espaços ou com CRLF");
+  // Referência que não leva a pacote nenhum: na dúvida, nada é tratado como dev.
+  const lost = V13.replace('"npm:ms@2.1.3"', '"npm:ms@9.9.9"');
+  assert.ok(parse("pnpm", lost).deps.every((d) => !d.dev));
+});
+
+test("pnpm-lock v13: o que troca um pacote não passa em silêncio", () => {
+  const ms = `"ms@2.1.3": {\n\t\t\t"integrity": "${SRI}",`;
+  const at = (from, to) => { assert.ok(V13.includes(from)); return V13.replace(from, to); };
+  refused("pnpm", at(ms, `"ms@2.1.3": {"integrity": "${SRI2}"},\n\t\t${ms}`), "pacote repetido");
+  refused("pnpm", at('"projects": {', '"lockfileVersion": "9.0",\n\t"projects": {'), "versão repetida");
+  refused("pnpm", at(`"ms@2.1.3": {`, `"m\\x73@2.1.3": {`), "escape que só um dos leitores entende");
+  assert.throws(() => parse("pnpm", at(ms, `${ms}\n\t\t\t"resolution": {"integrity": "${SRI2}"},`)), /dois hashes diferentes para ms@2\.1\.3/);
+  for (const [name, text] of Object.entries({
+    "tarball de fora": at(ms, `${ms}\n\t\t\t"resolution": {"tarball": "${EVIL}"},`),
+    "pasta com tarball": at('"local@file:local": {', `"local@file:local": {\n\t\t\t"resolution": {"tarball": "${EVIL}"},`),
+  })) noticed("pnpm", text, name);
+  const none = parse("pnpm", at(ms, '"ms@2.1.3": {')); // sem hash, o pnpm não teria como conferir
+  assert.ok(!none.deps.some((d) => d.name === "ms") && none.skipped.some((s) => s.name === "ms"));
+});
+
+test("programa baixado do GitHub: a mesma URL com outro hash aparece no PR", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ng-v13-"));
+  const save = (name, text) => { const f = join(dir, name); writeFileSync(f, text); return f; };
+  const tools = V13.replace(/"packages": \{[\s\S]*?"ripgrep@/, '"packages": {\n\t\t"ripgrep@').replace(/\t\t"(semver|zod)@[\s\S]*?\n\t\t\},\n/g, "");
+  const base = save("base.yaml", tools);
+  const scan = (text) => scanLockfile(save("pnpm-lock.yaml", text), { baseLock: [base], concurrency: 1, useCache: false, prodOnly: false, osv: false });
+  assert.deepEqual((await scan(tools)).newUnanalyzed, []);
+  const swapped = await scan(tools.replace("sha256-AA==", "sha256-BB=="));
+  assert.deepEqual(swapped.newUnanalyzed.map((s) => s.name), ["z3"]);
+  assert.deepEqual(swapped.skipped.map((s) => s.name), ["z3"]);
 });
 
 test("pnpm-lock: formas legítimas menos comuns (chave longa, prettier, Node do pnpm, chave sem versão)", () => {

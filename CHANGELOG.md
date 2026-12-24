@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.39
+
+Achados testando com os gerenciadores de pacotes mais novos e com malware recente. Atualização recomendada.
+
+**Lockfiles:**
+
+- **Lê o formato novo do `pnpm-lock.yaml` (v13)**, que o pnpm 12 grava com `lockfile.format: v13`. Antes dava erro, com uma mensagem confusa. Num projeto de 619 pacotes, o resultado é idêntico ao do formato v9, inclusive na separação entre produção e desenvolvimento.
+- **Programas que o pnpm 12 instala de fora do npm** (`crate:`, `gh-release:`, `aqua:`, `runtime:`) aparecem com a origem de cada um, em vez de "fora do registry npm ()". Num PR, a mesma URL com outro hash também alerta: um arquivo de release do GitHub pode ser trocado depois de publicado.
+- **yarn 2+**: a dependência declarada pela URL do tarball no registry do npm passa a ser analisada; era listada como vinda de fora.
+
+**Malware que ficava com nota baixa**, achado em 256 amostras de agosto a outubro de 2026 que o projeto nunca tinha visto:
+
+- **Sinal novo `disguised-binary` (40)**: programa executável com nome de arquivo de dados. O `hydration-dim-kit`, o `kit-map-vim` e outros traziam um em `calc.dat` e o executavam no primeiro `import`.
+- **Sinal novo `machine-id` (25)**: lê o nome do usuário e o da máquina e usa a rede, no mesmo arquivo.
+- **Sinal novo `cover-tracks` (20)**: o código apaga o arquivo que decodificou e executou, como o `get-power`.
+- **`eval`** reconhece também código entregue ao `node` pela entrada padrão, e `decode-exec`, o que foi decifrado com `CryptoJS` (`exam-kit`).
+- Das 256, as em ALTO foram de 104 para 113, e nenhuma desceu. Em 3 mil pacotes populares, nenhum recebeu os sinais novos.
+
 ## 0.5.38
 
 Achados testando 360 amostras de malware que o projeto nunca tinha visto (julho de 2025 a julho de 2026). Atualização recomendada.

@@ -88,7 +88,7 @@ As amostras de ataque são do [acervo público da Datadog](https://github.com/Da
 
 - 🔍 **Análise estática por AST** (acorn): `child_process`, rede, `eval`, leitura de `process.env` inteiro, caminhos sensíveis (`.ssh`, `.npmrc`, `.aws`), senhas, cookies e cartões salvos no navegador (e a chave que os decifra: Keychain, DPAPI), dados de carteiras de criptomoedas, persistência (cron, LaunchAgents, systemd, chave Run; `.bashrc` quando surge numa versão nova), leitura da área de transferência junto de endereço de carteira, malware que se espalha sozinho (publica no npm e busca os pacotes do mantenedor ou injeta script de instalação, como o Shai-Hulud), runner do GitHub registrado pelo pacote, base64 + execução, ofuscação.
 - 🔀 **Diff entre versões**: o sinal mais forte contra ataques de supply chain é um pacote que **passa a fazer algo novo** numa atualização. O npm-guard compara cada versão com a anterior: executar processos, usar rede, ler credenciais ou chamar um domínio que a versão anterior não chamava.
-- 📦 **Projeto inteiro de uma vez**: lê `package-lock.json` (v1 a v4, a do npm 12), `pnpm-lock.yaml` (v5, v6 e v9, inclusive com vários documentos, do pnpm 10+), `yarn.lock` (yarn 1 e yarn 2+) e `bun.lock` (Bun 1.2+), analisa tudo em paralelo e mostra só o que merece atenção.
+- 📦 **Projeto inteiro de uma vez**: lê `package-lock.json` (v1 a v4, a do npm 12), `pnpm-lock.yaml` (v5, v6, v9 e o v13 que o pnpm 12 já grava, inclusive com vários documentos), `yarn.lock` (yarn 1 e yarn 2+) e `bun.lock` (Bun 1.2+), analisa tudo em paralelo e mostra só o que merece atenção.
 - ⚡ **Cache local**: a segunda execução leva uma fração de segundo.
 - ✅ **Allowlist por versão exata**: você revisa uma vez e aprova. Subiu a versão, o alerta volta.
 - 🧭 **`baseline`**: aceita o estado atual do projeto de uma vez (menos pacotes com sinal forte). Daí em diante só o que **mudar** alerta.
@@ -229,7 +229,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.38
+      - uses: lucasschiavo95/npm-guard@v0.5.39
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -280,7 +280,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.38
+      - uses: lucasschiavo95/npm-guard@v0.5.39
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -303,7 +303,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.38
+      - uses: lucasschiavo95/npm-guard@v0.5.39
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -336,6 +336,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Endereço disfarçado: de trás para a frente, em rot13, base64… | 40 |
 | Manda instalar uma dependência de um site, fora do npm (`"x": "http://…"`) | 40 |
 | Decodifica um conteúdo, grava num arquivo e executa esse arquivo | 40 |
+| Programa executável com nome de arquivo de dados (`calc.dat`, `logo.png`) | 40 |
 | Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
 | Senhas, cookies ou cartões salvos no navegador (`Login Data`, `logins.json`, `key4.db`…) ou a chave que os decifra (Keychain, DPAPI, chaveiro do Linux) | 30 |
@@ -343,6 +344,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Versão publicada há menos dias que a quarentena (`--min-age`) | 50 |
 | Versão saiu **sem o selo de provenance** que a anterior da mesma linha (ou, na primeira de uma major nova, a anterior) tinha | 30 |
 | Nome parecido com um pacote popular | 30 |
+| Lê o nome do usuário **e** o da máquina, no mesmo arquivo que usa a rede | 25 |
 | O npm removeu o pacote original, quase sempre por malware, e deixou um marcador vazio com o nome (`0.0.1-security`) | 25 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
 | Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
@@ -359,6 +361,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | `child_process` | 20 |
 | Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), direto ou por outro script do pacote (`npm run x`) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
+| Apaga o arquivo que decodificou e executou | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Manda instalar uma dependência direto de um repositório git, fora do npm | 15 |
 | Publicada por uma conta que nunca tinha publicado o pacote (sem provenance) | 15 |
@@ -466,7 +469,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
 - **Testado contra malware real, com ressalvas.** Rodou em 721 amostras do [acervo público da Datadog](https://github.com/DataDog/malicious-software-packages-dataset) (2024 a 2026), lidas só como texto, numa máquina isolada:
   - **bibliotecas legítimas comprometidas**, comparadas com a versão anterior, como num PR: **180 de 206 em ALTO** e 201 (98%) com alerta. Contando a idade da versão no dia seguinte à descoberta (`recent-release`), **200** em ALTO; com a quarentena de 3 dias (`min-age: 3`), **204**;
   - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **366 de 499 em ALTO** e 481 (96%) com alerta. Contando a idade da versão, **421** em ALTO; com a quarentena de 3 dias, **471**. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;
-  - **nas amostras mais novas o resultado é pior.** Em 275 pacotes maliciosos de agosto a outubro de 2026 (um por nome, sorteados), **116 em ALTO** e 199 (72%) com alerta; contando a idade da versão, 144 e 232 (84%). A maior parte dos que passam não tem código malicioso no próprio pacote (famílias com nome de empresa e versão 100.0.0, spam sem JavaScript, só um binário), mas alguns têm: ofuscadores menos comuns e um código cifrado dividido entre vários pacotes;
+  - **nas amostras mais novas o resultado é pior.** Em 275 pacotes maliciosos de agosto a outubro de 2026 (um por nome, sorteados), **116 em ALTO** e 199 (72%) com alerta; contando a idade da versão, 144 e 232 (84%). Em outras 256 do mesmo período, que o projeto nunca tinha visto, foi pior ainda: **113 em ALTO** e 133 (52%) com alerta, sem contar a idade. A maior parte dos que passam não tem código malicioso no próprio pacote (famílias com nome de empresa e versão 100.0.0, spam sem JavaScript, só um binário), mas alguns têm: ofuscadores menos comuns e um código cifrado dividido entre vários pacotes;
   - **um backdoor acrescentado a uma biblioteca que já usava rede só é pego se o endereço estiver escrito na chamada.** O `xrpl` e o `@solana/web3.js` passaram a mandar chaves privadas para um domínio novo com um `fetch("https://…")`, e o `new-endpoint` acusa (MÉDIO; ALTO contando a idade da versão). Um endereço montado em tempo de execução, ou um domínio que a biblioteca já chamava, passa;
   - o acervo foi montado principalmente com o GuardDog, outra ferramenta de detecção, então os números podem favorecer quem procura padrões parecidos. As 9 reproduções de ataques dos testes automáticos são reconstruídas a partir dos relatórios públicos.
 - **Testado numa Action de verdade**, num repositório de teste no GitHub, com PRs reais: dependência comum, dependência com script de instalação (reprova e depois é aprovada no `.npm-guard.json`), PR do Dependabot, monorepo com pnpm e yarn em subpastas (um job por lockfile), lockfile adulterado (o `resolved` e a integridade trocados: ALTO 100, reprova e aparece no Code scanning) e PR com 1.295 dependências novas. Os problemas encontrados ali (a troca de origem no lockfile que passava sem análise, o alerta que não aparecia no Code scanning, o comentário de um lockfile sobrescrito pelo de outro e o cache que não era salvo num PR reprovado) foram corrigidos.

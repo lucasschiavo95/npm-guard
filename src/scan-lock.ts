@@ -227,9 +227,11 @@ export async function scanLockfile(lockPaths: string | readonly string[], opts: 
 
   // Só no modo --base: o que passou a vir de fora do registry (não analisável).
   const sourceKey = (s: SkippedDep) => `${s.name}@${s.version}|${s.source}`;
-  const baseSources = new Set(baseParsed?.skipped.map(sourceKey));
+  const baseSources = new Map(baseParsed?.skipped.map((s) => [sourceKey(s), s.hash]));
+  // A mesma URL com outro hash é outro arquivo: os de uma release do GitHub podem ser trocados por quem a publicou.
+  const inBase = (s: SkippedDep) => baseSources.has(sourceKey(s)) && (!s.hash || !baseSources.get(sourceKey(s)) || baseSources.get(sourceKey(s)) === s.hash);
   const newUnanalyzed = baseParsed
-    ? parsed.skipped.filter((s) => s.source !== undefined && !baseSources.has(sourceKey(s)) &&
+    ? parsed.skipped.filter((s) => s.source !== undefined && !inBase(s) &&
         !(s.version && isAllowed(cfg, s.name, s.version)))
     : undefined;
 
@@ -268,7 +270,7 @@ export async function scanLockfile(lockPaths: string | readonly string[], opts: 
   const analyzed = entries.filter((e) => !e.private);
   analyzed.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
   // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
-  const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped)];
+  const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !inBase(s)) : parsed.skipped)];
   const oldPatches = new Set(baseParsed?.patches.map((p) => `${p.id}|${p.hash}`));
   const patched = [...new Set(parsed.patches.filter((p) => !oldPatches.has(`${p.id}|${p.hash}`)).map((p) => p.id))];
   return { lockfile: abs, ...(files.length > 1 ? { lockfiles: files } : {}), entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,

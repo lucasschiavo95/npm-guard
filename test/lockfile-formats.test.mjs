@@ -108,6 +108,14 @@ test("yarn.lock berry: resolution npm:, plataforma, workspace e patch interno ig
   assert.deepEqual(r.skipped.map((s) => s.name), ["lib"]);
 });
 
+test("yarn.lock berry: dependência declarada pela URL do registry é o pacote do npm, e conta pelo que é baixado", () => {
+  const spec = (host) => YARN_BERRY.replaceAll("lib@https://example.invalid/lib.tgz", `lib@https://${host}/is-odd/-/is-odd-3.0.1.tgz`);
+  const r = parseLockfile(write(spec("registry.npmjs.org")));
+  assert.ok(by(r)["is-odd@3.0.1"], "o nome vem da URL, não do apelido");
+  assert.deepEqual(r.skipped, []);
+  assert.deepEqual(parseLockfile(write(spec("registry.npmjs.org.evil.invalid"))).skipped.map((s) => s.name), ["lib"]);
+});
+
 const PNPM_V6 = `lockfileVersion: '6.0'
 
 dependencies:

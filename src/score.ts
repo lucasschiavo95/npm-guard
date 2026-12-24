@@ -174,6 +174,19 @@ const SIGNALS = {
     points: 40,
     reason: () => t("Decodifica um conteúdo embutido, grava num arquivo e executa esse arquivo", "Decodes embedded content, writes it to a file and runs that file"),
   },
+  "disguised-binary": {
+    points: 40,
+    reason: (files: string) => t(`Programa executável com nome de arquivo de dados: ${files}`, `Executable program named like a data file: ${files}`),
+  },
+  "machine-id": {
+    points: 25,
+    reason: () => t("Lê o nome do usuário e o da máquina no mesmo arquivo que usa a rede (identifica quem instalou)",
+      "Reads the user name and the machine name in the same file that uses the network (identifies who installed it)"),
+  },
+  "cover-tracks": {
+    points: 20,
+    reason: () => t("Apaga o arquivo que decodificou e executou, para não deixar rastro", "Deletes the file it decoded and ran, leaving no trace"),
+  },
   "eval-require": {
     points: 25,
     reason: () => t("Executa texto como código dando a ele o `require` (acesso a arquivos, rede e comandos)",
@@ -254,7 +267,7 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "drop-and-run",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -461,6 +474,9 @@ export function buildReport(i: ScoreInput): Report {
   const shadowed = cur.filter((x) => x.rule === "bin-shadow" && !prev?.some((p) => p.rule === x.rule && p.detail === x.detail)).map((x) => x.detail);
   if (shadowed.length) add("bin-shadow", shadowed.join(", "));
 
+  const disguised = cur.filter((x) => x.rule === "disguised-binary" && !x.testOnly && !same(x)).map((x) => x.file);
+  if (disguised.length) add("disguised-binary", `${disguised.slice(0, 3).join(", ")}${disguised.length > 3 ? "…" : ""}`);
+
   // Arquivo grande demais para analisar: no diff, pontua se for novo OU se o conteúdo mudou (hash diferente);
   // senão um ataque escondido num arquivo grande que o pacote já publicava passaria sem alerta.
   const skippedNew = cur.filter((x) => x.rule === "skipped-file" && !same(x));
@@ -470,13 +486,14 @@ export function buildReport(i: ScoreInput): Report {
   }
 
   if (fresh((f) => together(f, "env-bulk", ["network"]))) add("env-exfil");
+  if (fresh((f) => together(f, "machine-id", ["network"]))) add("machine-id");
   if (fresh((f) => together(f, "clipboard", ["crypto-address"]))) add("clipboard-hijack");
   if (fresh((f) => together(f, "npm-publish", ["maintainer-enum", "install-hook-inject"]))) add("worm-publish");
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
   if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
   if (fresh(rule("hidden-code"))) add("hidden-code");
   if (fresh(rule("invisible-code"))) add("invisible-code");
-  for (const r of ["disguised-url", "drop-and-run", "eval-require"] as const) if (fresh(rule(r))) add(r);
+  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require"] as const) if (fresh(rule(r))) add(r);
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);

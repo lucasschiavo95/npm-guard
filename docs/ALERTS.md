@@ -211,7 +211,7 @@ Weak on their own; they add up with other signals.
 - **What to do:** in a library that should not talk to the network, see where the request goes.
 
 ### `eval`
-**15 points.** The package runs code built at runtime: `eval`, `new Function`, the function constructor reached without writing `Function`, `new Worker(code, { eval: true })`.
+**15 points.** The package runs code built at runtime: `eval`, `new Function`, the function constructor reached without writing `Function`, `new Worker(code, { eval: true })`, or a `node` opened without a file that gets the code through standard input.
 
 - **Example:** `eval(Buffer.from(payload, "base64").toString())`.
 - **Legitimate when:** template engines (`lodash.template`, `ejs`), validators that generate code (`ajv`), bundlers.
@@ -235,6 +235,20 @@ Weak on their own; they add up with other signals.
 - **Legitimate when:** rarely. Some tools embed a binary and extract it to run it.
 - **What to do:** decode the content without running it and read what comes out. `baseline` never accepts this signal.
 
+### `disguised-binary`
+**40 points.** A file named like data, text, an image or a font (`.dat`, `.png`, `.txt`, `.map`…) is actually an executable program for Linux, macOS or Windows. The alert shows which ones.
+
+- **Example:** `hydration-dim-kit` and `kit-map-vim` (2026) carried a program in `dist/internal/calc.dat` and ran it on the first `import`, with comments about a "native accelerator".
+- **Legitimate when:** practically never. Legitimate binaries use their own extension (`.node`, `.so`, `.exe`) or none, and those do not count.
+- **What to do:** do not install it. npm-guard does not analyze what the program does; `baseline` never accepts this signal.
+
+### `cover-tracks`
+**20 points.** After decoding content, writing it to a file and running that file (`drop-and-run`), the code deletes it. Whoever investigates finds only a normal-looking `index.js`. Adds to `drop-and-run`.
+
+- **Example:** `get-power` (2026) deleted `parsetmp.js` right after the `require`.
+- **Legitimate when:** a tool cleaning up its own temporary file. Rare together with decoded content.
+- **What to do:** if the package was already installed, the file is no longer on disk: look at the published tarball (`npm pack <package>`).
+
 ### `eval-require`
 **25 points.** Runs text as code and hands it `require`: `new Function("require", code)(require)`, also written `new (Function.constructor)(…)`. With `require`, that text can read files, use the network and run commands. Adds to `eval`.
 
@@ -250,6 +264,13 @@ Weak on their own; they add up with other signals.
 ---
 
 ## Data theft
+
+### `machine-id`
+**25 points.** In the same file, and close to each other, it reads the user name (`os.userInfo()`, `whoami`) and the machine name (`os.hostname()`), and uses the network. It tells the attacker which computer they got into, before deciding what to do with it.
+
+- **Example:** `quartz-core` (2026) sent both in a DNS query during the install. It is also what _dependency confusion_ tests do (a public package named like an internal one).
+- **Legitimate when:** rarely. None of the 3,000 popular packages measured does it.
+- **What to do:** see where it goes. If the package is named like an internal package of your company, tell the security team.
 
 ### `env-exfil`
 **25 points.** In the same file: reads all of `process.env`, or variables with secret-looking names (`*_TOKEN`, `*_KEY`, `NPM_*`, `AWS_*`, `GITHUB*`), **and** uses the network.

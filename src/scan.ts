@@ -2,6 +2,7 @@ import { establishedReference, fetchPackument, NotOnNpm, fetchWeeklyDownloads, p
 import { createHash } from "node:crypto";
 import { binOnlyFiles, testOnlyFiles, downloadTarball, JS_FILE, packageDirs, reachableFrom, readPackageJson, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
+import { disguisedBinaries } from "./native-file.js";
 import { remoteDeps, type RemoteDep } from "./remote-deps.js";
 import { analyzeAll } from "./analyzer.js";
 import { buildReport } from "./score.js";
@@ -11,7 +12,7 @@ import { t } from "./i18n.js";
 /** Script de shell executado na instalação: baixar e executar, decodificar base64, shell reverso. */
 const SHELL_DANGEROUS = /(\bcurl\b|\bwget\b|\/dev\/tcp|base64\s+(-d|--decode)|\bnc\s+-|powershell|\|\s*(sh|bash)\b|\beval\b|\b(npx|bunx)\s|\b(pnpm|yarn)\s+dlx\b|\bnpm\s+(exec|x|i|install|add)\b)/i;
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest("hex");
 
 /** `.sh`/`.bash`, ou shebang de shell (`#!/bin/sh`, `#!/usr/bin/env bash`…), em texto sem bytes de controle. */
 function isShellScript(path: string, content: string): boolean {
@@ -77,6 +78,7 @@ export function analyzePackage(name: string, registryScripts: Record<string, str
     // O próprio arquivo que a instalação executa é grande demais para ler (o bundle.js do Shai-Hulud).
     if (installFiles.has(k.path)) findings.push({ rule: "opaque-install-file", file: k.path, hash: k.hash, detail: t("grande demais para analisar", "too large to analyze") });
   }
+  for (const path of disguisedBinaries(all)) findings.push({ rule: "disguised-binary", file: path, hash: sha256(all.get(path)!) });
   const binOnly = binOnlyFiles(all, installFiles);
   for (const f of findings) if (f.file && binOnly.has(f.file)) f.binOnly = true;
   const testOnly = testOnlyFiles(all, installFiles);

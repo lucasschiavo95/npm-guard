@@ -211,7 +211,7 @@ Sinais fracos sozinhos, que somam com os outros.
 - **O que fazer:** numa biblioteca que não deveria falar com a rede, veja para onde vai a requisição.
 
 ### `eval`
-**15 pontos.** O pacote executa código montado em tempo de execução: `eval`, `new Function`, o construtor de funções obtido sem escrever `Function`, `new Worker(código, { eval: true })`.
+**15 pontos.** O pacote executa código montado em tempo de execução: `eval`, `new Function`, o construtor de funções obtido sem escrever `Function`, `new Worker(código, { eval: true })`, ou um `node` aberto sem arquivo que recebe o código pela entrada padrão.
 
 - **Exemplo:** `eval(Buffer.from(payload, "base64").toString())`.
 - **Legítimo quando:** motores de template (`lodash.template`, `ejs`), validadores que geram código (`ajv`), bundlers.
@@ -235,6 +235,20 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Legítimo quando:** raramente. Algumas ferramentas embutem um binário e o extraem para executar.
 - **O que fazer:** decodifique o conteúdo sem executar e leia o que sai. Este sinal não é aceito pelo `baseline`.
 
+### `disguised-binary`
+**40 pontos.** Um arquivo com nome de dados, texto, imagem ou fonte (`.dat`, `.png`, `.txt`, `.map`…) é na verdade um programa executável do Linux, do macOS ou do Windows. O alerta mostra quais.
+
+- **Exemplo:** o `hydration-dim-kit` e o `kit-map-vim` (2026) traziam um programa em `dist/internal/calc.dat` e o executavam no primeiro `import`, com comentários que falavam em "acelerador nativo".
+- **Legítimo quando:** praticamente nunca. Binário legítimo usa extensão própria (`.node`, `.so`, `.exe`) ou nenhuma, e esses não contam.
+- **O que fazer:** não instale. O npm-guard não analisa o que o programa faz; este sinal não é aceito pelo `baseline`.
+
+### `cover-tracks`
+**20 pontos.** Depois de decodificar um conteúdo, gravar e executar o arquivo (`drop-and-run`), o código apaga esse arquivo. Quem for investigar encontra só um `index.js` de aparência normal. Soma com o `drop-and-run`.
+
+- **Exemplo:** o `get-power` (2026) apagava o `parsetmp.js` logo depois do `require`.
+- **Legítimo quando:** uma ferramenta que limpa o próprio arquivo temporário. Raro junto de um conteúdo decodificado.
+- **O que fazer:** se o pacote já foi instalado, o arquivo não está mais no disco: olhe o tarball publicado (`npm pack <pacote>`).
+
 ### `eval-require`
 **25 pontos.** Executa um texto como código e entrega a ele o `require`: `new Function("require", codigo)(require)`, também escrito `new (Function.constructor)(…)`. Com o `require`, o texto pode ler arquivos, usar a rede e rodar comandos. Soma com o `eval`.
 
@@ -250,6 +264,13 @@ Sinais fracos sozinhos, que somam com os outros.
 ---
 
 ## Roubo de dados
+
+### `machine-id`
+**25 pontos.** No mesmo arquivo, e perto um do outro, lê o nome do usuário (`os.userInfo()`, `whoami`) e o da máquina (`os.hostname()`), e usa rede. Serve para o atacante saber em que computador entrou, antes de decidir o que fazer com ele.
+
+- **Exemplo:** o `quartz-core` (2026) mandava os dois numa consulta de DNS durante a instalação. É também o que fazem os testes de _dependency confusion_ (um pacote público com o nome de um pacote interno).
+- **Legítimo quando:** raramente. Nenhum dos 3 mil pacotes populares medidos faz isso.
+- **O que fazer:** veja para onde vai. Se o pacote tem o nome de um pacote interno da sua empresa, avise a equipe de segurança.
 
 ### `env-exfil`
 **25 pontos.** No mesmo arquivo: lê `process.env` inteiro, ou variáveis com nome de segredo (`*_TOKEN`, `*_KEY`, `NPM_*`, `AWS_*`, `GITHUB*`), **e** usa rede.
