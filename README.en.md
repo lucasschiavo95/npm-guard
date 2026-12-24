@@ -98,7 +98,7 @@ The attack samples come from [Datadog's public dataset](https://github.com/DataD
 - 🌎 **Output in English or Portuguese**, following your system language (or `--lang`).
 - 🚨 **SARIF**: alerts can go to GitHub's Security tab, pointing at the line in the lockfile.
 - 🤖 **GitHub Action** that comments on the PR and can fail the job.
-- 🧪 **Tested against real attacks**: the suite reproduces 7 known incidents (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios) and all of them come out HIGH. Runs on Linux, Windows and macOS, Node 18 to 24.
+- 🧪 **Tested against real attacks**: the suite reproduces 7 known incidents (event-stream, ua-parser-js, coa/rc, nx s1ngularity, Shai-Hulud, chalk/debug, axios) and all of them come out HIGH. Runs on Linux, Windows and macOS, Node 18 to 26.
 
 ## Install
 
@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.40
+      - uses: lucasschiavo95/npm-guard@v0.5.41
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -258,7 +258,7 @@ jobs:
 | `osv` | `true` | Queries OSV's known-malware database (sends the name and version of npm registry dependencies; mirror ones are not sent) |
 | `min-age` | — | Quarantine in days: a version published more recently than this fails as **HIGH** until it is approved or gets older (recommended: `3`) |
 | `comment` | `true` | Comments on the PR (the job summary is always generated) |
-| `node-version` | `22` | Node version used to run npm-guard |
+| `node-version` | `24` | Node version used to run npm-guard |
 | `lang` | the runner's (English) | Report and comment language: `en` or `pt` |
 | `sarif` | — | Writes the alerts as SARIF to this file (see below) |
 
@@ -295,7 +295,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.40
+      - uses: lucasschiavo95/npm-guard@v0.5.41
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.40
+      - uses: lucasschiavo95/npm-guard@v0.5.41
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -373,7 +373,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Installs an executable (`bin`) named after a system command (`node`, `npm`, `git`…), which runs instead of the real one | 30 |
 | The install script runs an unreadable file (binary, encrypted, too large or nested too deeply) | 25 |
 | JS file too large for full analysis (over 5 MB; up to 50 MB, checked as text), new or changed | 20 |
-| `child_process` | 20 |
+| Runs system commands: `child_process`, `process.execve`, `node:ffi`, `Bun.spawn`… | 20 |
 | Install script that downloads or runs commands or packages (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), directly or through another of its scripts (`npm run x`) | 20 |
 | Decodes base64 **and** executes, in the same file | 20 |
 | Deletes the file it decoded and ran | 20 |
@@ -455,7 +455,7 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 - **PR comment safety**: nothing from the lockfile becomes a link, image, mention or HTML.
 - **Docs and dependencies**: every signal must be explained in [docs/ALERTS.md](docs/ALERTS.md) with the right points, and no dependency may require a newer Node than npm-guard promises.
 
-CI runs everything on Linux, Windows and macOS, with Node 18 to 24, including a real scan and the GitHub Action itself. A separate workflow measures false alarms on 563 real legitimate packages, at pinned versions, and fails if any goes up a level (see [Limitations](#limitations-read-before-trusting-it)). After every publish, and once a week, another workflow installs the package from npm on all three systems and four Node versions and tests every command.
+CI runs everything on Linux, Windows and macOS, with Node 18 to 26, including a real scan and the GitHub Action itself. A separate workflow measures false alarms on 563 real legitimate packages, at pinned versions, and fails if any goes up a level (see [Limitations](#limitations-read-before-trusting-it)). After every publish, and once a week, another workflow installs the package from npm on all three systems and four Node versions and tests every command.
 
 > The fixtures are **synthetic and inert**: they are never executed, only read by the parser, and use `.invalid` hosts. There is no real malware in the repository. The incidents above are reproductions of the patterns described in public reports, not the original packages (npm has removed them).
 

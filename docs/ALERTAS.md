@@ -198,7 +198,7 @@ Sinais fracos sozinhos, que somam com os outros.
 ## Execução de código
 
 ### `child_process`
-**20 pontos.** O pacote executa comandos no sistema (`child_process`, `process.binding("spawn_sync")`).
+**20 pontos.** O pacote executa comandos no sistema: `child_process`, `process.binding("spawn_sync")`, `process.execve`, `Bun.spawn`/`` Bun.$`…` ``, `Deno.Command`, ou uma função de uma biblioteca do sistema (`node:ffi`, ligado por padrão no Node 26, `bun:ffi`, `koffi`).
 
 - **Exemplo:** `require("child_process").exec("...")`.
 - **Legítimo quando:** CLIs, ferramentas de build, `git`, compiladores.
@@ -211,7 +211,7 @@ Sinais fracos sozinhos, que somam com os outros.
 - **O que fazer:** numa biblioteca que não deveria falar com a rede, veja para onde vai a requisição.
 
 ### `eval`
-**15 pontos.** O pacote executa código montado em tempo de execução: `eval`, `new Function`, o construtor de funções obtido sem escrever `Function`, `new Worker(código, { eval: true })`, ou um `node` aberto sem arquivo que recebe o código pela entrada padrão.
+**15 pontos.** O pacote executa código montado em tempo de execução: `eval`, `new Function`, o construtor de funções obtido sem escrever `Function`, `new Worker(código, { eval: true })`, `Runtime.evaluate` pelo `node:inspector`, ou um `node` aberto sem arquivo que recebe o código pela entrada padrão.
 
 - **Exemplo:** `eval(Buffer.from(payload, "base64").toString())`.
 - **Legítimo quando:** motores de template (`lodash.template`, `ejs`), validadores que geram código (`ajv`), bundlers.

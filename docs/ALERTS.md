@@ -198,7 +198,7 @@ Weak on their own; they add up with other signals.
 ## Running code
 
 ### `child_process`
-**20 points.** The package runs system commands (`child_process`, `process.binding("spawn_sync")`).
+**20 points.** The package runs system commands: `child_process`, `process.binding("spawn_sync")`, `process.execve`, `Bun.spawn`/`` Bun.$`…` ``, `Deno.Command`, or a function of a system library (`node:ffi`, on by default in Node 26, `bun:ffi`, `koffi`).
 
 - **Example:** `require("child_process").exec("...")`.
 - **Legitimate when:** CLIs, build tools, `git`, compilers.
@@ -211,7 +211,7 @@ Weak on their own; they add up with other signals.
 - **What to do:** in a library that should not talk to the network, see where the request goes.
 
 ### `eval`
-**15 points.** The package runs code built at runtime: `eval`, `new Function`, the function constructor reached without writing `Function`, `new Worker(code, { eval: true })`, or a `node` opened without a file that gets the code through standard input.
+**15 points.** The package runs code built at runtime: `eval`, `new Function`, the function constructor reached without writing `Function`, `new Worker(code, { eval: true })`, `Runtime.evaluate` through `node:inspector`, or a `node` opened without a file that gets the code through standard input.
 
 - **Example:** `eval(Buffer.from(payload, "base64").toString())`.
 - **Legitimate when:** template engines (`lodash.template`, `ejs`), validators that generate code (`ajv`), bundlers.

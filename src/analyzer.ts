@@ -9,8 +9,17 @@ import { Names } from "./resolve.js";
 const NETWORK_BASE = ["net", "http", "https", "http2", "dns", "dgram", "tls", "undici", "ws"];
 /** Bibliotecas de HTTP mais usadas: um `require("axios")` faz o mesmo que um `require("https")`. */
 const NETWORK_LIBS = ["axios", "node-fetch", "got", "request", "superagent", "needle", "cross-fetch", "isomorphic-fetch", "phin", "ky", "socket.io-client"];
-const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises", ...NETWORK_LIBS]);
-const EXEC_MODULES = new Set(["child_process", "node:child_process"]);
+const NETWORK_MODULES = new Set([...NETWORK_BASE, ...NETWORK_BASE.map((m) => `node:${m}`), "dns/promises", "node:dns/promises", "net/promises", "node:net/promises", ...NETWORK_LIBS]);
+/**
+ * O `node:ffi` (ligado por padrão no Node 26 LTS), o `bun:ffi` e as bibliotecas que fazem o mesmo chamam funções de
+ * bibliotecas do sistema: `dlopen("libc.so.6").system("…")` executa um comando sem passar pelo child_process.
+ */
+const EXEC_MODULES = new Set(["child_process", "node:child_process", "node:ffi", "bun:ffi", "koffi", "ffi-napi", "ffi-rs"]);
+/** Executam comandos sem importar nada: `Bun.spawn(…)`, Bun.$`…`, `new Deno.Command(…)`, `process.execve(…)`. */
+const RUNTIME_EXEC: Readonly<Record<"Bun" | "Deno" | "process", ReadonlySet<string>>> = {
+  Bun: new Set(["spawn", "spawnSync", "$"]), Deno: new Set(["Command", "run", "dlopen"]), process: new Set(["execve"]),
+};
+const INSPECTOR = new Set(["inspector", "node:inspector", "inspector/promises", "node:inspector/promises"]);
 /**
  * Bibliotecas que executam comandos por cima do `child_process`. Não pontuam (o `execa` é dependência de muita
  * ferramenta legítima), mas contam na comparação entre versões: trocar o `execa` pelo `child_process`, como o
@@ -210,7 +219,10 @@ function parse(code: string): Parsed {
       depth ||= tooDeep(e);
     }
   }
-  return { error: depth ? "depth" : "syntax" };
+  // `import source x from` (Node 24+) e `import defer * as x from`, que o acorn ainda não lê: sem a palavra, é um import
+  // comum. O texto mantém o tamanho, para as linhas e posições continuarem certas.
+  const plain = depth ? code : code.replace(/\bimport(\s+|\s*\.\s*)(source|defer)(?=\s+(?!from\b)[\w$*{]|\s*\()/g, (m) => "import" + m.slice(6).replace(/\S/g, " "));
+  return plain === code ? { error: depth ? "depth" : "syntax" } : parse(plain);
 }
 
 /**
@@ -219,8 +231,8 @@ function parse(code: string): Parsed {
  * sem isso, bastava pôr o código malicioso depois de mil parênteses aninhados para ele passar sem alerta.
  */
 const TEXT_RULES: [rule: string, re: RegExp][] = [
-  ["child_process", /\bchild_process\b/],
-  ["network", /(\brequire\s*\(|\bimport\s*\(|\bgetBuiltinModule\s*\(|\bfrom)\s*['"`](node:)?(net|http|https|http2|dns|dgram|tls|undici|ws|axios|node-fetch|got|request|superagent|needle|cross-fetch|isomorphic-fetch|phin|ky|socket\.io-client)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
+  ["child_process", /\bchild_process\b|['"`](node|bun):ffi['"`]|\bprocess\.execve\b|\bBun\.(spawn(Sync)?\b|\$)|\bDeno\.(Command|run)\b/],
+  ["network", /(\brequire\s*\(|\bimport\s*\(|\bgetBuiltinModule\s*\(|\bfrom)\s*['"`](node:)?(net|net\/promises|http|https|http2|dns|dgram|tls|undici|ws|axios|node-fetch|got|request|superagent|needle|cross-fetch|isomorphic-fetch|phin|ky|socket\.io-client)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
   ["eval", /\beval\s*\(|\bnew\s+Function\s*\(|\bnew\s+module\.constructor\b|\.constructor\.constructor\s*\(|\}\s*\)\.constructor\s*\(/],
   ["code-load", /\.(_compile|runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+vm\.Script\b/],
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
@@ -418,7 +430,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
   // Só procura instruções escondidas se a linha longa existe: o caso comum não paga nada.
   const gapInFile = HIDDEN_GAP.test(file.content);
   let hidden = false;
-  const isWatched = (m: string) => [EXEC_MODULES, EXEC_LIBS, NETWORK_MODULES, CLIPBOARD_MODULES, DPAPI_MODULES].some((s) => s.has(m)) || /^data:/i.test(m);
+  const isWatched = (m: string) => [EXEC_MODULES, EXEC_LIBS, NETWORK_MODULES, CLIPBOARD_MODULES, DPAPI_MODULES, INSPECTOR].some((s) => s.has(m)) || /^data:/i.test(m);
   /** Os módulos que interessam numa lista de nomes possíveis; a mesma lista, de um nome usado muitas vezes, é filtrada uma vez. */
   const watchedIn = new WeakMap<string[], string[]>();
   const watched = (list: string[]) => {
@@ -433,7 +445,23 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (NETWORK_MODULES.has(m)) add("network", node, m);
     if (CLIPBOARD_MODULES.has(m)) add("clipboard", node, m);
     if (DPAPI_MODULES.has(m)) add("browser-credentials", node, m);
+    if (INSPECTOR.has(m)) inspector = true;
   };
+  /** De que objeto é este valor: o global `Bun`, `require("bun")`, `import * as B from "bun"`, `Deno` ou `process`. */
+  const bunNames = new Set<string>();
+  const runtimeOf = (n: acorn.AnyNode): keyof typeof RUNTIME_EXEC | null => {
+    if (n.type === "AwaitExpression") return runtimeOf(n.argument);
+    if (names.isGlobalRef(n, "Bun") || (n.type === "Identifier" && bunNames.has(n.name)) ||
+        (n.type === "CallExpression" && names.loadedModules(n).includes("bun")) || (n.type === "ImportExpression" && names.string(n.source) === "bun")) return "Bun";
+    return names.isGlobalRef(n, "Deno") ? "Deno" : names.isProcess(n) ? "process" : null;
+  };
+  const runtimeExec = (object: acorn.AnyNode, prop: string | null, node: acorn.Node) => {
+    if (!prop || !Object.values(RUNTIME_EXEC).some((s) => s.has(prop))) return;
+    const rt = runtimeOf(object);
+    if (rt && RUNTIME_EXEC[rt].has(prop)) add("child_process", node, `${rt}.${prop}`);
+  };
+  // `session.post("Runtime.evaluate", { expression })`, do node:inspector: executa um texto como código.
+  let inspector = false, evaluates: acorn.Node | null = null;
   // Um achado por host e por arquivo.
   const hosts = new Set<string>();
   const endpoint = (node: acorn.Node, h: string | null) => {
@@ -548,6 +576,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
             if (args?.type === "ArrayExpression" && args.elements.some((el) => el && el.type !== "SpreadElement" && names.string(el) === "publish"))
               add("npm-publish", node, `${names.string(node.arguments[0])} publish`);
           }
+          if (callee.type === "MemberExpression" && names.propName(callee) === "post" && names.string(node.arguments[0]) === "Runtime.evaluate") evaluates = node;
           if (names.isGlobalRef(callee, "eval")) add("eval", node);
           if (names.isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (names.isFunctionCtor(callee)) add("eval", node, "Function() via .constructor");
@@ -592,6 +621,14 @@ export function analyzeFile(file: SourceFile): Finding[] {
         case "ExportAllDeclaration":
         case "ExportNamedDeclaration": // export { exec } from "child_process"
           if (node.source) checkModule(names.string(node.source), node);
+          if (node.type === "ImportDeclaration" && /^(bun|(node:)?process)$/.test(String(node.source.value))) {
+            const rt = node.source.value === "bun" ? "Bun" : "process";
+            for (const sp of node.specifiers) {
+              if (sp.type !== "ImportSpecifier") { if (rt === "Bun") bunNames.add(sp.local.name); continue; }
+              const name = sp.imported.type === "Identifier" ? sp.imported.name : String(sp.imported.value);
+              if (RUNTIME_EXEC[rt].has(name)) add("child_process", node, `${rt}.${name}`);
+            }
+          }
           if (node.type === "ImportDeclaration" && (node.source.value === "process" || node.source.value === "node:process") &&
               node.specifiers.some((sp) => sp.type === "ImportSpecifier" && sp.imported.type === "Identifier" && sp.imported.name === "env")) add("env-bulk", node, "import { env } from process");
           break;
@@ -604,7 +641,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
           if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
               names.propName(node.callee) === "constructor") add("eval", node, "new module.constructor()");
-          if (node.callee.type === "Identifier" && ["WebSocket", "XMLHttpRequest", "EventSource"].includes(node.callee.name)) add("network", node, node.callee.name);
+          for (const api of ["WebSocket", "XMLHttpRequest", "EventSource"]) if (names.isGlobalRef(node.callee, api)) add("network", node, api);
           // new Worker(código, { eval: true }): a thread nova executa o texto como JavaScript.
           if (names.calleeName(node.callee) === "Worker") {
             const opts = node.arguments[1];
@@ -623,11 +660,14 @@ export function analyzeFile(file: SourceFile): Finding[] {
         }
         case "VariableDeclarator": // const { env } = process
           if (node.id.type === "Identifier" && isStringArray(node.id.name, node.init)) add("obfuscation", node, t("lista de textos do obfuscator.io", "obfuscator.io string array"));
+          if (node.id.type === "ObjectPattern" && node.init)
+            for (const pr of node.id.properties) if (pr.type === "Property") runtimeExec(node.init, names.keyName(pr.key), node);
           if (node.id.type === "ObjectPattern" && names.isProcess(node.init) &&
               node.id.properties.some((pr) => pr.type === "Property" && names.keyName(pr.key) === "env"))
             add("env-bulk", node, "const { env } = process");
           break;
         case "MemberExpression": {
+          if (node.object.type !== "Super") runtimeExec(node.object, names.propName(node), node);
           // process.env, também por globalThis.process ou por outro nome (`import proc from "node:process"`)
           if (names.propName(node) !== "env" || !names.isProcess(node.object as acorn.AnyNode)) break;
           const parent = ancestors[ancestors.length - 2];
@@ -677,6 +717,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
   }
 
+  if (inspector && evaluates) add("eval", evaluates, "inspector: Runtime.evaluate");
   // Decodifica, grava num arquivo e carrega ou executa esse mesmo arquivo.
   if (nodeStdin && stdinFed) add("eval", nodeStdin, t("código entregue ao node pela entrada padrão", "code handed to node through standard input"));
   // Perto um do outro: num bundle, o `z.hostname()` de uma biblioteca fica a milhares de linhas do `userInfo()` de outra.

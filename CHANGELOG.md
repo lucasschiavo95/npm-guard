@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.41
+
+Revisão com o Node atual: o 26, que virou LTS em outubro de 2026, e o 27 alfa.
+
+- **Comandos executados sem o `child_process`:** `process.execve` (Node 22+), `node:ffi` (ligado por padrão no Node 26), `Bun.spawn`, `` Bun.$ ``, `Deno.Command`, `bun:ffi` e `koffi` passavam sem sinal. Agora contam como `child_process`, também na comparação entre versões e nos scripts de instalação.
+- **Texto executado pelo `node:inspector`** (`Runtime.evaluate`) conta como `eval`.
+- **Rede:** `net/promises` (Node 27) e `new globalThis.WebSocket(…)`.
+- **`import source` e `import defer`** são lidos por inteiro. Antes, uma linha dessas fazia o arquivo ser analisado só como texto.
+- O CI e o teste do pacote publicado incluem o Node 26. A Action usa o Node 24 por padrão (antes, o 22, que sai de suporte em abril de 2027).
+
+Medido em cerca de 2.400 pacotes populares, no caso mais rigoroso (sem comparar com a versão anterior): 13 tiveram a análise mudada, todos por usarem mesmo esses recursos, e 3 mudaram de nível. Com a comparação que o `scan` faz, nenhum desses 3 mudou de nível.
+
 ## 0.5.40
 
 Melhorias para quem está chegando, achadas usando o pacote publicado como um usuário novo.

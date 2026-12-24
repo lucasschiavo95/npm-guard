@@ -87,7 +87,7 @@ const SIGNALS = {
   },
 
   // --- Análise estática ---
-  child_process: { points: 20, reason: () => t("Usa child_process (executa comandos no sistema)", "Uses child_process (runs system commands)") },
+  child_process: { points: 20, reason: () => t("Executa comandos no sistema (child_process ou equivalente)", "Runs system commands (child_process or equivalent)") },
   network: { points: 10, reason: () => t("Usa módulos de rede (http/net/dns…)", "Uses network modules (http/net/dns…)") },
   eval: {
     points: 15,
