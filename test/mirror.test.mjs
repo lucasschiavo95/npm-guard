@@ -48,7 +48,7 @@ test("package-lock de mirror: com sha512 vira dependência analisável; sem inte
 });
 
 test("yarn.lock (v1) de mirror: o nome vem da URL; bun.lock com registry próprio também é analisável", () => {
-  const y = parseLockfile(write(`# yarn lockfile v1\n\n\nui@npm:@acme/ui@^2:\n  version "2.0.0"\n  resolved "${ART}/@acme/ui/-/ui-2.0.0.tgz#abc"\n  integrity ${reg.integrity("@acme/ui", "2.0.0")}\n`, "yarn.lock"));
+  const y = parseLockfile(write(`# yarn lockfile v1\n\n\n"ui@npm:@acme/ui@^2":\n  version "2.0.0"\n  resolved "${ART}/@acme/ui/-/ui-2.0.0.tgz#abc"\n  integrity ${reg.integrity("@acme/ui", "2.0.0")}\n`, "yarn.lock"));
   assert.deepEqual(y.deps.map((d) => [d.name, d.version, d.mirror]), [["@acme/ui", "2.0.0", true]]);
   const b = parseLockfile(write(`{ "lockfileVersion": 1, "workspaces": { "": { "dependencies": { "widget": "^1" } } },
     "packages": { "widget": ["widget@1.0.0", "${ART}/", {}, "${reg.integrity("widget", "1.0.0")}"] } }`, "bun.lock"));

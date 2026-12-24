@@ -1,6 +1,6 @@
 {
   "name": "@lucasschiavo95/npm-guard",
-  "version": "0.5.35",
+  "version": "0.5.36",
   "description": "Detects malicious npm packages before they reach your project: static analysis, version diff, known malware (OSV), quarantine for new versions, lockfile integrity, provenance and typosquatting. CLI and GitHub Action for npm, pnpm, yarn and bun",
   "keywords": [
     "npm",

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { LockDep, SkippedDep } from "./lockfile.js";
+import { shortSource, type LockDep, type SkippedDep } from "./lockfile.js";
 import { relative } from "node:path";
 import type { ScanResult } from "./scan-lock.js";
 import type { Level } from "./types.js";
@@ -103,9 +103,9 @@ export function renderSarif(r: ScanResult, version: string, cwd = process.cwd())
       ruleId: RULES.ALTO.id,
       level: RULES.ALTO.level,
       message: {
-        text: t(`${id} passou a vir de fora do registry npm (${d.source || "sem URL de origem"}) e não pode ser analisada.\n` +
+        text: t(`${id} passou a vir de fora do registry npm (${shortSource(d) || "sem URL de origem"}) e não pode ser analisada.\n` +
           `Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: ${allowCommand(r.lockfile, id, cwd)}`,
-          `${id} now comes from outside the npm registry (${d.source || "no source URL"}) and cannot be analyzed.\n` +
+          `${id} now comes from outside the npm registry (${shortSource(d) || "no source URL"}) and cannot be analyzed.\n` +
           `Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, id, cwd)}`),
       },
       locations: location(d, "resolved"),

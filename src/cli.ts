@@ -53,8 +53,8 @@ function noLockfileHint(dir: string): string {
 }
 /** `github:a/b`, uma URL ou `./pasta`: não são nomes do registry npm, e o erro do registry (405) não explicaria. */
 const REGISTRY_NAME = /^(@[^/\s@:]+\/)?[^/\s@:]+$/;
-/** Faixa (`^4`, `1.x`) ou tag (`latest`) no lugar da versão: a aprovação é exata, e gravar isso não aprovaria nada. */
-const NOT_EXACT = /^[\^~<>=*]|^[a-z]+$|(^|\.)[xX*](\.|$)|\s|\|\||^\d+(\.\d+)?$/;
+/** Faixa (`^4`, `1.x`), tag (`latest`) ou `v1.2.3` no lugar da versão: a aprovação é exata, e gravar isso não aprovaria nada. */
+const NOT_EXACT = /^[\^~<>=*]|^[a-z]+$|^v\d|(^|\.)[xX*](\.|$)|\s|\|\||^\d+(\.\d+)?$/;
 /** Nível digitado errado: recusa em vez de adivinhar (um "--fail-on hgih" não pode virar "médio"). */
 function badLevel(option: string, value: string, allowLow: boolean): never {
   const pt = allowLow ? "baixo, medio ou alto" : "medio ou alto";
@@ -92,7 +92,7 @@ const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Numbe
 
 const program = new Command();
 // Num programa sem subcomando, `-v` é a versão, como no npm e no node (no `check`, é o --verbose).
-if (process.argv.length === 3 && process.argv[2] === "-v") { console.log(version); process.exit(0); }
+if (/^(--lang[= ]\S+ )?-v( --lang[= ]\S+)?$/.test(process.argv.slice(2).join(" "))) { console.log(version); process.exit(0); }
 program.on("command:*", ([cmd]: string[]) => {
   console.error(t(`Comando desconhecido: ${cmd}. Os comandos são check, scan, baseline e allow (veja npm-guard --help).\nPara analisar um pacote: npm-guard check ${cmd}`,
     `Unknown command: ${cmd}. The commands are check, scan, baseline and allow (see npm-guard --help).\nTo analyze a package: npm-guard check ${cmd}`));

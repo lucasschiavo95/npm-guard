@@ -1,6 +1,7 @@
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { Level, Report } from "./types.js";
 import type { ScanResult } from "./scan-lock.js";
+import { shortSource } from "./lockfile.js";
 import { LIMITS, summarize } from "./summary.js";
 import { levelLabel as L, t } from "./i18n.js";
 
@@ -117,7 +118,7 @@ export function printScan(r: ScanResult, minLevel: number): void {
   if (injected.length) {
     log(`\n${c.red(c.bold(t(`${injected.length} dependência(s) passaram a vir de FORA do registry npm e não podem ser analisadas:`,
       `${injected.length} dependenc${injected.length === 1 ? "y now comes" : "ies now come"} from OUTSIDE the npm registry and cannot be analyzed:`)))}`);
-    for (const s of injected) log(`  ${c.red("•")} ${one(`${s.name}@${s.version ?? "?"}`)}  ${c.dim(one(s.source || t("(sem URL de origem)", "(no source URL)")))}`);
+    for (const s of injected) log(`  ${c.red("•")} ${one(`${s.name}@${s.version ?? "?"}`)}  ${c.dim(one(shortSource(s) || t("(sem URL de origem)", "(no source URL)")))}`);
     log(c.dim(one(t(`  Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código. Se for intencional: ${allowCommand(r.lockfile, "pacote@versão")}`,
       `  Changing a package's source in the lockfile is a classic way to inject code. If it is intended: ${allowCommand(r.lockfile, "package@version")}`))));
   }
@@ -203,7 +204,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
   if (injected.length) {
     out.push(t(`🔴 **${injected.length} dependência(s) passaram a vir de fora do registry npm** e não podem ser analisadas:`,
       `🔴 **${deps(injected.length)} now ${injected.length === 1 ? "comes" : "come"} from outside the npm registry** and cannot be analyzed:`), "");
-    for (const s of injected) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${code(s.source || t("sem URL de origem", "no source URL"))}`);
+    for (const s of injected) out.push(`- ${code(`${s.name}@${s.version ?? "?"}`)}: ${code(shortSource(s) || t("sem URL de origem", "no source URL"))}`);
     out.push("", t(`Trocar a origem de um pacote no lockfile é um jeito clássico de injetar código por um PR. Se for intencional, aprove com ${code(allowCommand(r.lockfile, "pacote@versão"))}.`,
       `Changing a package's source in the lockfile is a classic way to inject code through a PR. If it is intended, approve it with ${code(allowCommand(r.lockfile, "package@version"))}.`), "");
   }

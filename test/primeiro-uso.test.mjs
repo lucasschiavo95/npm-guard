@@ -61,7 +61,7 @@ test("sem lockfile: diz o que fazer em cada caso", () => {
 
 test("allow recusa faixa e tag, que não aprovariam nada, e aceita qualquer versão exata", () => {
   const d = dir();
-  for (const v of ["^4", "~4.1.0", "4", "4.1", "4.x", "*", "latest", ">=4.0.0", "1.0.0 || 2.0.0", ""]) {
+  for (const v of ["^4", "~4.1.0", "4", "4.1", "4.x", "*", "latest", ">=4.0.0", "1.0.0 || 2.0.0", "v4.17.21", ""]) {
     const r = cli(d, "allow", `lodash@${v}`);
     assert.equal(r.status, 2, v);
     assert.match(r.out, /versão exata: lodash@1\.2\.3/, v);
@@ -78,6 +78,8 @@ test("comando desconhecido aponta o check; -v é a versão", () => {
   assert.match(r.out, /npm-guard check express/);
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(cli(dir(), "-v").out.trim(), version);
+  assert.equal(cli(dir(), "-v", "--lang", "en").out.trim(), version);
+  assert.equal(cli(dir(), "--lang=en", "-v").out.trim(), version);
 });
 
 test("check de git, URL ou pasta explica em vez de repassar o erro do registry", () => {
@@ -94,6 +96,7 @@ test("tag no check; num lockfile, a versão continua tendo de ser exata", async 
   const reg = installFakeRegistry({ tagteste: { "1.0.0": { files: { "index.js": "" } }, "2.0.0": { files: { "index.js": "" } } } });
   try {
     assert.equal((await scanPackage("tagteste@latest", { allowTag: true })).version, "2.0.0");
+    assert.equal((await scanPackage("tagteste@", { allowTag: true })).version, "2.0.0", "`pacote@` é a mais recente, como no npm");
     await assert.rejects(scanPackage("tagteste@latest"), /Versão latest não encontrada/);
     await assert.rejects(scanPackage("tagteste@^1", { allowTag: true }), /a mais recente é tagteste@2\.0\.0/);
     await assert.rejects(scanPackage("tagteste@constructor", { allowTag: true }), /Versão constructor não encontrada/);

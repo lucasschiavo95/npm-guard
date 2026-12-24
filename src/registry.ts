@@ -30,7 +30,7 @@ export interface Packument {
 
 export function parseSpec(spec: string): { name: string; version?: string } {
   const at = spec.lastIndexOf("@");
-  if (at > 0) return { name: spec.slice(0, at), version: spec.slice(at + 1) };
+  if (at > 0) return { name: spec.slice(0, at), version: spec.slice(at + 1) || undefined }; // `express@` é o mesmo que `express`, como no npm
   return { name: spec };
 }
 

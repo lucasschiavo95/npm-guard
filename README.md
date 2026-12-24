@@ -224,7 +224,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.35
+      - uses: lucasschiavo95/npm-guard@v0.5.36
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -273,7 +273,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.35
+      - uses: lucasschiavo95/npm-guard@v0.5.36
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -296,7 +296,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.35
+      - uses: lucasschiavo95/npm-guard@v0.5.36
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -479,6 +479,7 @@ src/
   install.ts        o que a instalação executa: scripts, binding.gyp, dependências embutidas
   scan-lock.ts      lockfile inteiro: paralelismo, cache, diff, allowlist, baseline
   lockfile.ts       leitor de package-lock.json, pnpm-lock.yaml, yarn.lock e bun.lock
+  lock-format.ts    leitor estrito do formato do pnpm-lock.yaml e do yarn.lock
   registry.ts       registry.npmjs.org e api.npmjs.org
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST

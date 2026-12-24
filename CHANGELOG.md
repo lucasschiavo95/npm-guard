@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.36
+
+- **Segurança: um lockfile escrito de um jeito que o gerenciador entende e o npm-guard não via.** Por um PR que mexe no lockfile, dava para trocar um pacote com o relatório limpo ("Nenhum pacote pede atenção", saída 0). Conferimos cada caso instalando com o gerenciador de verdade:
+  - **pnpm**: a seção `packages` com comentário, aspas ou outra indentação, o lockfile inteiro em JSON, o hash verdadeiro num comentário ao lado de um `tarball` de fora, a origem declarada em `snapshots`;
+  - **yarn 1**: campo com escape (`"\u0072esolved"`) ou dois campos na mesma linha;
+  - **yarn 2+**: entrada sem `version`, em outra indentação ou numa linha só;
+  - **bun**: o hash verdadeiro numa posição em que o bun não o confere;
+  - **npm**: entrada sem `version`, que o `npm ci` instala assim mesmo.
+- O `pnpm-lock.yaml` e o `yarn.lock` passam por um **leitor estrito**: o que ele não entende é erro, com o número da linha, e nunca é ignorado. Em 142 lockfiles de projetos conhecidos, 137 dão o mesmo resultado de antes, quatro passam a ser lidos direito e um é o do pnpm 13 (abaixo). Contra os leitores oficiais, com 1,4 milhão de lockfiles alterados ao acaso, tudo o que os dois aceitam é lido igual.
+- **O formato novo do pnpm 13 (em alpha) dá erro claro**: antes, só um pedaço do arquivo era lido, sem aviso (no repositório do próprio pnpm, 18 pacotes de cerca de 800).
+- **`--prod` com pnpm** deixava de fora dependências de produção quando o lockfile tinha chaves muito longas (152 pacotes no lockfile do TanStack Table).
+- Até o pnpm 8, dependência direta do GitHub não aparecia na lista das não analisadas. E no Node que o próprio pnpm baixa (`node@runtime:`), trocar a URL passa a alertar.
+- `yarn.lock` com o conteúdo de um lockfile de outro gerenciador, e conflito de merge não resolvido, dão erro que explica o motivo.
+- `allow ms@v2.1.3` é recusado (a versão é `2.1.3`, e o "Aprovado" não aprovava nada); `check express@` analisa a mais recente; `npm-guard -v --lang en` mostra a versão.
+
 ## 0.5.35
 
 Correções achadas usando a ferramenta como quem acabou de conhecê-la, com o README na mão:
