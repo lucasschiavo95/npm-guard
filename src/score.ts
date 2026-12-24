@@ -1,3 +1,4 @@
+import type { RemoteDep } from "./remote-deps.js";
 import { INSTALL_SCRIPTS, levelOf, type Finding, type Report, type Signal } from "./types.js";
 import { versionsByDate, type Packument, type VersionMeta } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
@@ -154,10 +155,20 @@ const SIGNALS = {
     reason: (cmds: string) => t(`Instala um executável com o nome de um comando do sistema (${cmds}): dentro dos scripts do projeto, ele roda no lugar do verdadeiro`,
       `Installs an executable named after a system command (${cmds}): inside the project's scripts, it runs instead of the real one`),
   },
+  "url-dependency": {
+    points: 40,
+    reason: (deps: string) => t(`Manda instalar uma dependência de um site, fora do npm: ${deps}. O código de lá pode mudar a qualquer momento e não foi analisado`,
+      `Installs a dependency from a website, outside npm: ${deps}. That code can change at any time and was not analyzed`),
+  },
+  "git-dependency": {
+    points: 15,
+    reason: (deps: string) => t(`Manda instalar uma dependência direto de um repositório git, fora do npm: ${deps}. O código de lá não foi analisado`,
+      `Installs a dependency straight from a git repository, outside npm: ${deps}. That code was not analyzed`),
+  },
   "disguised-url": {
     points: 40,
-    reason: () => t("Endereço escrito de trás para a frente ou em rot13, para não aparecer numa busca por https://",
-      "Address written backwards or in rot13, so a search for https:// does not find it"),
+    reason: () => t("Endereço disfarçado (de trás para a frente, em rot13, base64…), para não aparecer numa busca por https://",
+      "Disguised address (backwards, in rot13, base64…), so a search for https:// does not find it"),
   },
   "drop-and-run": {
     points: 40,
@@ -256,7 +267,7 @@ export interface ScoreInput {
   filesScanned: number;
   integrityOk: boolean | null;
   prevFindings?: Finding[]; // para o diff entre versões
-  prevMeta?: { scripts?: Record<string, string> };
+  prevMeta?: { scripts?: Record<string, string>; remoteDeps?: RemoteDep[] };
   lockIntegrity?: string; // integridade registrada no lockfile
   lockResolved?: string; // URL do tarball registrada no lockfile
   metadataOnly?: boolean;
@@ -413,6 +424,12 @@ export function buildReport(i: ScoreInput): Report {
     const danger = dangerAt(body);
     if (danger !== -1) add("install-script-dangerous", excerpt(body, danger));
     scriptExfil = EXFIL_ENDPOINT.test(body) && !(prevBody && EXFIL_ENDPOINT.test(prevBody));
+  }
+
+  for (const [kind, id] of [["url", "url-dependency"], ["git", "git-dependency"]] as const) {
+    const known = new Set(i.prevMeta?.remoteDeps?.map((d) => d.origin));
+    const added = new Map((i.meta.remoteDeps ?? []).filter((d) => d.kind === kind && !known.has(d.origin)).map((d) => [d.name, `${d.name} (${d.url.slice(0, 100)})`]));
+    if (added.size) add(id, [...added.values()].slice(0, 3).join(", ") + (added.size > 3 ? t(` e mais ${added.size - 3}`, ` and ${added.size - 3} more`) : ""));
   }
 
   // O marcador é publicado pela conta do npm: "nunca tinha publicado" é verdade, mas só confunde.

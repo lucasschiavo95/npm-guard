@@ -107,3 +107,14 @@ test("Action: compara com a base, nos dois idiomas, e nada fora de um PR", { ski
   assert.equal(run(""), "");
   assert.equal(run("0".repeat(40)), "", "base que não foi baixada");
 });
+
+test("yarnPath com qualquer nome, e endereço no packageManager", () => {
+  const go = (rc, base, head) => configChanges(new Set(Object.keys(head)), ["."], (ref, path) => (ref === "RC" ? rc : (ref === "BASE" ? base : head)[path]) ?? "");
+  for (const [rc, file] of [["yarnPath: tools/yarn\n", "tools/yarn"], ['yarnPath: "my tools/yarn.cjs"\n', "my tools/yarn.cjs"], ['yarn-path "./bin/y"\n', "bin/y"]]) {
+    assert.deepEqual(go(rc, { [file]: "a" }, { [file]: "b" }), [`\`${file}\``], rc);
+    assert.deepEqual(go(rc, {}, { "tools/outro": "b" }), []);
+  }
+  const pm = (v) => JSON.stringify({ packageManager: v });
+  assert.deepEqual(go("", { "package.json": pm("yarn@4.1.0") }, { "package.json": pm("yarn@https://evil.invalid/y.js") }), ["`package.json` (`packageManager`)"]);
+  assert.deepEqual(go("", { "package.json": pm("yarn@4.1.0") }, { "package.json": pm("yarn@4.2.0+sha512.aa") }), []);
+});

@@ -1,3 +1,4 @@
+import { remoteDeps, type RemoteDep } from "./remote-deps.js";
 import { builtinModules } from "node:module";
 import { fetchBody, fetchRetry, FinalError } from "./http.js";
 import { t } from "./i18n.js";
@@ -18,6 +19,8 @@ export interface VersionMeta {
   prebuilt?: boolean;
   /** O npm removeu o pacote original e deixou este marcador vazio no lugar (ver isPlaceholder). */
   placeholder?: boolean;
+  /** Dependências por endereço, fora do registry (ver remoteDeps). */
+  remoteDeps?: RemoteDep[];
 }
 
 export interface Packument {
@@ -56,7 +59,7 @@ const PREBUILT_MIN_BYTES = 1_000_000;
 export function isPrebuilt(name: string, m: Manifest, versions: readonly (Manifest | null)[] = []): boolean {
   if (!Array.isArray(m.os) && !Array.isArray(m.cpu)) return false;
   if (!PLATFORM_NAME.test(name) || m.gypfile === true || !(Number(m.dist?.unpackedSize) >= PREBUILT_MIN_BYTES)) return false;
-  if (INSTALL_SCRIPTS.some((k) => m.scripts?.[k]) || hasCodeEntry(m.main) || hasCodeEntry(m.exports)) return false;
+  if (remoteDeps(m).length || INSTALL_SCRIPTS.some((k) => m.scripts?.[k]) || hasCodeEntry(m.main) || hasCodeEntry(m.exports)) return false;
   return !!m.main || !!m.exports || !versions.some((v) => typeof v?.main === "string" && NATIVE_FILE.test(v.main));
 }
 
@@ -81,6 +84,7 @@ function compact(p: Packument): Packument {
   const all = Object.values(p.versions ?? {});
   for (const [v, m] of Object.entries(p.versions ?? {})) {
     if (!m || typeof m !== "object") continue;
+    const remote = remoteDeps(m);
     versions[v] = {
       version: m.version,
       scripts: m.scripts,
@@ -90,6 +94,7 @@ function compact(p: Packument): Packument {
       dist: { tarball: m.dist?.tarball, integrity: m.dist?.integrity, attestations: m.dist?.attestations },
       ...(isPrebuilt(p.name, m, all) ? { prebuilt: true } : {}),
       ...(isPlaceholder(p.name, m) ? { placeholder: true } : {}),
+      ...(remote.length ? { remoteDeps: remote } : {}),
     };
   }
   return { name: p.name, "dist-tags": p["dist-tags"] ?? {}, versions, time: p.time ?? {}, maintainers: p.maintainers };

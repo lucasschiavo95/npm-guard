@@ -272,7 +272,8 @@ interface PackageJson { main?: unknown; module?: unknown; browser?: unknown; exp
 /** O package.json de dentro do tarball; null se faltar, não for JSON ou não for um objeto. */
 export function readPackageJson(all: Map<string, Buffer>, dir = ""): PackageJson | null {
   try {
-    const v: unknown = JSON.parse(all.get(`${dir}package.json`)?.toString("utf8") ?? "");
+    // O npm ignora o BOM (U+FEFF) no começo do arquivo; o JSON.parse, não: com ele, os scripts sumiam da análise.
+    const v: unknown = JSON.parse(all.get(`${dir}package.json`)?.toString("utf8").replace(/^\uFEFF/, "") ?? "");
     return v && typeof v === "object" ? v : null;
   } catch {
     return null;

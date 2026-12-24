@@ -229,7 +229,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.37
+      - uses: lucasschiavo95/npm-guard@v0.5.38
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -280,7 +280,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.37
+      - uses: lucasschiavo95/npm-guard@v0.5.38
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -303,7 +303,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.37
+      - uses: lucasschiavo95/npm-guard@v0.5.38
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -333,7 +333,8 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord, bot do Telegram), no código ou no script de instalação | 40 |
 | Código escondido depois de 150+ espaços na mesma linha (fora da tela no editor e no diff) | 40 |
 | Sequência de 16+ caracteres invisíveis, que esconde código num texto que parece vazio (GlassWorm) | 40 |
-| Endereço escrito de trás para a frente ou em rot13 | 40 |
+| Endereço disfarçado: de trás para a frente, em rot13, base64… | 40 |
+| Manda instalar uma dependência de um site, fora do npm (`"x": "http://…"`) | 40 |
 | Decodifica um conteúdo, grava num arquivo e executa esse arquivo | 40 |
 | Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
@@ -359,6 +360,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), direto ou por outro script do pacote (`npm run x`) | 20 |
 | Decodifica base64 **e** executa, no mesmo arquivo | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
+| Manda instalar uma dependência direto de um repositório git, fora do npm | 15 |
 | Publicada por uma conta que nunca tinha publicado o pacote (sem provenance) | 15 |
 | Versão publicada há menos de 72 horas | 20 |
 | Pacote com menos de 30 dias | 15 |

@@ -120,7 +120,10 @@ export const EXFIL_ENDPOINT = /\b(?:oastify\.com|burpcollaborator\.net|oast\.(?:
  */
 const INVISIBLE_RUN = /[\u{FE00}-\u{FE0F}\u{E0000}-\u{E01EF}\u{200B}-\u{200F}\u{2060}-\u{2064}\u{3164}\u{FFA0}\u{FEFF}]{16,}/u;
 /** `https://` escrito de trás para a frente, em rot13 ou os dois: só serve para o endereço não ser achado numa busca. */
-const DISGUISED_URL = /\/\/:s?ptth(?![a-z])|(?<![a-z])uggcf?:\/\/|\/\/:f?cggu(?![a-z])/i;
+const REVERSED_URL = /\/\/:s?ptth(?![a-z])|(?<![a-z])uggcf?:\/\/|\/\/:f?cggu(?![a-z])/i;
+/** Um texto curto que é só um endereço em base64 (`aHR0cHM6Ly…`, também ao contrário) ou em hexadecimal. */
+const ENCODED_URL = /^(?:aHR0cHM6Ly|aHR0cDovL)[\w+/=-]*$|^[\w+/=-]*(?:yL6MHc0RHa|LvoDc0RHa)$|^(?:68747470(?:73)?3a2f2f)(?:[0-9a-f]{2})*$/i;
+const isDisguisedUrl = (s: string) => REVERSED_URL.test(s) || (s.length < 300 && ENCODED_URL.test(s));
 /** O alfabeto do decodificador do obfuscator.io: base64 com as minúsculas primeiro, ordem que nenhum outro usa. */
 const OBFUSCATOR_ALPHABET = /['"`]abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\+\/=['"`]/;
 /** Arquivos que fazem sentido gravar para depois carregar ou executar. */
@@ -141,7 +144,7 @@ const STRING_RULES: [rule: string, test: (s: string) => boolean, max: number][] 
   ["npm-publish", (s) => PUBLISH_CMD.test(s), 2000], ["maintainer-enum", (s) => MAINTAINER_ENUM.test(s), 2000],
   // Uma rota com {placeholder} é a lista de endpoints de um cliente da API (o @octokit tem todas), não uma chamada.
   ["github-backdoor", (s) => GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s), 2000], ["secret-scanner", (s) => SECRET_SCANNER.test(s), 2000],
-  ["disguised-url", (s) => DISGUISED_URL.test(s), 2000],
+  ["disguised-url", isDisguisedUrl, 2000],
   ["exfil-endpoint", (s) => EXFIL_ENDPOINT.test(s), 2000], ["pipe-to-shell", isPipeToShell, 2000],
 ];
 const stringRules = (s: string) => STRING_RULES.filter(([, test, max]) => s.length < max && test(s)).map(([rule]) => rule);
@@ -279,16 +282,25 @@ function textFindings(file: SourceFile): Finding[] {
  * A função que guarda os textos de um código passado pelo obfuscator.io: `function f() { const x = ["…", "…"]; f = function () { return x; };
  * return f(); }`. Trocar os nomes `_0x…` por outros, ou minificar depois, não muda essa forma.
  */
-function isStringArray(node: acorn.FunctionDeclaration | acorn.AnonymousFunctionDeclaration): boolean {
+function isStringArray(self: string | undefined, fn: acorn.Node | null | undefined): boolean {
+  const node = fn as acorn.AnyNode | null | undefined;
+  if ((node?.type !== "FunctionDeclaration" && node?.type !== "FunctionExpression") || !node.body) return false;
   const [first, ...rest] = node.body.body;
-  if (!node.id || rest.length > 2 || first?.type !== "VariableDeclaration") return false;
+  if (!self || rest.length > 2 || first?.type !== "VariableDeclaration") return false;
   const { id, init } = first.declarations[0];
-  if (id.type !== "Identifier" || init?.type !== "ArrayExpression" || init.elements.length < 5) return false;
-  if (!init.elements.every((e) => e?.type === "Literal" && typeof e.value === "string")) return false;
+  // A lista pode vir como `"a|b|c".split("|")` ou com um `.concat([…])` no fim.
+  let list = init as acorn.AnyNode | null | undefined, split = false;
+  while (list?.type === "CallExpression" && list.callee.type === "MemberExpression" && list.callee.property.type === "Identifier" && /^(concat|split)$/.test(list.callee.property.name)) {
+    split ||= list.callee.property.name === "split";
+    list = list.callee.object as acorn.AnyNode;
+  }
+  const texts = split ? list?.type === "Literal" && typeof list.value === "string"
+    : list?.type === "ArrayExpression" && list.elements.length >= 5 && list.elements.every((e) => e?.type === "Literal" && typeof e.value === "string");
+  if (id.type !== "Identifier" || !texts) return false;
   return rest.some((st) => {
     // `f = function () {…};` ou, minificado, `return (f = function () {…})()`
     const e = st.type === "ExpressionStatement" ? st.expression : st.type === "ReturnStatement" && st.argument?.type === "CallExpression" ? st.argument.callee : null;
-    if (e?.type !== "AssignmentExpression" || e.left.type !== "Identifier" || e.left.name !== node.id!.name) return false;
+    if (e?.type !== "AssignmentExpression" || e.left.type !== "Identifier" || e.left.name !== self) return false;
     if (e.right.type !== "FunctionExpression" && e.right.type !== "ArrowFunctionExpression") return false;
     const { body } = e.right;
     const ret = body.type !== "BlockStatement" ? body : body.body[0]?.type === "ReturnStatement" ? body.body[0].argument : null;
@@ -441,24 +453,41 @@ export function analyzeFile(file: SourceFile): Finding[] {
     if (parent?.type === "BinaryExpression" && parent.operator === "+") return; // o de fora já inclui este
     const s = names.compose(node) ??
       (node.type === "CallExpression" && /^(join|concat|replace|replaceAll|toString)$/.test(names.calleeName(node.callee as acorn.AnyNode) ?? "") ? names.string(node) : null);
+    // String.fromCharCode(104, 116, 116, 112, …): ninguém escreve um endereço assim sem querer escondê-lo.
+    if (node.type === "CallExpression" && /^from(CharCode|CodePoint)$/.test(names.calleeName(node.callee as acorn.AnyNode) ?? "") && /^https?:\/\//i.test(names.string(node) ?? "")) {
+      add("disguised-url", node, names.string(node)!.slice(0, 80));
+      return;
+    }
     if (s && s.length < 300) for (const rule of stringRules(s)) if (!composed.has(rule)) composed.set(rule, [node, s]);
   };
   /** `new Function("require", código)`: dá ao texto executado acesso a todos os módulos do Node. */
-  const givesRequire = (node: acorn.CallExpression | acorn.NewExpression) => {
-    const callee = node.callee as acorn.AnyNode;
-    if ((names.isGlobalRef(callee, "Function") || names.isFunctionCtor(callee)) && node.arguments.slice(0, -1).some((a) => /(^|[\s,])require($|[\s,])/.test(names.string(a as acorn.AnyNode) ?? "")))
-      add("eval-require", node);
+  const codeRun = (node: acorn.CallExpression | acorn.NewExpression) => {
+    const args = names.codeRun(node);
+    if (!args) return;
+    if (!(node.callee.type === "Identifier" || names.isFunctionCtor(node.callee as acorn.AnyNode) || names.isGlobalRef(node.callee as acorn.AnyNode, "eval") || names.isGlobalRef(node.callee as acorn.AnyNode, "Function"))) add("eval", node, names.calleeName(node.callee as acorn.AnyNode) ?? undefined);
+    if (args.slice(0, -1).some((a) => /(^|[\s,])require($|[\s,])/.test(names.string(a) ?? ""))) add("eval-require", node);
   };
-  // Nomes dos arquivos que o código grava e dos que carrega ou executa.
+  // Nomes dos arquivos que o código grava e dos que carrega ou executa, e se ele decodifica algo.
   const written = new Map<string, acorn.Node>(), executed = new Set<string>();
+  let decodes = false;
+  const base = (p: string | null | undefined) => (p ? RUNNABLE.exec(p)?.[1] : undefined);
+  const loads = (node: acorn.AnyNode | undefined) => {
+    const p = names.path(node);
+    if (p && /[\\/]/.test(p)) executed.add(p.split(/[\\/]/).at(-1)!); // `require("./tmp")` carrega ./tmp.js
+  };
   const fileUse = (node: acorn.CallExpression) => {
     const fn = names.calleeName(node.callee as acorn.AnyNode) ?? "";
-    const writes = /^(writeFile|writeFileSync|createWriteStream|appendFileSync)$/.test(fn);
-    if (!writes && !EXEC_FNS.test(fn) && fn !== "fork" && !names.isLoader(node.callee as acorn.AnyNode)) return;
-    const arg = node.arguments[0] as acorn.AnyNode | undefined;
-    const name = arg && RUNNABLE.exec(names.string(arg) ?? names.compose(arg) ?? "")?.[1];
-    if (name && writes) written.set(name, node);
-    else if (name) executed.add(name);
+    const args = node.arguments as acorn.AnyNode[];
+    if (names.isLoader(node.callee as acorn.AnyNode)) return loads(args[0]);
+    if (/^(writeFile|writeFileSync|createWriteStream|appendFile|appendFileSync|rename|renameSync|copyFile|copyFileSync)$/.test(fn)) {
+      const name = base(names.path(args[/^(rename|copy)/.test(fn) ? 1 : 0]));
+      if (name) written.set(name, node);
+      const enc = args[2]?.type === "ObjectExpression" ? args[2].properties.flatMap((p) => (p.type === "Property" && names.keyName(p.key) === "encoding" ? [p.value] : []))[0] : args[2];
+      if (/^(base64(url)?|hex)$/.test(names.string(enc) ?? "")) decodes = true;
+    } else if (EXEC_FNS.test(fn) || fn === "fork") {
+      const list = args[1]?.type === "ArrayExpression" ? (args[1].elements as (acorn.AnyNode | null)[]) : [];
+      for (const a of [args[0], ...list]) for (const word of (names.path(a ?? undefined) ?? "").split(/[\s"']+/)) { const name = base(word); if (name) executed.add(name); }
+    } else if (names.isBufferFrom(node.callee as acorn.AnyNode) && names.string(args[1]) === "hex") decodes = true;
   };
   const invisible = INVISIBLE_RUN.exec(file.content);
   if (invisible) findings.push({ rule: "invisible-code", file: file.path, line: lineAt(file.content, invisible.index),
@@ -503,8 +532,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
           if (names.isGlobalRef(callee, "eval")) add("eval", node);
           if (names.isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (names.isFunctionCtor(callee)) add("eval", node, "Function() via .constructor");
-          givesRequire(node);
+          codeRun(node);
           fileUse(node);
+          // fetch(u).then((r) => r.text()).then(eval): o eval vai como valor, e quem o chama é o then.
+          if (node.arguments.some((a) => names.isGlobalRef(a as acorn.AnyNode, "eval"))) add("eval", node, t("eval passado como função", "eval passed as a function"));
           if (names.isGlobalRef(callee, "fetch")) add("network", node, "fetch");
           // Reflect.get(process, "env"): o objeto inteiro, sem escrever process.env
           if (callee.type === "MemberExpression" && callee.object.type === "Identifier" && callee.object.name === "Reflect" &&
@@ -531,6 +562,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         }
         case "ImportExpression": // import("child_process")
+          loads(node.source as acorn.AnyNode);
           for (const m of watched(names.strings(node.source))) {
             checkModule(m, node);
             // import("data:text/javascript;base64,…"): o módulo é o próprio texto.
@@ -548,7 +580,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           endpoint(node, requestHost(names, node));
           if (names.isGlobalRef(node.callee, "Function")) add("eval", node, "new Function()");
           if (names.isFunctionCtor(node.callee)) add("eval", node, "new Function() via .constructor");
-          givesRequire(node);
+          codeRun(node);
           if (node.callee.type === "MemberExpression" && names.propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
           // new module.constructor(): módulo criado em memória para compilar código vindo de uma string (event-stream).
           if (node.callee.type === "MemberExpression" && node.callee.object.type === "Identifier" && node.callee.object.name === "module" &&
@@ -571,6 +603,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         }
         case "VariableDeclarator": // const { env } = process
+          if (node.id.type === "Identifier" && isStringArray(node.id.name, node.init)) add("obfuscation", node, t("lista de textos do obfuscator.io", "obfuscator.io string array"));
           if (node.id.type === "ObjectPattern" && names.isProcess(node.init) &&
               node.id.properties.some((pr) => pr.type === "Property" && names.keyName(pr.key) === "env"))
             add("env-bulk", node, "const { env } = process");
@@ -603,7 +636,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         }
         case "FunctionDeclaration":
-          if (isStringArray(node)) add("obfuscation", node, t("lista de textos do obfuscator.io", "obfuscator.io string array"));
+          if (isStringArray(node.id?.name, node)) add("obfuscation", node, t("lista de textos do obfuscator.io", "obfuscator.io string array"));
           break;
         case "Identifier":
           if (OBFUSCATED_IDENT.test(node.name)) add("obfuscation", node, node.name);
@@ -626,8 +659,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
   }
 
   // Decodifica, grava num arquivo e carrega ou executa esse mesmo arquivo.
-  const dropped = [...written].find(([name]) => executed.has(name));
-  if (dropped && findings.some((f) => f.rule === "base64-decode")) add("drop-and-run", dropped[1], dropped[0]);
+  const dropped = [...written].find(([name]) => executed.has(name) || executed.has(name.replace(/\.[cm]?js$/, "")));
+  if (dropped && (decodes || findings.some((f) => f.rule === "base64-decode"))) add("drop-and-run", dropped[1], dropped[0]);
   for (const [rule, [node, s]] of composed) if (!findings.some((f) => f.rule === rule)) add(rule, node, s.replace(/\u0001/g, "…").slice(0, 80));
   return findings;
 }

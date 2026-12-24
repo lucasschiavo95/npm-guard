@@ -129,6 +129,19 @@ Sinais fracos sozinhos, que somam com os outros.
 ### `no-repo`
 **10 pontos.** O `package.json` não declara repositório: não há onde conferir o código-fonte.
 
+### `url-dependency`
+**40 pontos.** O pacote manda instalar uma dependência de um site, e não do npm: `"ui-styles-pkg": "http://…"`. O gerenciador baixa o que estiver lá e pode rodar os scripts de instalação. O npm nunca vê esse código, e quem controla o site pode trocá-lo a qualquer momento.
+
+- **Exemplo:** a campanha PhantomRaven (2025 e 2026) publicou centenas de pacotes quase vazios que só traziam o ataque assim.
+- **Legítimo quando:** raramente. Nenhum dos 2.500 pacotes mais baixados faz isso; o caso mais conhecido é o `xlsx`, que o autor distribui em `cdn.sheetjs.com`.
+- **O que fazer:** veja de quem é o site. Numa atualização, só conta se o site for novo em relação à versão anterior.
+
+### `git-dependency`
+**15 pontos.** O mesmo, mas direto de um repositório do GitHub, GitLab ou Bitbucket (`"lib": "dono/repo"`).
+
+- **Legítimo quando:** o autor usa um _fork_ próprio com uma correção que ainda não saiu no npm.
+- **O que fazer:** abra o repositório e confira o dono. O npm-guard não analisa o código de lá.
+
 ### `deprecated`
 **5 pontos.** A versão foi marcada como _deprecated_ pelo mantenedor.
 
@@ -340,7 +353,7 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 - **O que fazer:** numa versão nova de um pacote que nunca foi ofuscado, é alarme (`chalk`/`debug`, 2025).
 
 ### `disguised-url`
-**40 pontos.** Um endereço escrito de trás para a frente (`//:sptth`), em rot13 (`uggcf://`) ou dos dois jeitos, inclusive montado em pedaços.
+**40 pontos.** Um endereço escrito de trás para a frente (`//:sptth`), em rot13 (`uggcf://`), em base64 (`aHR0cHM6Ly…`), em hexadecimal ou com `String.fromCharCode`, inclusive montado em pedaços.
 
 - **Exemplo:** `evm-validation` (2026), uma "biblioteca de validação" de uma linha: juntava pedaços de texto, desfazia o rot13, invertia e baixava o que estivesse no endereço.
 - **Legítimo quando:** praticamente nunca. O único motivo é o endereço não aparecer numa busca por `https://`.

@@ -129,6 +129,19 @@ Weak on their own; they add up with other signals.
 ### `no-repo`
 **10 points.** `package.json` declares no repository: there is nowhere to check the source code.
 
+### `url-dependency`
+**40 points.** The package installs a dependency from a website instead of npm: `"ui-styles-pkg": "http://…"`. The package manager downloads whatever is there and may run its install scripts. npm never sees that code, and whoever controls the site can change it at any time.
+
+- **Example:** the PhantomRaven campaign (2025 and 2026) published hundreds of nearly empty packages that only carried the attack this way.
+- **Legitimate when:** rarely. None of the 2,500 most downloaded packages does this; the best-known case is `xlsx`, which its author distributes from `cdn.sheetjs.com`.
+- **What to do:** check who owns the site. On an update, it only counts if the site is new compared to the previous version.
+
+### `git-dependency`
+**15 points.** The same, but straight from a GitHub, GitLab or Bitbucket repository (`"lib": "owner/repo"`).
+
+- **Legitimate when:** the author uses their own fork with a fix that is not on npm yet.
+- **What to do:** open the repository and check the owner. npm-guard does not analyze the code there.
+
 ### `deprecated`
 **5 points.** The maintainer marked the version as _deprecated_.
 
@@ -340,7 +353,7 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 - **What to do:** in a new version of a package that was never obfuscated, it is an alarm (`chalk`/`debug`, 2025).
 
 ### `disguised-url`
-**40 points.** An address written backwards (`//:sptth`), in rot13 (`uggcf://`) or both, including when it is built from pieces.
+**40 points.** An address written backwards (`//:sptth`), in rot13 (`uggcf://`), in base64 (`aHR0cHM6Ly…`), in hexadecimal or with `String.fromCharCode`, including when it is built from pieces.
 
 - **Example:** `evm-validation` (2026), a one-line "validation library": it joined pieces of text, undid the rot13, reversed the result and fetched whatever was at that address.
 - **Legitimate when:** practically never. The only reason is to keep the address out of a search for `https://`.

@@ -227,7 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.37
+      - uses: lucasschiavo95/npm-guard@v0.5.38
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -277,7 +277,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.37
+      - uses: lucasschiavo95/npm-guard@v0.5.38
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -300,7 +300,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.37
+      - uses: lucasschiavo95/npm-guard@v0.5.38
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -330,7 +330,8 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | References a data collection service (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, Discord webhook, Telegram bot), in the code or in the install script | 40 |
 | Code hidden after 150+ spaces on the same line (off screen in the editor and in the diff) | 40 |
 | Run of 16+ invisible characters, hiding code inside text that looks empty (GlassWorm) | 40 |
-| Address written backwards or in rot13 | 40 |
+| Disguised address: backwards, in rot13, base64… | 40 |
+| Installs a dependency from a website, outside npm (`"x": "http://…"`) | 40 |
 | Decodes content, writes it to a file and runs that file | 40 |
 | A new version added an install script (the previous one had none) | 30 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
@@ -356,6 +357,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Install script that downloads or runs commands or packages (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), directly or through another of its scripts (`npm run x`) | 20 |
 | Decodes base64 **and** executes, in the same file | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
+| Installs a dependency straight from a git repository, outside npm | 15 |
 | Published by an account that never published the package before (no provenance) | 15 |
 | Version published less than 72 hours ago | 20 |
 | Package younger than 30 days | 15 |

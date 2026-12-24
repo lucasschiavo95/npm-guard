@@ -21,7 +21,7 @@ export function loadConfig(dir: string): Config {
   if (!existsSync(f)) return { allow };
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(f, "utf8"));
+    raw = parse(f);
   } catch {
     throw new Error(t(`${f} não é um JSON válido.`, `${f} is not valid JSON.`));
   }
@@ -42,6 +42,9 @@ export function isAllowed(cfg: Config, name: string, version: string): boolean {
   return cfg.allow.get(name)?.has(version) ?? false;
 }
 
+/** Sem o BOM que alguns editores do Windows põem no começo do arquivo, e que o JSON.parse recusa. */
+const parse = (f: string): unknown => JSON.parse(readFileSync(f, "utf8").replace(/^\uFEFF/, ""));
+
 /** Acrescenta versões aprovadas e grava o arquivo, mantendo as outras chaves que ele tiver. */
 export function addAllow(dir: string, specs: { name: string; version: string }[]): string {
   const cfg = loadConfig(dir);
@@ -50,7 +53,7 @@ export function addAllow(dir: string, specs: { name: string; version: string }[]
     cfg.allow.get(name)!.add(version);
   }
   const f = join(dir, NAME);
-  const rest = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as Record<string, unknown>) : {};
+  const rest = existsSync(f) ? (parse(f) as Record<string, unknown>) : {};
   const allow = Object.fromEntries([...cfg.allow].map(([name, vs]) => [name, [...vs]]));
   writeFileSync(f, JSON.stringify({ ...rest, allow }, null, 2) + "\n");
   return f;

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.38
+
+Achados testando 360 amostras de malware que o projeto nunca tinha visto (julho de 2025 a julho de 2026). Atualização recomendada.
+
+- **Sinal novo `url-dependency` (40)**: pacote que manda instalar uma dependência de um site, fora do npm (`"ui-styles-pkg": "http://…"`). É como a campanha PhantomRaven publica pacotes vazios que trazem o ataque de outro lugar; antes, só a idade do pacote pontuava. Numa atualização, só conta se o site for novo. Direto de um repositório no GitHub, GitLab ou Bitbucket, o sinal é `git-dependency` (15).
+- **`package.json` começando com BOM** (um caractere invisível que o npm ignora) não era lido: os scripts de instalação que só estavam nele sumiam da análise. O `.npm-guard.json` com BOM, que alguns editores do Windows gravam, também passa a ser aceito.
+- **`disguised-url`** reconhece também endereço em base64, em hexadecimal e com `String.fromCharCode`.
+- **Variações que escapavam** de `eval`, `eval-require`, `drop-and-run` e `obfuscation`: `Reflect.construct(Function, …)`, `Function.apply`, `Object.constructor`, `.then(eval)`, `require` do arquivo gravado sem a extensão, `spawn("node", [arquivo])`, conteúdo em hexadecimal, a lista do obfuscator.io dentro de uma variável.
+- **A Action avisa** também quando o PR muda um `yarnPath` sem `.js` ou com espaço no nome, ou põe um endereço no `packageManager`.
+- Das 360 amostras, as em ALTO foram de 292 para 317, sem contar a idade da versão. Nos 563 pacotes legítimos medidos, nenhum subiu de nível.
+
 ## 0.5.37
 
 Achados lendo malware publicado no npm entre agosto e outubro de 2026 e os ataques novos por pull request. Atualização recomendada.

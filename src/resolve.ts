@@ -19,6 +19,9 @@ const SIMPLE_REGEX = /^(?:[^\\*+?{}()|$^]|\\.)+$/;
 const isRequireName = (n: string) => n === "require";
 const last = (n: acorn.SequenceExpression) => n.expressions[n.expressions.length - 1] as Node;
 
+/** Funções que todo programa tem: o `.constructor` de qualquer uma é o `Function`. */
+const BUILT_IN_FNS = new Set(["Object", "String", "Number", "Boolean", "Array", "Date", "RegExp", "Error", "Promise", "Symbol", "Map", "Set", "Proxy", "Buffer",
+  "require", "eval", "fetch", "setTimeout", "setInterval", "setImmediate", "parseInt", "isNaN", "atob"]);
 /** O caractere que ocupa o lugar de um pedaço que só se conhece em execução, em Names.compose. */
 const UNKNOWN = "\u0001";
 
@@ -420,8 +423,36 @@ export class Names {
     const o = n.object as Node;
     const fnLiteral = (x: Maybe) => x?.type === "FunctionExpression" || x?.type === "ArrowFunctionExpression";
     // `new (Function.constructor)("require", código)`: escrito assim numa campanha de 2026 para não aparecer `Function(`.
+    // Vale para qualquer função que já existe: `Object.constructor`, `require.constructor`, `Function.prototype.constructor`.
+    if (o.type === "Identifier" && (BUILT_IN_FNS.has(o.name) || (this.only(o.name) && fnLiteral(this.inits.get(o.name)![0])))) return true;
+    if (o.type === "MemberExpression" && this.propName(o) === "prototype" && this.isGlobalRef(o.object as Node, "Function")) return true;
     return fnLiteral(o) || this.isGlobalRef(o, "Function") || (o.type === "MemberExpression" && this.propName(o) === "constructor") ||
       (o.type === "CallExpression" && this.calleeName(o.callee as Node) === "getPrototypeOf" && fnLiteral(o.arguments[0] as Node));
+  }
+
+  /** O que uma chamada executa como código, com os argumentos: `Function(…)`, `Function.apply(null, […])`, `Reflect.construct(Function, […])`. */
+  codeRun(node: acorn.CallExpression | acorn.NewExpression): Node[] | null {
+    const callee = node.callee as Node;
+    const runs = (n: Maybe) => !!n && (this.isGlobalRef(n, "Function") || this.isGlobalRef(n, "eval") || this.isFunctionCtor(n));
+    /** `...["a", b]` e a lista do `apply` viram argumentos comuns. */
+    const flat = (list: readonly acorn.Node[]) => (list as Node[]).flatMap((a) => a.type === "SpreadElement" && a.argument.type === "ArrayExpression" ? a.argument.elements as Node[] : [a]);
+    const listOf = (n: Maybe) => (n?.type === "ArrayExpression" ? flat(n.elements.filter((e) => e !== null)) : []);
+    if (runs(callee)) return flat(node.arguments);
+    if (callee.type !== "MemberExpression" || callee.object.type === "Super") return null;
+    const method = this.propName(callee);
+    const [first, second, third] = node.arguments as Node[];
+    if (callee.object.type === "Identifier" && callee.object.name === "Reflect")
+      return method === "construct" && runs(first) ? listOf(second) : method === "apply" && runs(first) ? listOf(third) : null;
+    if (!/^(call|apply|bind)$/.test(method ?? "") || !runs(callee.object as Node)) return null;
+    return method === "apply" ? listOf(second) : flat(node.arguments.slice(1));
+  }
+
+  /** O caminho de um arquivo, com o que se souber dele: `path.join(tmp, "a.js")`, direto ou guardado numa constante. */
+  path(node: Maybe, hops = 0): string | null {
+    if (!node) return null;
+    const known = this.string(node) ?? this.compose(node);
+    if (known !== null || node.type !== "Identifier" || hops > 4 || !this.only(node.name)) return known;
+    return this.path(this.inits.get(node.name)![0], hops + 1);
   }
 
   /** Os módulos pedidos numa chamada a um carregador: `require(x)`, `r(x)`, `require.call(null, x)`, `require.apply(null, [x])`. */

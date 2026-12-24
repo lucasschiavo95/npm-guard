@@ -11,7 +11,7 @@ import { t } from "./i18n.js";
 import { code } from "./report.js";
 
 /** Escolhem o registry, trocam dependências ou rodam código na instalação: qualquer mudança conta. */
-const CONFIG = /^(\.npmrc|\.yarnrc(\.yml)?|bunfig\.toml|\.pnpmfile\.[cm]js|\.npm-extension\.[cm]js|(\.yarn\/(releases|plugins)\/).+)$/;
+const CONFIG = /^(\.npmrc|\.yarnrc(\.yml)?|bunfig\.toml|\.pnpmfile\.[cm]js|\.npm-extension\.[cm]js|(\.yarn\/(releases|plugins)\/).+)$/i;
 /** Do pnpm: o efeito aparece no lockfile, que o scan já compara. As outras chaves são configuração. */
 const IN_LOCKFILE = new Set(["packages", "catalog", "catalogs", "overrides", "patchedDependencies", "peerDependencyRules", "packageExtensions"]);
 
@@ -40,9 +40,23 @@ export function installFields(text: string): Map<string, string> | null {
   const out = new Map<string, string>();
   for (const field of ["allowScripts", "trustedDependencies", "dependenciesMeta"])
     if (pkg?.[field] !== undefined) out.set(field, JSON.stringify(pkg[field]));
+  // O Corepack aceita um endereço no lugar da versão: `"yarn@https://…/yarn.js"`.
+  if (typeof pkg?.packageManager === "string" && pkg.packageManager.includes("://")) out.set("packageManager", pkg.packageManager);
   if (pkg?.pnpm && typeof pkg.pnpm === "object")
     for (const [k, v] of Object.entries(pkg.pnpm)) if (!IN_LOCKFILE.has(k)) out.set(`pnpm.${k}`, JSON.stringify(v));
   return out;
+}
+
+/** Os caminhos citados numa configuração: o valor inteiro de cada linha (`yarnPath: "minhas tools/yarn"`) e os `.js` soltos. */
+function* mentioned(text: string): Generator<string> {
+  for (const line of text.split(/\r\n|\r|\n/)) {
+    const at = line.search(/[:=]/), space = line.trim().indexOf(" "); // o .yarnrc do yarn 1 separa com espaço
+    for (const v of [at < 0 ? "" : line.slice(at + 1), space < 0 ? "" : line.trim().slice(space + 1)]) {
+      const value = v.trim().replace(/^["']|["']$/g, "");
+      if (value && value.length < 1000) yield value;
+    }
+  }
+  for (const [ref] of text.matchAll(/(?<![\w@.+/-])[\w@.+/-]+\.[cm]?js\b/g)) yield ref;
 }
 
 const changedKeys = (a: Map<string, string>, b: Map<string, string>) =>
@@ -59,7 +73,7 @@ export function configChanges(files: ReadonlySet<string>, dirs: readonly string[
       const m = CONFIG.exec(f);
       if (m) out.add(code(at(dir, m[3] ?? f)));
     }
-    for (const [ref] of show("RC", dir).matchAll(/(?<![\w@.+/-])[\w@.+/-]+\.[cm]?js\b/g)) {
+    for (const ref of mentioned(show("RC", dir))) {
       const f = posix.normalize(ref);
       if (files.has(at(dir, f)) && !CONFIG.test(f)) out.add(code(at(dir, f)));
     }
