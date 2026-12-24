@@ -118,7 +118,9 @@ jobs:
 
       # O install com o npm de verdade: instala o que passa, com uma faixa que o cmd.exe do Windows interpretaria
       # sem aspas, e com risco alto (aqui, pela quarentena) devolve o projeto ao que era.
+      # Num PR, o pacote testado é o que já está no npm: quem testa o comando do código novo é o ci.yml.
       - name: npm-guard install
+        if: github.event_name != 'pull_request'
         run: |
           mkdir "$RUNNER_TEMP/novo" && cd "$RUNNER_TEMP/novo"
           echo '{"name":"novo","version":"1.0.0"}' > package.json
