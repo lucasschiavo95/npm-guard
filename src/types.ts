@@ -39,6 +39,11 @@ export interface Report {
   comparedWith?: string;
   /** true quando a comparação é de uma dependência NOVA com uma versão estabelecida do próprio pacote. */
   establishedRef?: boolean;
+  /**
+   * O pacote popular com nome parecido, quando este é bem menos baixado mas antigo demais para ser suspeito. Não
+   * pontua: num lockfile é quase sempre coincidência. Só interessa a quem acabou de DIGITAR o nome (check e install).
+   */
+  resembles?: string;
   /** Dias no ar, quando a idade da versão reduziu à metade os pontos de comportamento (ver `settle` em score.ts). */
   settledDays?: number;
   /**

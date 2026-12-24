@@ -58,6 +58,10 @@ const levelColor = (l: Level) => (l === "ALTO" ? c.red : l === "MÉDIO" ? c.yell
 const settledNote = (days: number) => t(`Pacote estabelecido e versão no ar há ${days} dias: comportamentos comuns em ferramentas valem metade`,
   `Established package and version live for ${days} days: behaviors common in tools count half`);
 
+/** Para quem digitou o nome: existe um bem mais baixado quase igual. */
+export const resemblesNote = (r: Report): string => t(`"${r.name}" é um pacote pouco baixado com o nome parecido com "${r.resembles}". Confira se é este mesmo que você quer.`,
+  `"${r.name}" is a rarely downloaded package with a name close to "${r.resembles}". Check that this is the one you want.`);
+
 export function printReport(r: Report, verbose: boolean): void {
   const color = levelColor(r.level);
   log(`\n${c.bold(one(`${r.name}@${r.version}`))}  →  ${t("risco", "risk")} ${color(`${L(r.level)} (${r.score}/100)`)}`);
@@ -73,6 +77,7 @@ export function printReport(r: Report, verbose: boolean): void {
   if (!r.signals.length) log(c.green(t("  Nenhum sinal suspeito encontrado.", "  No suspicious signals found.")));
   for (const s of r.signals) log(`  ${color("•")} ${one(s.reason)} ${c.dim(`(+${s.points})`)}`);
 
+  if (r.resembles) log(`\n  ${c.yellow(one(resemblesNote(r)))}`);
   if (verbose && r.findings.length) {
     log(`\n${c.bold(t("Ocorrências:", "Occurrences:"))}`);
     for (const f of r.findings.slice(0, LIMITS.verboseFindings))
@@ -119,7 +124,7 @@ export function printScan(r: ScanResult, minLevel: number, title = "scan"): void
   if (first) {
     log(c.dim(t("Primeiro scan deste lockfile. Pacotes com script de instalação, pouco baixados ou recém-criados costumam aparecer.",
       "First scan of this lockfile. Packages with an install script, rarely downloaded or freshly created usually show up.")));
-    log(c.dim(t("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta.",
+    if (shown.length) log(c.dim(t("Depois de revisar, rode `npm-guard baseline` para aceitar o estado atual: daí em diante só o que mudar alerta.",
       "After reviewing, run `npm-guard baseline` to accept the current state: from then on only what changes alerts.")));
   }
 

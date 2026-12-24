@@ -1,4 +1,4 @@
-// `npm-guard install <pacote>`: o gerenciador do projeto só atualiza o lockfile, o npm-guard analisa o que ele trouxe
+// `npm-guard install [pacote]`: o gerenciador do projeto só atualiza o lockfile, o npm-guard analisa o que ele trouxe
 // (o pacote e as dependências dele) e só então a instalação acontece. Recusado, os arquivos voltam ao que eram.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { lockfilesIn, LOCKFILES } from "./lockfile.js";
 import { scanLockfile, type LockScanOptions, type ScanResult } from "./scan-lock.js";
-import { LEVEL_RANK } from "./types.js";
+import { parseSpec } from "./registry.js";
+import { INSTALL_SCRIPTS, LEVEL_RANK, type Report } from "./types.js";
 import { t } from "./i18n.js";
 
 export type Manager = "npm" | "pnpm" | "yarn" | "bun";
@@ -48,12 +49,15 @@ export function findProject(cwd: string): Project {
   return { root, manager };
 }
 
-/** O comando que só atualiza o package.json e o lockfile, sem instalar nem executar nada. */
+/** O nome no npm do que foi digitado: em `apelido@npm:pacote@1`, é o `pacote`. */
+const typedName = (spec: string): string => parseSpec(spec.replace(/^.+@npm:/, "")).name;
+
+/** O comando que só atualiza o package.json e o lockfile, sem instalar nem executar nada. Sem pacote, o do projeto inteiro. */
 export function lockCommand(m: Manager, specs: readonly string[], f: InstallFlags): string[] {
   const flags = [...(f.dev ? [m === "bun" ? "--dev" : "-D"] : []), ...(f.exact ? [m === "bun" ? "--exact" : "-E"] : [])];
   if (m === "npm") return ["npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...flags, ...specs];
-  if (m === "yarn") return ["yarn", "add", "--mode=update-lockfile", ...flags, ...specs];
-  return [m, "add", "--lockfile-only", "--ignore-scripts", ...flags, ...specs];
+  if (m === "yarn") return ["yarn", specs.length ? "add" : "install", "--mode=update-lockfile", ...flags, ...specs];
+  return [m, specs.length ? "add" : "install", "--lockfile-only", "--ignore-scripts", ...flags, ...specs];
 }
 /** O comando que instala o que está no lockfile, que é o que foi analisado. */
 export function installCommand(m: Manager, f: InstallFlags): string[] {
@@ -80,6 +84,12 @@ export const run: Run = (argv, cwd, show) => new Promise((done, fail) => {
   child.on("close", (code) => { running = undefined; done({ code: code ?? 1, output }); });
 });
 
+/** Os scripts que o próprio projeto roda na instalação: são código dele, que o npm-guard não analisa. */
+export function ownScripts(root: string): string[] {
+  const scripts = (readJson(join(root, "package.json"))?.scripts ?? {}) as Record<string, unknown>;
+  return [...INSTALL_SCRIPTS, "prepare"].filter((s) => typeof scripts[s] === "string").map((s) => `${s}: ${scripts[s]}`);
+}
+
 /** Guarda o conteúdo dos arquivos que o gerenciador pode mudar e devolve a função que os põe como estavam. */
 function snapshot(files: readonly string[]): () => void {
   const before = files.map((f) => [f, existsSync(f) ? readFileSync(f) : null] as const);
@@ -92,13 +102,18 @@ function snapshot(files: readonly string[]): () => void {
 }
 
 export type Verdict = "ok" | "attention" | "blocked" | "error";
+/** Entre os pacotes que a pessoa digitou, os que têm o nome quase igual ao de um bem mais baixado. */
+export function mistyped(r: ScanResult, specs: readonly string[]): Report[] {
+  const typed = new Set(specs.map(typedName));
+  return r.entries.filter((e) => e.report?.resembles && !e.allowed && typed.has(e.dep.name)).map((e) => e.report!);
+}
 /** ALTO e pacote de fora do npm bloqueiam; MÉDIO pede uma decisão; o que não pôde ser analisado não passa em silêncio. */
-export function verdict(r: ScanResult): Verdict {
+export function verdict(r: ScanResult, specs: readonly string[] = []): Verdict {
   const worst = Math.max(0, ...r.entries.filter((e) => e.report && !e.allowed).map((e) => LEVEL_RANK[e.report!.level]));
   if (worst >= LEVEL_RANK.ALTO || r.newUnanalyzed?.length) return "blocked";
   if (r.entries.some((e) => e.error)) return "error";
   // Pacote de um registry privado: não há como comparar com o do npm, e quem conhece é quem está instalando.
-  return worst >= LEVEL_RANK["MÉDIO"] || r.skipped.some((s) => s.source !== undefined) ? "attention" : "ok";
+  return worst >= LEVEL_RANK["MÉDIO"] || r.skipped.some((s) => s.source !== undefined) || mistyped(r, specs).length ? "attention" : "ok";
 }
 
 export interface SafeInstall extends InstallFlags {
@@ -108,7 +123,7 @@ export interface SafeInstall extends InstallFlags {
   /** Só analisa: devolve o projeto ao que era e não instala. */
   dryRun?: boolean;
   /** Mostra o resultado da análise. */
-  show: (r: ScanResult) => void;
+  show: (r: ScanResult, root: string) => void;
   /** Só com risco médio ou pacote privado: instala mesmo assim? */
   confirm: () => Promise<boolean>;
   run?: Run;
@@ -118,6 +133,9 @@ export type Outcome = { status: "installed" | "analyzed" | "refused" | "blocked"
 export async function safeInstall(o: SafeInstall): Promise<Outcome> {
   const exec = o.run ?? run;
   const { root, manager } = findProject(o.cwd);
+  if (!o.specs.length && !existsSync(join(root, "package.json")))
+    throw new Error(t("Não há package.json nesta pasta. Entre na pasta de um projeto, ou diga o pacote: npm-guard install <pacote>",
+      "There is no package.json in this folder. Go to a project's folder, or name the package: npm-guard install <package>"));
   const files = [...new Set([o.cwd, root].flatMap((d) => ["package.json", "pnpm-workspace.yaml", ...LOCKFILES].map((f) => resolve(d, f))))];
   const restore = snapshot(files);
   const tmp = mkdtempSync(join(tmpdir(), "npm-guard-"));
@@ -133,8 +151,8 @@ export async function safeInstall(o: SafeInstall): Promise<Outcome> {
   process.once("SIGTERM", stop);
   let keep = false;
   try {
-    // O lockfile de antes, para analisar só o que muda. Sem nenhum, tudo é novo.
-    const old = lockfilesIn(root);
+    // O lockfile de antes, para analisar só o que muda. Sem nenhum, ou instalando o projeto inteiro, tudo é novo.
+    const old = o.specs.length ? lockfilesIn(root) : [];
     const base = old.map((f) => { const copy = join(tmp, f.slice(root.length).replace(/^[\\/]/, "")); writeFileSync(copy, readFileSync(f)); return copy; });
     if (!base.length) { base.push(join(tmp, "package-lock.json")); writeFileSync(base[0], JSON.stringify({ lockfileVersion: 3, packages: {} })); }
 
@@ -143,8 +161,8 @@ export async function safeInstall(o: SafeInstall): Promise<Outcome> {
     const now = lockfilesIn(root);
     if (!now.length) throw new Error(t(`O ${manager} não gravou um lockfile, então não há o que analisar.`, `${manager} wrote no lockfile, so there is nothing to analyze.`));
     const result = await scanLockfile(now, { ...o.scan, baseLock: base });
-    o.show(result);
-    const v = verdict(result);
+    o.show(result, root);
+    const v = verdict(result, o.specs);
     if (v === "error" || v === "blocked") return { status: v, manager };
     if (o.dryRun) return { status: v === "ok" ? "analyzed" : "refused", manager };
     if (v === "attention" && !(await o.confirm())) return { status: "refused", manager };

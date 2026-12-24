@@ -8,10 +8,10 @@ import { baselineLockfile, scanLockfile } from "./scan-lock.js";
 import { addAllow } from "./config.js";
 import { LOCKFILES, lockfilesIn, usedLockfile } from "./lockfile.js";
 import { NotOnNpm, parseSpec } from "./registry.js";
-import { findLookalike } from "./typosquat.js";
-import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
+import { distance, findLookalike } from "./typosquat.js";
+import { c, log, one, parseLevel, printReport, printScan, renderMarkdown, resemblesNote } from "./report.js";
 import { setLang, t } from "./i18n.js";
-import { safeInstall, validSpec } from "./safe-install.js";
+import { mistyped, ownScripts, safeInstall, validSpec } from "./safe-install.js";
 import { createInterface } from "node:readline/promises";
 import { renderSarif } from "./sarif.js";
 import { LEVEL_RANK } from "./types.js";
@@ -92,15 +92,43 @@ const withLockOptions = (cmd: Command) =>
 const lockScanOptions = (o: LockCliOptions) => ({ concurrency: Math.max(1, Number(o.concurrency) || 6), useCache: o.cache, prodOnly: !!o.prod,
   minAgeDays: parseMinAge(o.minAge), osv: o.osv });
 
+/** Progresso só num terminal: num pipe ou arquivo (npm-guard scan | tee log), o "\r" não apaga a linha e ele vira uma linha enorme. */
+function progress(wanted = true) {
+  if (!wanted || process.env.CI || !process.stderr.isTTY) return { onProgress: undefined, clear: () => {} };
+  return { onProgress: (d: number, n: number) => void process.stderr.write(`\r${c.dim(`${t("analisando", "analyzing")} ${d}/${n}`)}   `),
+    clear: () => void process.stderr.write("\r" + " ".repeat(30) + "\r") };
+}
+
+/** As mensagens de erro do commander são só em inglês. */
+const ERRORS_PT: ReadonlyArray<[RegExp, string]> = [
+  [/^error: missing required argument '(.+)'/, "Falta informar: $1"],
+  [/^error: unknown option '(.+)'/, "Opção desconhecida: $1"],
+  [/^error: option '(.+)' argument missing/, "Falta o valor da opção: $1"],
+  [/^error: too many arguments(?: for '(.+)')?.*/, "Argumentos demais para $1 (veja npm-guard $1 --help)"],
+  [/\(Did you mean (one of )?(.+)\?\)/, "(Você quis dizer $2?)"],
+];
+const HEADINGS: Readonly<Record<string, string>> = { "Usage:": "Uso:", "Arguments:": "Argumentos:", "Options:": "Opções:", "Commands:": "Comandos:" };
+
 const program = new Command();
+// Antes de criar os comandos, que herdam isto. Código 1 é "há risco": um erro de uso sai com 2, como os outros.
+program
+  .configureOutput({ outputError: (text, write) => write(t(ERRORS_PT.reduce((m, [re, pt]) => m.replace(re, pt), text), text)) })
+  .configureHelp({ styleTitle: (title) => t(HEADINGS[title] ?? title, title) })
+  .exitOverride((e) => process.exit(e.exitCode ? 2 : 0))
+  .helpOption("-h, --help", t("mostra esta ajuda", "shows this help"))
+  .helpCommand(t("help [comando]", "help [command]"), t("mostra a ajuda de um comando", "shows the help of a command"));
+const COMMANDS = ["check", "install", "scan", "baseline", "allow"];
 // Num programa sem subcomando, `-v` é a versão, como no npm e no node (no `check`, é o --verbose).
 if (/^(--lang[= ]\S+ )?-v( --lang[= ]\S+)?$/.test(process.argv.slice(2).join(" "))) { console.log(version); process.exit(0); }
 program.on("command:*", ([cmd]: string[]) => {
-  console.error(t(`Comando desconhecido: ${cmd}. Os comandos são check, install, scan, baseline e allow (veja npm-guard --help).\nPara analisar um pacote: npm-guard check ${cmd}`,
-    `Unknown command: ${cmd}. The commands are check, install, scan, baseline and allow (see npm-guard --help).\nTo analyze a package: npm-guard check ${cmd}`));
-  process.exit(1);
+  const like = COMMANDS.find((k) => distance(cmd, k, 2) <= (k.length > 5 ? 2 : 1));
+  console.error(t(`Comando desconhecido: ${cmd}. Os comandos são check, install, scan, baseline e allow (veja npm-guard --help).`,
+    `Unknown command: ${cmd}. The commands are check, install, scan, baseline and allow (see npm-guard --help).`));
+  console.error(like ? t(`Você quis dizer npm-guard ${like}?`, `Did you mean npm-guard ${like}?`)
+    : t(`Para analisar um pacote: npm-guard check ${cmd}`, `To analyze a package: npm-guard check ${cmd}`));
+  process.exit(2);
 });
-program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
+program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version, "-V, --version", t("mostra a versão", "shows the version"))
   .option("--lang <pt|en>", t("idioma da saída (padrão: o do sistema)", "output language (default: the system's)"));
 
 program
@@ -146,9 +174,9 @@ program
   });
 
 program
-  .command(t("install <pacote...>", "install <package...>")).aliases(["i", "add"])
-  .description(t("Analisa o pacote e tudo o que ele traz e só então instala, com o npm, pnpm, yarn 2+ ou bun do projeto",
-    "Analyzes the package and everything it brings in, and only then installs it, with the project's npm, pnpm, yarn 2+ or bun"))
+  .command(t("install [pacote...]", "install [package...]")).aliases(["i", "add"])
+  .description(t("Analisa o pacote e tudo o que ele traz e só então instala, com o npm, pnpm, yarn 2+ ou bun do projeto. Sem pacote, analisa e instala o projeto inteiro",
+    "Analyzes the package and everything it brings in, and only then installs it, with the project's npm, pnpm, yarn 2+ or bun. With no package, analyzes and installs the whole project"))
   .option("-D, --save-dev", t("instala como devDependency", "installs as a devDependency"))
   .option("-E, --save-exact", t("grava a versão exata no package.json", "writes the exact version to package.json"))
   .option("--ignore-scripts", t("não roda os scripts de instalação dos pacotes", "does not run the packages' install scripts"))
@@ -164,11 +192,19 @@ program
       process.exit(2);
     }
     const tty = !!process.stdin.isTTY && !!process.stdout.isTTY;
+    const { onProgress, clear } = progress();
     try {
       const r = await safeInstall({
         cwd: process.cwd(), specs, dev: o.saveDev, exact: o.saveExact, ignoreScripts: o.ignoreScripts, dryRun: o.dryRun,
-        scan: { concurrency: 6, useCache: true, prodOnly: false, minAgeDays: parseMinAge(o.minAge), osv: o.osv },
-        show: (result) => printScan(result, 1, "install"),
+        scan: { concurrency: 6, useCache: true, prodOnly: false, minAgeDays: parseMinAge(o.minAge), osv: o.osv, onProgress },
+        show: (result, root) => {
+          clear();
+          printScan(result, 1, "install");
+          for (const m of mistyped(result, specs)) log(`${c.yellow(one(resemblesNote(m)))}\n`);
+          const own = specs.length || o.ignoreScripts ? [] : ownScripts(root);
+          if (own.length) log(`${c.yellow(t("Este projeto roda na instalação os próprios scripts, que não são analisados (--ignore-scripts não os roda):",
+            "This project runs its own scripts on install, which are not analyzed (--ignore-scripts skips them):"))}\n${own.map((x) => `  ${one(x)}`).join("\n")}\n`);
+        },
         confirm: async () => {
           if (o.yes) return true;
           if (!tty) return false;
@@ -190,7 +226,7 @@ program
         console.error(`${c.red(c.bold(t("Risco alto.", "High risk.")))} ${undone} ${t("Se você revisou e confia, aprove a versão com o comando acima e rode de novo.", "If you reviewed it and trust it, approve the version with the command above and run again.")}`);
         process.exitCode = 1;
       } else if (r.status === "refused") {
-        console.error(`${undone}${!tty && !o.yes && !o.dryRun ? ` ${t("Para aceitar o risco médio, use --yes ou aprove a versão com o comando acima.", "To accept medium risk, use --yes or approve the version with the command above.")}` : ""}`);
+        console.error(`${undone}${!tty && !o.yes && !o.dryRun ? ` ${t("Para instalar mesmo assim, use --yes.", "To install anyway, use --yes.")}` : ""}`);
         process.exitCode = 1;
       } else if (r.status === "error") {
         console.error(`${t("Alguns pacotes não puderam ser analisados: rode de novo.", "Some packages could not be analyzed: run again.")} ${undone}`);
@@ -200,6 +236,9 @@ program
         console.error(r.output !== undefined
           ? `${t(`O ${r.manager} não conseguiu resolver a instalação.`, `${r.manager} could not resolve the installation.`)} ${undone}`
           : t(`A análise passou, mas a instalação com o ${r.manager} falhou (veja acima).`, `The analysis passed, but installing with ${r.manager} failed (see above).`));
+        // Defeito do npm 8 a 10 com algumas dependências (o vitest 4, por exemplo): o `npm install` puro quebra igual.
+        if (r.output?.includes("reading 'edgesOut'")) console.error(t("Isto é um defeito do npm 10 e anteriores com este pacote, e acontece também sem o npm-guard. Atualize o npm: npm install -g npm@11",
+          "This is a bug in npm 10 and older with this package, and it also happens without npm-guard. Update npm: npm install -g npm@11"));
         const like = r.output !== undefined && /\b404\b|not found/i.test(r.output) && specs.map((s) => findLookalike(parseSpec(s).name)).find(Boolean);
         if (like) console.error(t(`Você quis dizer ${like}?`, `Did you mean ${like}?`));
         process.exitCode = 2;
@@ -234,15 +273,14 @@ withLockOptions(program.command("scan [lockfile]"))
     const failLevel = o.failOn ? parseLevel(o.failOn) : null;
     if (minLevel < 0) badLevel("--min", o.min, true);
     if (failLevel !== null && failLevel < 1) badLevel("--fail-on", o.failOn!, false);
-    // Só num terminal: num pipe ou arquivo (npm-guard scan | tee log), o "\r" não apaga a linha e o progresso vira uma linha enorme.
-    const showProgress = !o.json && !o.markdown && !process.env.CI && !!process.stderr.isTTY;
+    const { onProgress, clear } = progress(!o.json && !o.markdown);
     try {
       const result = await scanLockfile(files, {
         ...lockScanOptions(o),
         baseLock: base,
-        onProgress: showProgress ? (d, n) => process.stderr.write(`\r${c.dim(`${t("analisando", "analyzing")} ${d}/${n}`)}   `) : undefined,
+        onProgress,
       });
-      if (showProgress) process.stderr.write("\r" + " ".repeat(30) + "\r");
+      clear();
       if (result.prodIgnored) console.error(c.dim(t("Aviso: o yarn.lock não diz o que é devDependency; --prod foi ignorado e tudo foi analisado.",
         "Note: yarn.lock does not record devDependencies; --prod was ignored and everything was analyzed.")));
 
@@ -273,7 +311,9 @@ withLockOptions(program.command("baseline [lockfile]"))
   .action(async (lockfile: string | undefined, o: LockCliOptions) => {
     const files = lockfilesFor(lockfile);
     try {
-      const r = await baselineLockfile(files, lockScanOptions(o));
+      const { onProgress, clear } = progress();
+      const r = await baselineLockfile(files, { ...lockScanOptions(o), onProgress });
+      clear();
       log(`\n${c.bold("npm-guard baseline")}  ${c.dim(r.lockfile)}`);
       console.log(r.accepted.length
         ? t(`${c.green(`${r.accepted.length} versão(ões) aceita(s)`)} em .npm-guard.json (faça commit desse arquivo).`,

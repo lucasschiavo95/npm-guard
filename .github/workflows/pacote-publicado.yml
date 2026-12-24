@@ -129,6 +129,9 @@ jobs:
           cp package.json antes.json && cp package-lock.json antes-lock.json
           if npx -y "$PKG" install ms --min-age 99999; then echo "não bloqueou"; exit 1; fi
           cmp package.json antes.json && cmp package-lock.json antes-lock.json && test ! -e node_modules/ms
+          rm -rf node_modules
+          npx -y "$PKG" install
+          test -e node_modules/is-odd && cmp package-lock.json antes-lock.json
 
       - name: instalação global (bash)
         run: |

@@ -46,6 +46,11 @@ test("pacote antigo ou muito baixado com nome parecido não é typosquat", () =>
   assert.ok(!ids(old).includes("typosquat"));
   const popular = buildReport(base({ weeklyDownloads: 80_000, packument: { ...base().packument, name: "expresss", time: { created: recent() } } }));
   assert.ok(!ids(popular).includes("typosquat"));
+  // Antigo e pouco baixado: não pontua, mas quem digitou o nome é avisado.
+  const rare = buildReport(base({ weeklyDownloads: 300, packument: { ...base().packument, name: "expresss" } }));
+  assert.ok(!ids(rare).includes("typosquat"));
+  assert.equal(rare.resembles, "express");
+  for (const r of [old, popular, buildReport(base({ weeklyDownloads: null, packument: { ...base().packument, name: "expresss" } }))]) assert.equal(r.resembles, undefined);
 });
 
 test("arquivo grande demais para analisar e arquivo opaco de instalação pontuam", () => {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findProject, installCommand, lockCommand, safeInstall, validSpec } from "../dist/safe-install.js";
+import { findProject, installCommand, lockCommand, mistyped, ownScripts, safeInstall, validSpec, verdict } from "../dist/safe-install.js";
 import { installFakeRegistry } from "./_helpers.mjs";
 
 process.env.NPM_GUARD_CACHE_DIR = mkdtempSync(join(tmpdir(), "ng-cache-"));
@@ -52,6 +52,24 @@ test("antes da análise, o comando nunca instala nem roda scripts", () => {
   }
 });
 
+test("sem pacote, o comando é o de instalar o projeto, e os scripts dele são mostrados", async () => {
+  for (const m of ["npm", "pnpm", "yarn", "bun"]) assert.equal(lockCommand(m, [], {})[1], "install", m);
+  const root = folder({ "package.json": { scripts: { postinstall: "node x.js", test: "t", prepare: "husky" } } });
+  assert.deepEqual(ownScripts(root), ["postinstall: node x.js", "prepare: husky"]);
+  assert.deepEqual(ownScripts(folder({ "package.json": {} })), []);
+  await assert.rejects(safeInstall({ cwd: folder(), specs: [], scan: {}, show() {}, confirm: async () => true, run: async () => assert.fail("rodou") }), /Não há package\.json/);
+});
+
+test("nome digitado quase igual ao de um pacote bem mais baixado: pergunta; vindo como dependência de outro, não", () => {
+  const entry = (name, resembles, allowed = false) => ({ dep: { name, version: "1.0.0" }, allowed, report: { name, level: "BAIXO", resembles } });
+  const r = { entries: [entry("expresss", "express"), entry("limpo")], skipped: [] };
+  assert.equal(verdict(r, ["expresss@^1"]), "attention");
+  assert.equal(verdict(r, ["x@npm:expresss@1"]), "attention");
+  assert.equal(verdict(r, ["limpo"]), "ok");
+  assert.deepEqual(mistyped(r, ["expresss"]).map((x) => x.resembles), ["express"]);
+  assert.equal(verdict({ entries: [entry("expresss", "express", true)], skipped: [] }, ["expresss"]), "ok");
+});
+
 /** Um npm de mentira: escreve o lockfile com o pacote pedido e anota os comandos. */
 function project(files) {
   const cwd = folder(files), ran = [];
@@ -93,6 +111,13 @@ test("instala o que passou; recusa e devolve o projeto ao que era no resto", asy
       assert.equal((await p.install(spec, more)).status, status, spec);
       assert.deepEqual(p.state(), files === before ? Object.values(before) : [null, null], `${spec}: o projeto mudou`);
       assert.equal(p.ran.length, 1, `${spec}: instalou`);
+    }
+    // Sem pacote: o que já estava no lockfile também é analisado, e não só o que mudou.
+    for (const [name, status] of [["limpo", "installed"], ["ruim", "blocked"]]) {
+      const lock = JSON.stringify({ lockfileVersion: 3, packages: { "": {}, [`node_modules/${name}`]: { version: "1.0.0", resolved: `https://registry.npmjs.org/${name}/-/${name}-1.0.0.tgz`, integrity: reg.integrity(name, "1.0.0") } } });
+      const cwd = folder({ "package.json": { dependencies: { [name]: "1.0.0" } }, "package-lock.json": lock });
+      const r = await safeInstall({ cwd, specs: [], scan: { concurrency: 1, useCache: false, prodOnly: false, osv: false }, show: () => {}, confirm: async () => false, run: async () => ({ code: 0, output: "" }) });
+      assert.equal(r.status, status, name);
     }
     const yes = project(before);
     assert.equal((await yes.install("medio@1.0.0", { confirm: async () => true })).status, "installed");

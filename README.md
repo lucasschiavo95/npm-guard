@@ -192,16 +192,19 @@ Um ataque pode estar numa dependência da dependência, como no axios em 2026. O
 
 ```bash
 npm-guard install algum-pacote
-npm-guard install -D vitest@4 prettier   # como devDependency, vários de uma vez
+npm-guard install -D typescript prettier   # como devDependency, vários de uma vez
+npm-guard install                          # sem pacote: o projeto inteiro, no lugar do npm install
 ```
 
 Ele usa o gerenciador do projeto (npm, pnpm, yarn 2+ ou bun). Primeiro atualiza só o lockfile, sem rodar nenhum código dos pacotes. Depois da análise:
 
 - **risco baixo:** instala;
-- **risco médio**, ou pacote privado que não dá para comparar com o do npm: pergunta antes; fora de um terminal, não instala;
+- **risco médio**, pacote privado que não dá para comparar com o do npm, ou nome digitado quase igual ao de um pacote bem mais baixado (`expresss`): pergunta antes; fora de um terminal, não instala;
 - **risco alto**, ou pacote de fora do npm: não instala. Se você revisou e confia, aprove com `npm-guard allow` e rode de novo.
 
 Quando não instala, o `package.json` e o lockfile voltam ao que eram.
+
+Sem pacote, ele serve para um projeto que você acabou de clonar: analisa todas as dependências antes de instalar. O código **do próprio projeto** não é analisado, mas os scripts que ele roda na instalação aparecem na tela.
 
 | Opção | O que faz |
 |---|---|
@@ -244,7 +247,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.39
+      - uses: lucasschiavo95/npm-guard@v0.5.40
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -295,7 +298,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.39
+      - uses: lucasschiavo95/npm-guard@v0.5.40
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -318,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.39
+      - uses: lucasschiavo95/npm-guard@v0.5.40
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6

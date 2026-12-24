@@ -74,12 +74,26 @@ test("allow recusa faixa e tag, que não aprovariam nada, e aceita qualquer vers
 
 test("comando desconhecido aponta o check; -v é a versão", () => {
   const r = cli(dir(), "express");
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 2);
   assert.match(r.out, /npm-guard check express/);
   const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   assert.equal(cli(dir(), "-v").out.trim(), version);
   assert.equal(cli(dir(), "-v", "--lang", "en").out.trim(), version);
   assert.equal(cli(dir(), "--lang=en", "-v").out.trim(), version);
+});
+
+test("erro de uso sai com 2, no idioma da pessoa, e um comando quase certo é sugerido", () => {
+  for (const [args, msg] of [[["instal", "express"], /Você quis dizer npm-guard install\?/], [["chek"], /Você quis dizer npm-guard check\?/],
+    [["check"], /^Falta informar: pacote/], [["check", "x", "--jsn"], /^Opção desconhecida: --jsn\n\(Você quis dizer --json\?\)/],
+    [["scan", "-c"], /^Falta o valor da opção/], [["scan", "a", "b"], /^Argumentos demais para scan/], [[], /^Uso: npm-guard/]]) {
+    const r = cli(dir(), ...args);
+    assert.equal(r.status, 2, args.join(" "));
+    assert.match(r.out.trim(), msg);
+  }
+  const en = cli(dir(), "check", "--lang", "en");
+  assert.match(en.out, /missing required argument/);
+  for (const a of ["--help", "help"]) assert.equal(cli(dir(), a).status, 0);
+  assert.doesNotMatch(cli(dir(), "install", "--help").out, /Usage:|Options:|display help/);
 });
 
 test("check de git, URL ou pasta explica em vez de repassar o erro do registry", () => {

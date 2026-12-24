@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.40
+
+Melhorias para quem está chegando, achadas usando o pacote publicado como um usuário novo.
+
+- **`npm-guard install` sem pacote:** analisa todas as dependências do projeto e só então instala, no lugar do `npm install`. Serve para um projeto recém-clonado. Mostra também os scripts que o próprio projeto roda na instalação.
+- **Nome digitado errado:** `npm-guard install expresss` pergunta antes de instalar um pacote pouco baixado com o nome quase igual ao de um popular, mesmo antigo, e o `check` avisa. No `scan` nada muda.
+- O `install` e o `baseline` mostram o progresso da análise, como o `scan`.
+- Erros de uso e títulos da ajuda em português, e um comando quase certo é sugerido (`instal` → `install`). Erro de uso agora sai com código 2, para não se confundir com o 1, que é "há risco".
+- O exemplo do README com o `vitest@4` falhava no npm 10 e anteriores, por um defeito do próprio npm. O exemplo mudou, e o `install` explica quando isso acontece.
+
 ## 0.5.39
 
 Achados testando com os gerenciadores de pacotes mais novos e com malware recente. Atualização recomendada.
