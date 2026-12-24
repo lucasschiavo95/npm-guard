@@ -11,6 +11,10 @@ Correções achadas usando a ferramenta como quem acabou de conhecê-la, com o R
 - `scan` e `baseline` aceitam uma pasta (`npm-guard scan apps/web`; antes, "EISDIR"). Sem lockfile, dizem se há um numa pasta acima ou um `bun.lockb` binário.
 - `npm-guard express` explica que o comando é `npm-guard check express`, e `npm-guard -v` mostra a versão.
 - README: como analisar uma dependência nova, com tudo o que ela traz, **antes** de instalar.
+- **Menos alarme falso em projeto novo**: um projeto Next.js ou NestJS recém-criado já começava com um ALTO, o `napi-postinstall`, que passou a ler o `.npmrc` para achar o registry. Numa dependência nova de pacote estabelecido, com a versão no ar há mais de 30 dias, os comportamentos que ferramentas legítimas também passam a ter valem metade, e o relatório avisa. Atualizações num PR não têm o desconto.
+  - Por que 30 dias: das 1.416 versões comprometidas do acervo da Datadog com data conhecida, 1.412 foram descobertas em até um dia e só uma passou de 14.
+  - No pior caso (as bibliotecas comprometidas do acervo supostas no ar há 31 dias), nenhuma muda de nível.
+  - Em cinco projetos recém-criados (Next.js, NestJS, Vite, Astro e Express), os alertas foram de 4 ALTO e 9 MÉDIO para 2 ALTO e 8 MÉDIO; os 2 ALTO são de versões publicadas há 1 e 24 dias.
 - Medido no CI, com downloads reais: nos 563 pacotes legítimos, nenhum subiu de nível e o `axios` desceu de MÉDIO para BAIXO nos três cenários (base e números do README atualizados).
 
 ## 0.5.34

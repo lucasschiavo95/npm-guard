@@ -9,6 +9,7 @@ Os exemplos de código são ilustrativos e inertos: mostram o padrão que o anal
 **Antes de tudo:**
 - **Um alerta pede revisão, não prova que o pacote é malicioso.** Ferramentas de build, CLIs e bibliotecas nativas fazem coisas parecidas com as de um ataque.
 - **O que mais pesa é a mudança.** Num PR, ou quando há versão anterior para comparar, o npm-guard só pontua o que é **novo**. Um `esbuild` que sempre executou processos não alerta a cada atualização; um pacote de formatação de datas que passa a executar, sim.
+- **O tempo no ar conta.** Numa dependência nova de um pacote estabelecido, numa versão publicada há mais de 30 dias, `child_process`, `network`, `eval`, `code-load`, `sensitive-path`, `env-exfil`, `decode-spawn`, `too-deep` e os `new-…` de processos, rede e arquivos sensíveis valem metade. O relatório avisa quando isso acontece.
 - **Para revisar**, veja o código em `https://www.npmjs.com/package/<nome>?activeTab=code` e compare as versões. O arquivo e a linha de cada achado aparecem na saída do terminal e no `--json`.
 - **Depois de revisar**, aprove com `npm-guard allow pacote@versão` e faça commit do `.npm-guard.json`. A aprovação vale só para aquela versão.
 

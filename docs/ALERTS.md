@@ -9,6 +9,7 @@ The code examples are illustrative and inert: they show the pattern the analyzer
 **First things first:**
 - **An alert asks for review; it does not prove the package is malicious.** Build tools, CLIs and native libraries do things that look like an attack.
 - **Change matters most.** In a PR, or whenever there is a previous version to compare with, npm-guard only scores what is **new**. An `esbuild` that has always spawned processes does not alert on every update; a date-formatting package that starts spawning does.
+- **Time live counts.** For a new dependency on an established package, at a version published more than 30 days ago, `child_process`, `network`, `eval`, `code-load`, `sensitive-path`, `env-exfil`, `decode-spawn`, `too-deep` and the `new-…` signals for processes, network and sensitive files count half. The report says so when it happens.
 - **To review**, look at the code at `https://www.npmjs.com/package/<name>?activeTab=code` and compare versions. The file and line of each finding are in the terminal output and in `--json`.
 - **After reviewing**, approve with `npm-guard allow package@version` and commit `.npm-guard.json`. The approval only covers that version.
 

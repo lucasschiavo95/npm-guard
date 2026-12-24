@@ -39,6 +39,8 @@ export interface Report {
   comparedWith?: string;
   /** true quando a comparação é de uma dependência NOVA com uma versão estabelecida do próprio pacote. */
   establishedRef?: boolean;
+  /** Dias no ar, quando a idade da versão reduziu à metade os pontos de comportamento (ver `settle` em score.ts). */
+  settledDays?: number;
   /**
    * true quando os arquivos que a instalação carrega (o do script e os que ele importa) leem credenciais ou
    * carteiras e usam rede, e a versão comparada não fazia isso. Não pontua (os sinais de cada parte já pontuam): impede o `baseline` de aceitar sozinho.

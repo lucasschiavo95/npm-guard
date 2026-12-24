@@ -513,11 +513,31 @@ function formatAge(hours: number): string {
   return t(`${d} dias`, `${d} days`);
 }
 
+/** Dias no ar a partir dos quais uma versão de um pacote estabelecido conta como assentada (ver `settle`). */
+export const SETTLED_DAYS = 30;
+/**
+ * O que ferramentas legítimas também passam a fazer: vale metade numa versão assentada. O que quase só ataque faz
+ * (script de instalação novo, domínio novo, código escondido, senhas, carteiras…) continua valendo tudo.
+ */
+const SETTLES = new Set(["child_process", "network", "eval", "code-load", "sensitive-path", "env-exfil", "decode-spawn", "too-deep",
+  "new-child_process", "new-network", "new-sensitive-path"]);
+
+/**
+ * Dependência nova de um pacote estabelecido, numa versão no ar há mais de 30 dias. De 1.416 versões comprometidas do
+ * acervo da Datadog, 1.412 foram descobertas em até um dia e uma só passou de 14: um comportamento novo que milhares de
+ * projetos instalam há semanas é quase sempre uma função nova. Sem isso, um projeto Next.js recém-criado já começava
+ * com um ALTO (o napi-postinstall, que passou a ler o .npmrc para achar o registry). Reduz, e não apaga: vários sinais
+ * juntos, como os de um ataque, continuam dando ALTO. Parte sempre do peso cheio: aplicar duas vezes dá o mesmo.
+ */
+const settle = (signals: Signal[]): Signal[] =>
+  signals.map((s) => (SETTLES.has(s.id) ? { ...s, points: Math.floor(signalPoints(s.id)! / 2) } : s));
+
 /**
  * Idade da versão, calculada na hora (o relatório fica até 7 dias no cache: a idade guardada nele envelhece).
  * Quase toda versão maliciosa (chalk/debug, nx, Shai-Hulud) é descoberta e removida em horas ou poucos dias:
  * - até 72 h, `recent-release` (20 pontos) só soma com os outros sinais;
- * - com `minAgeDays` (a quarentena), uma versão mais nova que isso é ALTO sozinha (`release-quarantine`).
+ * - com `minAgeDays` (a quarentena), uma versão mais nova que isso é ALTO sozinha (`release-quarantine`);
+ * - numa dependência nova de pacote estabelecido, 30 dias no ar reduzem os pontos de comportamento (`settle`).
  */
 export function withReleaseAge(r: Report, o: { minAgeDays?: number; now?: number } = {}): Report {
   const base = r.signals.filter((s) => !AGE_SIGNALS.has(s.id));
@@ -527,6 +547,9 @@ export function withReleaseAge(r: Report, o: { minAgeDays?: number; now?: number
     const hours = Math.max(0, ((o.now ?? Date.now()) - at) / 3_600_000);
     if (o.minAgeDays && hours < o.minAgeDays * 24) extra.push(signal("release-quarantine", formatAge(hours), o.minAgeDays));
     else if (hours < RECENT_RELEASE_HOURS) extra.push(signal("recent-release", formatAge(hours)));
+    // Instalação que lê credenciais e usa rede é o próprio ataque: não conta com o benefício do tempo.
+    else if (r.establishedRef && !r.installSteals && hours >= SETTLED_DAYS * 24 && base.some((s) => SETTLES.has(s.id)))
+      return { ...withSignals(r, settle(base)), settledDays: Math.floor(hours / 24) };
   }
   if (!extra.length && base.length === r.signals.length) return r;
   return withSignals(r, [...base, ...extra]);
