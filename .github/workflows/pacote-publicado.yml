@@ -116,6 +116,18 @@ jobs:
           npx -y "$PKG" scan pnpm-lock.yaml --json > pnpm.json
           node -e "const j=JSON.parse(require('fs').readFileSync('pnpm.json','utf8'));console.log('pnpm:',j.format,j.entries.length,'analisados');if(j.format!=='pnpm'||!j.entries.length)process.exit(1)"
 
+      # O install com o npm de verdade: instala o que passa, com uma faixa que o cmd.exe do Windows interpretaria
+      # sem aspas, e com risco alto (aqui, pela quarentena) devolve o projeto ao que era.
+      - name: npm-guard install
+        run: |
+          mkdir "$RUNNER_TEMP/novo" && cd "$RUNNER_TEMP/novo"
+          echo '{"name":"novo","version":"1.0.0"}' > package.json
+          npx -y "$PKG" install "is-odd@>=3.0.0 <4.0.0" is-number@^6.0.0
+          node -e "for (const n of ['is-odd','is-number']) console.log(n, require('./node_modules/' + n + '/package.json').version)"
+          cp package.json antes.json && cp package-lock.json antes-lock.json
+          if npx -y "$PKG" install ms --min-age 99999; then echo "não bloqueou"; exit 1; fi
+          cmp package.json antes.json && cmp package-lock.json antes-lock.json && test ! -e node_modules/ms
+
       - name: instalação global (bash)
         run: |
           npm install -g "$PKG"

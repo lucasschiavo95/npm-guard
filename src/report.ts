@@ -104,10 +104,10 @@ const patchNote = (r: ScanResult, quote: (s: string) => string): string => {
 /** Fora do modo --base, nada analisado e algo pulado: um "tudo certo" ali seria falso (ex.: lockfile de registry próprio). */
 const nothingAnalyzed = (r: ScanResult) => !r.baseMode && r.entries.length === 0 && r.skipped.length > 0;
 
-export function printScan(r: ScanResult, minLevel: number): void {
+export function printScan(r: ScanResult, minLevel: number, title = "scan"): void {
   const { errors, cached, allowed, metaOnly, shown, injected } = summarize(r, minLevel);
 
-  log(`\n${c.bold("npm-guard scan")}  ${c.dim((r.lockfiles ?? [r.lockfile]).join(" + "))}`);
+  log(`\n${c.bold(`npm-guard ${title}`)}  ${c.dim((r.lockfiles ?? [r.lockfile]).join(" + "))}`);
   const parts = r.baseMode
     ? [t(`${changedCount(r)} novo(s) ou alterado(s) de ${r.totalInLock}`, `${changedCount(r)} new or changed of ${r.totalInLock}`), t(`${cached} do cache`, `${cached} from cache`)]
     : [t(`${r.entries.length} pacotes`, `${r.entries.length} packages`), t(`${cached} do cache`, `${cached} from cache`)];

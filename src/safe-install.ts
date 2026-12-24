@@ -1,0 +1,160 @@
+// `npm-guard install <pacote>`: o gerenciador do projeto só atualiza o lockfile, o npm-guard analisa o que ele trouxe
+// (o pacote e as dependências dele) e só então a instalação acontece. Recusado, os arquivos voltam ao que eram.
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { lockfilesIn, LOCKFILES } from "./lockfile.js";
+import { scanLockfile, type LockScanOptions, type ScanResult } from "./scan-lock.js";
+import { LEVEL_RANK } from "./types.js";
+import { t } from "./i18n.js";
+
+export type Manager = "npm" | "pnpm" | "yarn" | "bun";
+export interface InstallFlags { dev?: boolean; exact?: boolean; ignoreScripts?: boolean }
+
+/** Pasta do lockfile e o gerenciador que o usa. */
+export interface Project { root: string; manager: Manager }
+
+const MANAGER_OF: Record<string, Manager> = { "npm-shrinkwrap.json": "npm", "package-lock.json": "npm", "pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "bun.lock": "bun" };
+const readJson = (file: string): Record<string, unknown> | null => { try { return JSON.parse(readFileSync(file, "utf8").replace(/^\ufeff/, "")); } catch { return null; } };
+
+/**
+ * O pacote a instalar, só do registry npm e só com os caracteres de um nome e de uma faixa de versões. No Windows o
+ * gerenciador é um `.cmd` e passa pelo cmd.exe: `%` e aspas poderiam virar outro comando.
+ */
+const SPEC = /^(@[\w.~-]+\/)?[\w.~][\w.~-]*(@(npm:(@[\w.~-]+\/)?[\w.~][\w.~-]*@?)?[\w.^~<>=|* +-]*)?$/;
+export const validSpec = (spec: string): boolean => SPEC.test(spec);
+
+export function findProject(cwd: string): Project {
+  // Num workspace, o lockfile fica na raiz. Uma pasta acima que não é um workspace é outro projeto.
+  let root = resolve(cwd);
+  for (let up = root; ; up = dirname(up)) {
+    const isRoot = up === root || existsSync(join(up, "pnpm-workspace.yaml")) || !!readJson(join(up, "package.json"))?.workspaces;
+    if (isRoot && (lockfilesIn(up).length || existsSync(join(up, "bun.lockb")))) { root = up; break; }
+    if (dirname(up) === up) break;
+  }
+  const declared = /^(npm|pnpm|yarn|bun)@/.exec(String(readJson(join(root, "package.json"))?.packageManager ?? ""))?.[1] as Manager | undefined;
+  const found = [...new Set(lockfilesIn(root).map((f) => MANAGER_OF[f.slice(dirname(f).length).replace(/^[\\/]/, "")]))];
+  if (!found.length && existsSync(join(root, "bun.lockb")))
+    throw new Error(t("Há um bun.lockb (binário), que não é suportado. Gere o bun.lock em texto com: bun install --save-text-lockfile",
+      "There is a bun.lockb (binary), which is not supported. Generate the text bun.lock with: bun install --save-text-lockfile"));
+  if (found.length > 1 && !(declared && found.includes(declared)))
+    throw new Error(t(`Há lockfiles de mais de um gerenciador (${found.join(", ")}). Diga qual usar no "packageManager" do package.json.`,
+      `There are lockfiles from more than one package manager (${found.join(", ")}). Say which one to use in package.json's "packageManager".`));
+  const manager = found.length > 1 ? declared! : found[0] ?? declared ?? "npm";
+  if (manager === "yarn" && !(existsSync(join(root, "yarn.lock")) && /^__metadata:/m.test(readFileSync(join(root, "yarn.lock"), "utf8"))))
+    throw new Error(t("O yarn 1 não sabe atualizar o yarn.lock sem instalar, então não dá para analisar antes. Use: npm-guard check <pacote>",
+      "Yarn 1 cannot update yarn.lock without installing, so there is no way to analyze first. Use: npm-guard check <package>"));
+  return { root, manager };
+}
+
+/** O comando que só atualiza o package.json e o lockfile, sem instalar nem executar nada. */
+export function lockCommand(m: Manager, specs: readonly string[], f: InstallFlags): string[] {
+  const flags = [...(f.dev ? [m === "bun" ? "--dev" : "-D"] : []), ...(f.exact ? [m === "bun" ? "--exact" : "-E"] : [])];
+  if (m === "npm") return ["npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...flags, ...specs];
+  if (m === "yarn") return ["yarn", "add", "--mode=update-lockfile", ...flags, ...specs];
+  return [m, "add", "--lockfile-only", "--ignore-scripts", ...flags, ...specs];
+}
+/** O comando que instala o que está no lockfile, que é o que foi analisado. */
+export function installCommand(m: Manager, f: InstallFlags): string[] {
+  const skip = f.ignoreScripts ? [m === "yarn" ? "--mode=skip-build" : "--ignore-scripts"] : [];
+  if (m === "npm") return ["npm", "install", "--no-audit", "--no-fund", ...skip]; // o `npm ci` apagaria o node_modules inteiro
+  return [m, "install", m === "yarn" ? "--immutable" : "--frozen-lockfile", ...skip];
+}
+
+export interface Ran { code: number; output: string }
+export type Run = (argv: string[], cwd: string, show: boolean) => Promise<Ran>;
+
+/** O gerenciador em execução, para o Ctrl+C esperar que ele pare antes de devolver os arquivos. */
+let running: ChildProcess | undefined;
+/** Roda o gerenciador. No Windows ele é um `.cmd`, que só o cmd.exe executa: cada argumento vai entre aspas. */
+export const run: Run = (argv, cwd, show) => new Promise((done, fail) => {
+  const win = process.platform === "win32";
+  const stdio = show ? "inherit" as const : ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"];
+  const child = win ? spawn([argv[0], ...argv.slice(1).map((a) => `"${a}"`)].join(" "), { cwd, stdio, shell: true }) : spawn(argv[0], argv.slice(1), { cwd, stdio });
+  running = child;
+  let output = "";
+  child.stdout?.on("data", (d) => { output += d; });
+  child.stderr?.on("data", (d) => { output += d; });
+  child.on("error", (e: NodeJS.ErrnoException) => fail(e.code === "ENOENT" ? new Error(t(`O ${argv[0]} não está instalado (ou não está no PATH).`, `${argv[0]} is not installed (or not on the PATH).`)) : e));
+  child.on("close", (code) => { running = undefined; done({ code: code ?? 1, output }); });
+});
+
+/** Guarda o conteúdo dos arquivos que o gerenciador pode mudar e devolve a função que os põe como estavam. */
+function snapshot(files: readonly string[]): () => void {
+  const before = files.map((f) => [f, existsSync(f) ? readFileSync(f) : null] as const);
+  return () => {
+    for (const [f, data] of before) {
+      if (data) { if (!existsSync(f) || !readFileSync(f).equals(data)) writeFileSync(f, data); }
+      else rmSync(f, { force: true });
+    }
+  };
+}
+
+export type Verdict = "ok" | "attention" | "blocked" | "error";
+/** ALTO e pacote de fora do npm bloqueiam; MÉDIO pede uma decisão; o que não pôde ser analisado não passa em silêncio. */
+export function verdict(r: ScanResult): Verdict {
+  const worst = Math.max(0, ...r.entries.filter((e) => e.report && !e.allowed).map((e) => LEVEL_RANK[e.report!.level]));
+  if (worst >= LEVEL_RANK.ALTO || r.newUnanalyzed?.length) return "blocked";
+  if (r.entries.some((e) => e.error)) return "error";
+  // Pacote de um registry privado: não há como comparar com o do npm, e quem conhece é quem está instalando.
+  return worst >= LEVEL_RANK["MÉDIO"] || r.skipped.some((s) => s.source !== undefined) ? "attention" : "ok";
+}
+
+export interface SafeInstall extends InstallFlags {
+  cwd: string;
+  specs: readonly string[];
+  scan: Omit<LockScanOptions, "baseLock">;
+  /** Só analisa: devolve o projeto ao que era e não instala. */
+  dryRun?: boolean;
+  /** Mostra o resultado da análise. */
+  show: (r: ScanResult) => void;
+  /** Só com risco médio ou pacote privado: instala mesmo assim? */
+  confirm: () => Promise<boolean>;
+  run?: Run;
+}
+export type Outcome = { status: "installed" | "analyzed" | "refused" | "blocked" | "error" | "failed"; manager: Manager; output?: string; code?: number };
+
+export async function safeInstall(o: SafeInstall): Promise<Outcome> {
+  const exec = o.run ?? run;
+  const { root, manager } = findProject(o.cwd);
+  const files = [...new Set([o.cwd, root].flatMap((d) => ["package.json", "pnpm-workspace.yaml", ...LOCKFILES].map((f) => resolve(d, f))))];
+  const restore = snapshot(files);
+  const tmp = mkdtempSync(join(tmpdir(), "npm-guard-"));
+  // Ctrl+C no meio da análise também devolve o projeto ao que era.
+  const stop = () => {
+    const end = () => { restore(); rmSync(tmp, { recursive: true, force: true }); process.exit(130); };
+    if (!running) return end();
+    running.once("close", end); // parado depois de restaurar, ele gravaria por cima
+    running.kill();
+    setTimeout(end, 3000);
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  let keep = false;
+  try {
+    // O lockfile de antes, para analisar só o que muda. Sem nenhum, tudo é novo.
+    const old = lockfilesIn(root);
+    const base = old.map((f) => { const copy = join(tmp, f.slice(root.length).replace(/^[\\/]/, "")); writeFileSync(copy, readFileSync(f)); return copy; });
+    if (!base.length) { base.push(join(tmp, "package-lock.json")); writeFileSync(base[0], JSON.stringify({ lockfileVersion: 3, packages: {} })); }
+
+    const lock = await exec(lockCommand(manager, o.specs, o), o.cwd, false);
+    if (lock.code) return { status: "failed", manager, output: lock.output, code: lock.code };
+    const now = lockfilesIn(root);
+    if (!now.length) throw new Error(t(`O ${manager} não gravou um lockfile, então não há o que analisar.`, `${manager} wrote no lockfile, so there is nothing to analyze.`));
+    const result = await scanLockfile(now, { ...o.scan, baseLock: base });
+    o.show(result);
+    const v = verdict(result);
+    if (v === "error" || v === "blocked") return { status: v, manager };
+    if (o.dryRun) return { status: v === "ok" ? "analyzed" : "refused", manager };
+    if (v === "attention" && !(await o.confirm())) return { status: "refused", manager };
+    keep = true;
+  } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+    if (!keep) restore();
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  const done = await exec(installCommand(manager, o), o.cwd, true);
+  return done.code ? { status: "failed", manager, code: done.code } : { status: "installed", manager };
+}

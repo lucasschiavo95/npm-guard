@@ -186,17 +186,32 @@ npm-guard check algum-pacote --diff # compara com a versão anterior
 
 O `check` olha só o pacote pedido, não as dependências que ele traz.
 
-### Antes de instalar uma dependência nova
+### Instalar uma dependência nova com segurança
 
-Um ataque pode estar numa dependência da dependência, como no axios em 2026. Para analisar tudo o que a instalação traria, sem instalar nem executar nada:
+Um ataque pode estar numa dependência da dependência, como no axios em 2026. O `install` analisa o pacote **e tudo o que ele traz**, e só então instala:
 
 ```bash
-npm install algum-pacote --package-lock-only --ignore-scripts   # só atualiza o package.json e o lockfile
-npm-guard scan                                                  # analisa o pacote e tudo o que ele traz
-npm ci                                                          # se estiver tudo certo, instala
+npm-guard install algum-pacote
+npm-guard install -D vitest@4 prettier   # como devDependency, vários de uma vez
 ```
 
-Desistiu? `git checkout package.json package-lock.json`. No pnpm, o primeiro comando é `pnpm add algum-pacote --lockfile-only`; no Bun, `bun add algum-pacote --lockfile-only`.
+Ele usa o gerenciador do projeto (npm, pnpm, yarn 2+ ou bun). Primeiro atualiza só o lockfile, sem rodar nenhum código dos pacotes. Depois da análise:
+
+- **risco baixo:** instala;
+- **risco médio**, ou pacote privado que não dá para comparar com o do npm: pergunta antes; fora de um terminal, não instala;
+- **risco alto**, ou pacote de fora do npm: não instala. Se você revisou e confia, aprove com `npm-guard allow` e rode de novo.
+
+Quando não instala, o `package.json` e o lockfile voltam ao que eram.
+
+| Opção | O que faz |
+|---|---|
+| `-D`, `-E` | Como no npm: `devDependency` e versão exata |
+| `--dry-run` | Só analisa, sem instalar nem mudar o projeto |
+| `--ignore-scripts` | Instala sem rodar os scripts de instalação dos pacotes |
+| `-y`, `--yes` | Aceita risco médio sem perguntar (risco alto nunca é aceito) |
+| `--min-age <dias>`, `--no-osv` | Como no `scan` |
+
+O yarn 1 não sabe atualizar o lockfile sem instalar: nele, use o `check`.
 
 ## GitHub Action
 
@@ -494,6 +509,7 @@ src/
   cli.ts            comandos e flags (commander)
   scan.ts           um pacote: metadados → tarball → análise → pontuação
   install.ts        o que a instalação executa: scripts, binding.gyp, dependências embutidas
+  safe-install.ts   comando install: atualiza só o lockfile, analisa e então instala
   scan-lock.ts      lockfile inteiro: paralelismo, cache, diff, allowlist, baseline
   lockfile.ts       leitor de package-lock.json, pnpm-lock.yaml, yarn.lock e bun.lock
   lock-format.ts    leitor estrito do formato do pnpm-lock.yaml e do yarn.lock

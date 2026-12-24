@@ -11,6 +11,8 @@ import { NotOnNpm, parseSpec } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
 import { c, log, one, parseLevel, printReport, printScan, renderMarkdown } from "./report.js";
 import { setLang, t } from "./i18n.js";
+import { safeInstall, validSpec } from "./safe-install.js";
+import { createInterface } from "node:readline/promises";
 import { renderSarif } from "./sarif.js";
 import { LEVEL_RANK } from "./types.js";
 import { withKnownMalware, withReleaseAge } from "./score.js";
@@ -94,8 +96,8 @@ const program = new Command();
 // Num programa sem subcomando, `-v` é a versão, como no npm e no node (no `check`, é o --verbose).
 if (/^(--lang[= ]\S+ )?-v( --lang[= ]\S+)?$/.test(process.argv.slice(2).join(" "))) { console.log(version); process.exit(0); }
 program.on("command:*", ([cmd]: string[]) => {
-  console.error(t(`Comando desconhecido: ${cmd}. Os comandos são check, scan, baseline e allow (veja npm-guard --help).\nPara analisar um pacote: npm-guard check ${cmd}`,
-    `Unknown command: ${cmd}. The commands are check, scan, baseline and allow (see npm-guard --help).\nTo analyze a package: npm-guard check ${cmd}`));
+  console.error(t(`Comando desconhecido: ${cmd}. Os comandos são check, install, scan, baseline e allow (veja npm-guard --help).\nPara analisar um pacote: npm-guard check ${cmd}`,
+    `Unknown command: ${cmd}. The commands are check, install, scan, baseline and allow (see npm-guard --help).\nTo analyze a package: npm-guard check ${cmd}`));
   process.exit(1);
 });
 program.name("npm-guard").description(t("Analisa pacotes npm em busca de sinais de malware", "Analyzes npm packages for signs of malware")).version(version)
@@ -141,6 +143,71 @@ program
     }
     if (o.json) console.log(JSON.stringify(reports, null, 2));
     if (o.failOn && worst >= parseLevel(o.failOn)) process.exitCode = 1;
+  });
+
+program
+  .command(t("install <pacote...>", "install <package...>")).aliases(["i", "add"])
+  .description(t("Analisa o pacote e tudo o que ele traz e só então instala, com o npm, pnpm, yarn 2+ ou bun do projeto",
+    "Analyzes the package and everything it brings in, and only then installs it, with the project's npm, pnpm, yarn 2+ or bun"))
+  .option("-D, --save-dev", t("instala como devDependency", "installs as a devDependency"))
+  .option("-E, --save-exact", t("grava a versão exata no package.json", "writes the exact version to package.json"))
+  .option("--ignore-scripts", t("não roda os scripts de instalação dos pacotes", "does not run the packages' install scripts"))
+  .option("--dry-run", t("só analisa: não instala nem muda o projeto", "only analyzes: installs nothing and leaves the project unchanged"))
+  .option("-y, --yes", t("aceita risco médio sem perguntar (risco alto nunca é aceito)", "accepts medium risk without asking (high risk is never accepted)"))
+  .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP())
+  .option("--no-osv", OSV_HELP())
+  .action(async (specs: string[], o: { saveDev?: boolean; saveExact?: boolean; ignoreScripts?: boolean; dryRun?: boolean; yes?: boolean; minAge?: string; osv: boolean }) => {
+    const bad = specs.find((s) => !validSpec(s));
+    if (bad !== undefined) {
+      console.error(t(`"${one(bad)}": só pacotes do registry npm podem ser analisados (ex.: express ou express@4.18.2).`,
+        `"${one(bad)}": only packages from the npm registry can be analyzed (e.g. express or express@4.18.2).`));
+      process.exit(2);
+    }
+    const tty = !!process.stdin.isTTY && !!process.stdout.isTTY;
+    try {
+      const r = await safeInstall({
+        cwd: process.cwd(), specs, dev: o.saveDev, exact: o.saveExact, ignoreScripts: o.ignoreScripts, dryRun: o.dryRun,
+        scan: { concurrency: 6, useCache: true, prodOnly: false, minAgeDays: parseMinAge(o.minAge), osv: o.osv },
+        show: (result) => printScan(result, 1, "install"),
+        confirm: async () => {
+          if (o.yes) return true;
+          if (!tty) return false;
+          const ask = createInterface({ input: process.stdin, output: process.stdout });
+          // Ctrl+C ou Ctrl+D na pergunta é um não.
+          const answer = await new Promise<string>((done) => {
+            ask.on("SIGINT", () => done(""));
+            ask.on("close", () => done(""));
+            void ask.question(t("Instalar mesmo assim? [s/N] ", "Install anyway? [y/N] ")).then(done, () => done(""));
+          });
+          ask.close();
+          return /^(s|sim|y|yes)$/i.test(answer.trim());
+        },
+      });
+      const undone = t("Nada foi instalado, e o projeto continua como estava.", "Nothing was installed, and the project is unchanged.");
+      if (r.status === "installed") console.log(c.green(t("Analisado e instalado.", "Analyzed and installed.")));
+      else if (r.status === "analyzed") console.log(undone);
+      else if (r.status === "blocked") {
+        console.error(`${c.red(c.bold(t("Risco alto.", "High risk.")))} ${undone} ${t("Se você revisou e confia, aprove a versão com o comando acima e rode de novo.", "If you reviewed it and trust it, approve the version with the command above and run again.")}`);
+        process.exitCode = 1;
+      } else if (r.status === "refused") {
+        console.error(`${undone}${!tty && !o.yes && !o.dryRun ? ` ${t("Para aceitar o risco médio, use --yes ou aprove a versão com o comando acima.", "To accept medium risk, use --yes or approve the version with the command above.")}` : ""}`);
+        process.exitCode = 1;
+      } else if (r.status === "error") {
+        console.error(`${t("Alguns pacotes não puderam ser analisados: rode de novo.", "Some packages could not be analyzed: run again.")} ${undone}`);
+        process.exitCode = 2;
+      } else {
+        if (r.output) console.error(r.output.trimEnd());
+        console.error(r.output !== undefined
+          ? `${t(`O ${r.manager} não conseguiu resolver a instalação.`, `${r.manager} could not resolve the installation.`)} ${undone}`
+          : t(`A análise passou, mas a instalação com o ${r.manager} falhou (veja acima).`, `The analysis passed, but installing with ${r.manager} failed (see above).`));
+        const like = r.output !== undefined && /\b404\b|not found/i.test(r.output) && specs.map((s) => findLookalike(parseSpec(s).name)).find(Boolean);
+        if (like) console.error(t(`Você quis dizer ${like}?`, `Did you mean ${like}?`));
+        process.exitCode = 2;
+      }
+    } catch (e) {
+      console.error(`${t("Erro", "Error")}: ${(e as Error).message}`);
+      process.exitCode = 2;
+    }
   });
 
 withLockOptions(program.command("scan [lockfile]"))

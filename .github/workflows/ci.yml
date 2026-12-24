@@ -45,6 +45,18 @@ jobs:
       # Ponta a ponta contra o registry de verdade: as dependências do próprio npm-guard, no sistema de cada máquina.
       - name: Scan real do próprio lockfile
         run: node dist/cli.js scan package-lock.json --all
+      # O install com o npm de verdade: instala o que passa, com uma faixa que o cmd.exe do Windows interpretaria
+      # sem aspas, e com risco alto (aqui, pela quarentena) devolve o projeto ao que era.
+      - name: npm-guard install
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/novo" && cd "$RUNNER_TEMP/novo"
+          echo '{"name":"novo","version":"1.0.0"}' > package.json
+          node "$GITHUB_WORKSPACE/dist/cli.js" install "is-odd@>=3.0.0 <4.0.0" is-number@^6.0.0
+          node -e "for (const n of ['is-odd','is-number']) console.log(n, require('./node_modules/' + n + '/package.json').version)"
+          cp package.json antes.json && cp package-lock.json antes-lock.json
+          if node "$GITHUB_WORKSPACE/dist/cli.js" install ms --min-age 99999; then echo "não bloqueou"; exit 1; fi
+          cmp package.json antes.json && cmp package-lock.json antes-lock.json && test ! -e node_modules/ms
       # A base de malware conhecido de verdade: o ansi-regex 6.2.1 (comprometido em setembro de 2025) tem de aparecer.
       - name: Consulta real ao OSV
         shell: bash

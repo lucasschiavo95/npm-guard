@@ -19,12 +19,12 @@ test("o próprio npm-guard não cita carteiras, serviços de coleta nem backdoor
   assert.deepEqual(hits, []);
 });
 
-test("o próprio npm-guard, sem histórico de publicação, fica em BAIXO pelo código", () => {
+test("o próprio npm-guard só recebe os sinais do que ele faz mesmo: usa a rede e, no install, executa o npm", () => {
   const version = pkg.version;
   const meta = { version, repository: pkg.repository, scripts: pkg.scripts, dist: { tarball: "x" } };
   const r = buildReport({
     packument: { name: pkg.name, "dist-tags": { latest: version }, versions: { [version]: meta }, time: { created: "2020-01-01T00:00:00.000Z", [version]: "2020-01-01T00:00:00.000Z" } },
     version, meta, weeklyDownloads: 1_000_000, findings, filesScanned: files.length, integrityOk: null,
   });
-  assert.equal(r.level, "BAIXO", r.signals.map((s) => `${s.id} (${s.points})`).join(", "));
+  assert.deepEqual(r.signals.map((s) => s.id).sort(), ["child_process", "network"]);
 });

@@ -4,6 +4,8 @@
 
 Achados testando com os gerenciadores de pacotes mais novos e com malware recente. Atualização recomendada.
 
+**Comando novo: `npm-guard install <pacote>`.** Atualiza só o lockfile, analisa o pacote e tudo o que ele traz, e só então instala, com o npm, pnpm, yarn 2+ ou bun do projeto. Com risco médio, pergunta; com risco alto, não instala e devolve o projeto ao que era. Com `--dry-run`, só analisa.
+
 **Lockfiles:**
 
 - **Lê o formato novo do `pnpm-lock.yaml` (v13)**, que o pnpm 12 grava com `lockfile.format: v13`. Antes dava erro, com uma mensagem confusa. Num projeto de 619 pacotes, o resultado é idêntico ao do formato v9, inclusive na separação entre produção e desenvolvimento.

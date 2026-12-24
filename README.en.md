@@ -184,17 +184,32 @@ npm-guard check some-package --diff # compare with the previous version
 
 `check` looks only at the package you ask for, not at the dependencies it brings.
 
-### Before installing a new dependency
+### Installing a new dependency safely
 
-An attack can be in a dependency of the dependency, as with axios in 2026. To analyze everything the install would bring, without installing or running anything:
+An attack can be in a dependency of the dependency, as with axios in 2026. `install` analyzes the package **and everything it brings in**, and only then installs it:
 
 ```bash
-npm install some-package --package-lock-only --ignore-scripts   # only updates package.json and the lockfile
-npm-guard scan                                                  # analyzes the package and everything it brings
-npm ci                                                          # if all is well, install
+npm-guard install some-package
+npm-guard install -D vitest@4 prettier   # as a devDependency, several at once
 ```
 
-Changed your mind? `git checkout package.json package-lock.json`. With pnpm, the first command is `pnpm add some-package --lockfile-only`; with Bun, `bun add some-package --lockfile-only`.
+It uses the project's package manager (npm, pnpm, yarn 2+ or bun). First it updates only the lockfile, without running any package code. After the analysis:
+
+- **low risk:** installs;
+- **medium risk**, or a private package that cannot be compared with npm's: asks first; outside a terminal, does not install;
+- **high risk**, or a package from outside npm: does not install. If you reviewed it and trust it, approve it with `npm-guard allow` and run again.
+
+When it does not install, `package.json` and the lockfile go back to what they were.
+
+| Option | What it does |
+|---|---|
+| `-D`, `-E` | As in npm: `devDependency` and exact version |
+| `--dry-run` | Only analyzes, without installing or changing the project |
+| `--ignore-scripts` | Installs without running the packages' install scripts |
+| `-y`, `--yes` | Accepts medium risk without asking (high risk is never accepted) |
+| `--min-age <days>`, `--no-osv` | As in `scan` |
+
+Yarn 1 cannot update the lockfile without installing: there, use `check`.
 
 ## GitHub Action
 
@@ -491,6 +506,7 @@ src/
   cli.ts            commands and flags (commander)
   scan.ts           one package: metadata → tarball → analysis → score
   install.ts        what installing runs: scripts, binding.gyp, bundled dependencies
+  safe-install.ts   the install command: updates only the lockfile, analyzes, then installs
   scan-lock.ts      whole lockfile: parallelism, cache, diff, allowlist, baseline
   lockfile.ts       package-lock.json, pnpm-lock.yaml, yarn.lock and bun.lock reader
   lock-format.ts    strict reader for the pnpm-lock.yaml and yarn.lock format
