@@ -54,6 +54,8 @@ export interface ScanResult {
    * clássico de injetar código por um PR que só mexe no lockfile, então elas contam como risco alto.
    */
   newUnanalyzed?: SkippedDep[];
+  /** Dependências que recebem um patch do repositório na instalação: o código instalado não é só o analisado. No modo --base, só as novas ou com outro patch. */
+  patched?: string[];
   /** Consulta à base de malware conhecido do OSV: feita, falhou (sem rede, fora do ar) ou desligada (`--no-osv`). */
   osv: "ok" | "falhou" | "desligado";
 }
@@ -267,8 +269,10 @@ export async function scanLockfile(lockPaths: string | readonly string[], opts: 
   analyzed.sort((a, b) => (b.report?.score ?? -1) - (a.report?.score ?? -1));
   // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
   const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !baseSources.has(sourceKey(s))) : parsed.skipped)];
+  const oldPatches = new Set(baseParsed?.patches.map((p) => `${p.id}|${p.hash}`));
+  const patched = [...new Set(parsed.patches.filter((p) => !oldPatches.has(`${p.id}|${p.hash}`)).map((p) => p.id))];
   return { lockfile: abs, ...(files.length > 1 ? { lockfiles: files } : {}), entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,
-    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed, osv };
+    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed, ...(patched.length ? { patched } : {}), osv };
 }
 
 /**

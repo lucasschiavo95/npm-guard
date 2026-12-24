@@ -405,13 +405,13 @@ export class Names {
   }
 
   /** Uma referência a algo que carrega módulos: `require` e afins, ou um nome que recebeu um deles. */
-  private isLoader(n: Node, known: Set<string> = this.loaders): boolean {
+  isLoader(n: Node, known: Set<string> = this.loaders): boolean {
     if (n.type === "SequenceExpression") return this.isLoader(last(n), known);
     return this.isRequireRef(n) || this.isCreateRequire(n) || (n.type === "Identifier" && known.has(n.name));
   }
 
   /**
-   * O construtor de funções alcançado sem escrever `Function`: `(function(){}).constructor`, `[].constructor.constructor`,
+   * O construtor de funções alcançado sem escrever `Function`: `(function(){}).constructor`, `[].constructor.constructor`, `Function.constructor`,
    * `Object.getPrototypeOf(async function(){}).constructor` (AsyncFunction). Chamado com um texto, é um `eval`.
    */
   isFunctionCtor(n: Node, known: Set<string> = this.ctors): boolean {
@@ -419,7 +419,8 @@ export class Names {
     if (n.type !== "MemberExpression" || this.propName(n) !== "constructor") return false;
     const o = n.object as Node;
     const fnLiteral = (x: Maybe) => x?.type === "FunctionExpression" || x?.type === "ArrowFunctionExpression";
-    return fnLiteral(o) || (o.type === "MemberExpression" && this.propName(o) === "constructor") ||
+    // `new (Function.constructor)("require", código)`: escrito assim numa campanha de 2026 para não aparecer `Function(`.
+    return fnLiteral(o) || this.isGlobalRef(o, "Function") || (o.type === "MemberExpression" && this.propName(o) === "constructor") ||
       (o.type === "CallExpression" && this.calleeName(o.callee as Node) === "getPrototypeOf" && fnLiteral(o.arguments[0] as Node));
   }
 

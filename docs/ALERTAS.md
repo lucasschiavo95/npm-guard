@@ -215,6 +215,20 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Exemplo:** `eval(atob("Y29uc29sZS5sb2coMSk="))`.
 - **O que fazer:** é o padrão clássico de _dropper_. Decodifique a string e veja o que ela contém.
 
+### `drop-and-run`
+**40 pontos.** O código decodifica um conteúdo em base64 (ou cifrado), grava num arquivo e carrega ou executa **esse mesmo arquivo**.
+
+- **Exemplo:** o `get-power` (2026) trazia o malware em `parse.ts.map`, com cara de source map. O `index.js` o decodificava para `parsetmp.js`, dava `require` nele e apagava os dois.
+- **Legítimo quando:** raramente. Algumas ferramentas embutem um binário e o extraem para executar.
+- **O que fazer:** decodifique o conteúdo sem executar e leia o que sai. Este sinal não é aceito pelo `baseline`.
+
+### `eval-require`
+**25 pontos.** Executa um texto como código e entrega a ele o `require`: `new Function("require", codigo)(require)`, também escrito `new (Function.constructor)(…)`. Com o `require`, o texto pode ler arquivos, usar a rede e rodar comandos. Soma com o `eval`.
+
+- **Exemplo:** `express-session-handler`, `hardhat-core` e outros pacotes de 2026 que imitam bibliotecas conhecidas: baixam um JSON e executam um campo dele assim.
+- **Legítimo quando:** em ferramentas que carregam módulos por conta própria (bundlers, ambientes de teste).
+- **O que fazer:** veja de onde vem o texto. Se vem da rede, é execução remota de código.
+
 ### `decode-spawn`
 **10 pontos.** Decodifica base64 e usa `child_process` no mesmo arquivo, sem que um vá direto para o outro.
 
@@ -319,11 +333,18 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 ## Código escondido
 
 ### `obfuscation`
-**25 pontos.** Identificadores no estilo `_0x4a3f`, típicos de ofuscadores.
+**25 pontos.** Marcas de um ofuscador: identificadores no estilo `_0x4a3f`, ou a estrutura que o obfuscator.io deixa mesmo com outros nomes (a função que guarda a lista de textos e se substitui, e o alfabeto do decodificador).
 
 - **Exemplo:** `var _0x1a2b=["child_process","exec"];require(_0x1a2b[0])[_0x1a2b[1]](...)`.
 - **Legítimo quando:** raramente em pacotes de código aberto. Alguns produtos comerciais ofuscam o próprio código.
 - **O que fazer:** numa versão nova de um pacote que nunca foi ofuscado, é alarme (`chalk`/`debug`, 2025).
+
+### `disguised-url`
+**40 pontos.** Um endereço escrito de trás para a frente (`//:sptth`), em rot13 (`uggcf://`) ou dos dois jeitos, inclusive montado em pedaços.
+
+- **Exemplo:** `evm-validation` (2026), uma "biblioteca de validação" de uma linha: juntava pedaços de texto, desfazia o rot13, invertia e baixava o que estivesse no endereço.
+- **Legítimo quando:** praticamente nunca. O único motivo é o endereço não aparecer numa busca por `https://`.
+- **O que fazer:** desfaça a troca e veja o domínio. Este sinal não é aceito pelo `baseline`.
 
 ### `encoded-blob`
 **10 pontos.** Strings longas em base64 ou hexadecimal, ou de entropia alta. Só conta quando não há `obfuscation`.

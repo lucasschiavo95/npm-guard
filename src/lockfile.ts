@@ -31,9 +31,12 @@ export interface SkippedDep {
 /** A origem como aparece nos relatórios: a de um pacote com um arquivo por sistema junta várias URLs. */
 export const shortSource = (d: { source?: string }): string => (d.source && d.source.length > 200 ? `${d.source.slice(0, 200)}…` : d.source ?? "");
 export type LockFormat = "npm" | "yarn" | "pnpm" | "bun";
+/** Dependência que recebe um patch do repositório na instalação (`npm patch`, `patchedDependencies` do pnpm e do bun). */
+export interface Patch { id: string; hash: string }
 export interface ParsedLock {
   deps: LockDep[];
   skipped: SkippedDep[];
+  patches: Patch[];
   lockfileVersion: number;
   format: LockFormat;
   /** false quando o formato não diz o que é devDependency (yarn): `--prod` não filtra nada. */
@@ -76,6 +79,16 @@ const viaMirror = (url: string, name: string, version: string, integrity?: strin
   return !!m && m.name === name && m.path.endsWith(`-${version}.tgz`) && !!sha512(integrity);
 };
 
+/**
+ * O nome vira pasta dentro de `node_modules`: com `..`, o pnpm até a 10.34.4 e a 11.10 gravava o pacote fora dela
+ * (CVE-2026-82392 e GHSA-qrv3-253h-g69c), mesmo com `--ignore-scripts`. Nenhum gerenciador escreve um nome assim.
+ */
+function checkName(name: string): void {
+  if (/(^|[\\/])\.\.?([\\/]|$)|^[\\/]|\\/.test(name))
+    throw new Error(t(`O lockfile tem um nome de pacote que sai da pasta de instalação: ${JSON.stringify(name.slice(0, 80))}. Nenhum gerenciador grava isso: pode ser uma tentativa de escrever fora de node_modules.`,
+      `The lockfile has a package name that escapes the install folder: ${JSON.stringify(name.slice(0, 80))}. No package manager writes that: it may be an attempt to write outside node_modules.`));
+}
+
 /** URL de download para comparar: o registry npm e o espelho do yarn são o mesmo; o `#sha1` do yarn 1 não conta. */
 export function sourceOf(url: string | undefined): string {
   if (!url) return "";
@@ -103,7 +116,9 @@ function sameTarball(a: LockDep, b: LockDep): boolean {
 class Collector {
   private readonly byId = new Map<string, LockDep[]>();
   skipped = new Map<string, SkippedDep>();
+  patches: Patch[] = [];
   add(d: LockDep) {
+    checkName(d.name);
     const id = `${d.name}@${d.version}`;
     const list = this.byId.get(id);
     if (!list) { this.byId.set(id, [d]); return; }
@@ -157,12 +172,13 @@ export function parseLockfiles(files: readonly string[]): ParsedLock {
   const [main, ...others] = files.map(parseLockfile);
   if (!others.length) return main;
   const c = new Collector();
+  c.patches = [main, ...others].flatMap((p) => p.patches);
   [main, ...others].forEach((p, i) => {
     const file = i ? { file: files[i] } : {};
     for (const d of p.deps) c.add({ ...d, ...file });
     for (const s of p.skipped) c.skip(s.name, s.version, s.reason, s.source, i ? files[i] : undefined);
   });
-  return { ...main, deps: c.deps, skipped: [...c.skipped.values()], knowsDev: [main, ...others].every((p) => p.knowsDev) };
+  return { ...main, deps: c.deps, skipped: [...c.skipped.values()], patches: c.patches, knowsDev: [main, ...others].every((p) => p.knowsDev) };
 }
 
 export function parseLockfile(file: string): ParsedLock {
@@ -199,6 +215,7 @@ interface NpmLockEntry {
   name?: string; version?: string; resolved?: string; integrity?: string; link?: boolean;
   dev?: boolean; inBundle?: boolean; bundled?: boolean;
   bundleDependencies?: unknown; bundledDependencies?: unknown;
+  patched?: { path?: string; integrity?: string }; // npm 12, lockfileVersion 4
   dependencies?: Record<string, NpmLockEntry>; // v1: árvore aninhada
 }
 interface NpmLock { lockfileVersion?: number; packages?: Record<string, NpmLockEntry>; dependencies?: Record<string, NpmLockEntry> }
@@ -231,6 +248,10 @@ function parseNpmLock(text: string): ParsedLock {
     throw new Error(t(`O lockfile não é um JSON válido (${(e as Error).message}).`, `The lockfile is not valid JSON (${(e as Error).message}).`));
   }
   const lockfileVersion = lock?.lockfileVersion ?? 1;
+  // O npm 12 grava a versão 4 (patches), com os pacotes no mesmo lugar, e recusa as que não conhece.
+  if (typeof lockfileVersion !== "number" || lockfileVersion > 4)
+    throw new Error(t(`O lockfileVersion ${JSON.stringify(lockfileVersion)} do package-lock.json não é suportado (aceita do 1 ao 4).`,
+      `package-lock.json lockfileVersion ${JSON.stringify(lockfileVersion)} is not supported (1 to 4 are).`));
   const c = new Collector();
 
   const consider = (name: string, v: NpmLockEntry | null | undefined, bundled: boolean): void => {
@@ -266,12 +287,15 @@ function parseNpmLock(text: string): ParsedLock {
     for (const [path, v] of Object.entries(lock.packages)) {
       const idx = path.lastIndexOf("node_modules/");
       if (idx === -1) continue; // raiz e workspaces
+      checkName(path.slice(path.search(/(^|\/)node_modules\//)).replace(/^\//, ""));
+      if (v?.patched) c.patches.push({ id: `${v.name ?? path.slice(idx + "node_modules/".length)}@${v.version ?? "?"}`, hash: String(v.patched.integrity) });
       consider(v.name ?? path.slice(idx + "node_modules/".length), v, v.inBundle === true && bundledInParent(path, lock.packages));
     }
   } else if (lock?.dependencies) {
     // lockfileVersion 1 (npm 6): árvore aninhada
     const walk = (tree: Record<string, NpmLockEntry>, nested = false) => {
       for (const [name, v] of Object.entries(tree)) {
+        checkName(name);
         // O v1 não diz quem embute: vale o `bundled` de uma dependência aninhada e sem URL própria, como o npm 6 grava.
         consider(name, v, nested && v?.bundled === true && !v.resolved);
         if (v?.dependencies) walk(v.dependencies, true);
@@ -282,7 +306,7 @@ function parseNpmLock(text: string): ParsedLock {
     throw new Error(t("Arquivo não parece um package-lock.json (sem 'packages' nem 'dependencies').", "File does not look like a package-lock.json (no 'packages' or 'dependencies')."));
   }
 
-  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion, format: "npm", knowsDev: true };
+  return { deps: c.deps, skipped: [...c.skipped.values()], patches: c.patches, lockfileVersion, format: "npm", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -319,6 +343,7 @@ interface BunLock {
   lockfileVersion?: number;
   workspaces?: Record<string, { dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> }>;
   packages?: Record<string, unknown[]>;
+  patchedDependencies?: Record<string, string>;
 }
 
 /** O bun.lock, ou null se o texto não for um (é então um package-lock.json). */
@@ -370,7 +395,9 @@ function parseBunLock(text: string): ParsedLock | null {
   }
 
   const c = new Collector();
+  for (const [id, path] of Object.entries(lock.patchedDependencies ?? {})) c.patches.push({ id, hash: String(path) });
   for (const [key, entry] of Object.entries(pkgs)) {
+    checkName(key);
     const ident = typeof entry[0] === "string" ? entry[0] : "";
     const [name, spec] = splitSpec(ident);
     if (!name || !spec) continue;
@@ -396,7 +423,7 @@ function parseBunLock(text: string): ParsedLock | null {
     }
     c.add({ name, version: spec, integrity, dev: !prod.has(key), ...(mirror ? { mirror } : {}) });
   }
-  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
+  return { deps: c.deps, skipped: [...c.skipped.values()], patches: c.patches, lockfileVersion: lock.lockfileVersion ?? 0, format: "bun", knowsDev: true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -419,6 +446,8 @@ function parseYarnLock(text: string): ParsedLock {
       // resolution: "nome@npm:1.2.3" é do registry; workspace:, patch:, link:, git, URL… não. O yarn instala por ele,
       // mesmo sem o `version`.
       const [name, rest] = splitSpec(asText(b.get("resolution")) ?? "");
+      for (const spec of key.split(/,\s*/)) checkName(splitSpec(spec)[0]);
+      for (const dep of asMap(b.get("dependencies")).keys()) checkName(dep);
       if (/^workspace:/.test(rest)) continue;
       // Patch de compatibilidade embutido no próprio yarn (typescript, resolve, fsevents): o pacote original
       // do npm aparece em outra entrada e é analisado lá.
@@ -432,6 +461,7 @@ function parseYarnLock(text: string): ParsedLock {
       const version = fields.get("version");
       const resolved = fields.get("resolved") ?? "";
       const declared = splitSpec(spec)[0];
+      checkName(declared);
       if (!version) { c.skip(declared, undefined, t("sem versão no lockfile", "no version in the lockfile"), resolved); continue; }
       if (!resolved) { c.skip(declared, version, t("sem URL de origem no lockfile", "no source URL in the lockfile"), ""); continue; }
       const integrity = sha512(fields.get("integrity"));
@@ -446,7 +476,7 @@ function parseYarnLock(text: string): ParsedLock {
       c.add({ name: decodeURIComponent(path), version, integrity, resolved, dev: false });
     }
   }
-  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };
+  return { deps: c.deps, skipped: [...c.skipped.values()], patches: c.patches, lockfileVersion: berry ? 2 : 1, format: "yarn", knowsDev: false };
 }
 
 /** Chave de pacote do pnpm → nome e versão. v5: "/nome/1.0.0_peer"; v6: "/nome@1.0.0(peer)"; v9: "nome@1.0.0". */
@@ -471,7 +501,7 @@ function parsePnpmLock(text: string): ParsedLock {
   const c = new Collector();
   let lockfileVersion = 0;
   for (const doc of readYaml(text, "pnpm")) lockfileVersion = Math.max(lockfileVersion, parsePnpmDoc(doc, c));
-  return { deps: c.deps, skipped: [...c.skipped.values()], lockfileVersion, format: "pnpm", knowsDev: true };
+  return { deps: c.deps, skipped: [...c.skipped.values()], patches: c.patches, lockfileVersion, format: "pnpm", knowsDev: true };
 }
 
 /** Um documento do pnpm-lock.yaml: guarda os pacotes em `c` e devolve o lockfileVersion dele. */
@@ -484,6 +514,9 @@ function parsePnpmDoc(doc: YamlMap, c: Collector): number {
       `pnpm-lock.yaml lockfileVersion "${declared.slice(0, 20)}" is not supported (5 to 9 are, from pnpm 5 to 12).`));
   const v5 = lockfileVersion < 6;
   const packages = asMap(doc.get("packages"));
+  checkPnpmNames(doc);
+  // O valor é o hash do patch ou `{hash, path}`.
+  for (const [id, p] of asMap(doc.get("patchedDependencies"))) c.patches.push({ id, hash: asText(p) ?? asText(asMap(p).get("hash")) ?? "" });
   // O pnpm junta as duas seções: um `resolution` em `snapshots` seria a origem de um pacote que falta em `packages`.
   for (const [key, snap] of asMap(doc.get("snapshots")))
     if (asMap(snap).has("resolution")) c.skip(key, undefined, t("origem declarada em `snapshots`", "source declared in `snapshots`"), "snapshots");
@@ -526,6 +559,19 @@ function parsePnpmDoc(doc: YamlMap, c: Collector): number {
 function urlsIn(v: Yaml): string[] {
   if (typeof v === "string") return /^https?:/.test(v) ? [v] : [];
   return [...new Set([...v.values()].flatMap(urlsIn))];
+}
+
+/** Confere os nomes de todas as dependências declaradas: com um apelido (`apelido: npm:outro@1`), só aparecem aqui. */
+function checkPnpmNames(doc: YamlMap): void {
+  const groups = (m: Yaml | undefined) => {
+    for (const [kind, deps] of asMap(m)) if (/[dD]ependencies$/.test(kind)) for (const name of asMap(deps).keys()) checkName(name);
+  };
+  groups(doc); // um projeto só, até o pnpm 8
+  for (const project of asMap(doc.get("importers")).values()) groups(project);
+  for (const section of ["packages", "snapshots"]) for (const [key, entry] of asMap(doc.get(section))) {
+    groups(entry);
+    if (!/^(file|link):/.test(key)) checkName(key.replace(/^\//, "").split("@", key.startsWith("@") || key.startsWith("/@") ? 2 : 1).join("@"));
+  }
 }
 
 /** Seções dos importers que a instalação de produção também instala (e executa): o pnpm e as dependências de configuração. */

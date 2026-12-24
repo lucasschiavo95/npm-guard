@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.37
+
+Achados lendo malware publicado no npm entre agosto e outubro de 2026 e os ataques novos por pull request. Atualização recomendada.
+
+**Malware que passava:**
+
+- **`new (Function.constructor)("require", texto)` não contava como `eval`.** É o truque de uma campanha que imita bibliotecas conhecidas (`express-session-handler`, `express-route-engine`…): baixa um JSON e executa um campo dele.
+- **Código ofuscado sem os nomes `_0x…`**: o obfuscator.io com outros nomes, ou minificado depois, agora é reconhecido pela estrutura (`date-fns-formatter`, `array-frames`, `jwt-logger`).
+- **Sinais novos**: `disguised-url` (40, endereço ao contrário ou em rot13), `drop-and-run` (40, decodifica, grava num arquivo e executa esse arquivo) e `eval-require` (25, executa texto dando a ele o `require`).
+- Em 275 amostras desse período, as em ALTO foram de 109 para 116, e outras 13 subiram de pontuação. Nos 563 pacotes legítimos medidos, nenhum subiu de nível. O README traz o resultado completo, que é pior que o das amostras mais antigas.
+
+**Pull request que muda a instalação:**
+
+- **Nome de pacote com `../` no lockfile é erro.** O pnpm anterior ao 10.34.5 e ao 11.11 gravava o pacote fora de `node_modules` (CVE-2026-82392 e GHSA-qrv3-253h-g69c), mesmo com `--ignore-scripts`, e o relatório saía limpo.
+- **Patch de dependência** (`patchedDependencies` do npm 12, pnpm e bun): troca o código instalado, e o relatório não dizia nada. Agora avisa quando o PR cria ou muda um.
+- **A Action avisa** também quando o PR troca o yarn guardado no repositório (`.yarn/releases/`, `yarnPath`), um plugin, o `.npm-extension` do npm 12, configurações do `pnpm-workspace.yaml` ou os scripts de instalação liberados (`allowScripts`, `trustedDependencies`, `onlyBuiltDependencies`). Acrescente esses caminhos ao `paths` do seu workflow, como no exemplo do README.
+- **`package-lock.json` v4**, do npm 12, é lido por completo; uma versão que ainda não existe dá erro em vez de ser lida pela metade.
+
 ## 0.5.36
 
 - **Segurança: um lockfile escrito de um jeito que o gerenciador entende e o npm-guard não via.** Por um PR que mexe no lockfile, dava para trocar um pacote com o relatório limpo ("Nenhum pacote pede atenção", saída 0). Conferimos cada caso instalando com o gerenciador de verdade:

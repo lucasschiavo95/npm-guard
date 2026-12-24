@@ -86,7 +86,7 @@ The attack samples come from [Datadog's public dataset](https://github.com/DataD
 
 - 🔍 **Static analysis via AST** (acorn): `child_process`, network, `eval`, reading all of `process.env`, sensitive paths (`.ssh`, `.npmrc`, `.aws`), passwords, cookies and cards saved in the browser (and the key that decrypts them: Keychain, DPAPI), crypto wallet data, persistence (cron, LaunchAgents, systemd, Run key; `.bashrc` when it shows up in a new version), clipboard reads next to a wallet address, self-spreading malware (publishes to npm and looks up the maintainer's packages or injects an install script, like Shai-Hulud), a GitHub runner registered by the package, base64 + execution, obfuscation.
 - 🔀 **Version diff**: the strongest signal against supply-chain attacks is a package that **starts doing something new** in an update. npm-guard compares each version with the previous one: running processes, using the network, reading credentials or calling a domain the previous version did not call.
-- 📦 **Whole project at once**: reads `package-lock.json` (v1, v2 and v3), `pnpm-lock.yaml` (v5, v6 and v9, including the multi-document files of pnpm 10+), `yarn.lock` (yarn 1 and yarn 2+) and `bun.lock` (Bun 1.2+), analyzes everything in parallel and shows only what deserves attention.
+- 📦 **Whole project at once**: reads `package-lock.json` (v1 to v4, npm 12's), `pnpm-lock.yaml` (v5, v6 and v9, including the multi-document files of pnpm 10+), `yarn.lock` (yarn 1 and yarn 2+) and `bun.lock` (Bun 1.2+), analyzes everything in parallel and shows only what deserves attention.
 - ⚡ **Local cache**: the second run takes a fraction of a second.
 - ✅ **Exact-version allowlist**: review once, approve. Bump the version and the alert comes back.
 - 🧭 **`baseline`**: accepts the current state of the project in one go (except packages with strong signals). From then on, only **changes** raise alerts.
@@ -212,6 +212,11 @@ on:
       - yarn.lock
       - bun.lock
       - .npmrc
+      - .yarnrc.yml
+      - .yarn/**
+      - .npm-extension.*
+      - pnpm-workspace.yaml
+      - package.json
 
 permissions:
   contents: read
@@ -222,7 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.36
+      - uses: lucasschiavo95/npm-guard@v0.5.37
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -240,6 +245,8 @@ jobs:
 | `sarif` | — | Writes the alerts as SARIF to this file (see below) |
 
 The same comment is **updated** on every push instead of opening a new one.
+
+The comment also **warns, without failing the job,** when the PR changes what the install downloads or runs outside the lockfile: `.npmrc`, `.yarnrc.yml`, the yarn stored in `.yarn/releases/`, plugins, `.pnpmfile`, `.npm-extension` (npm 12), the settings in `pnpm-workspace.yaml`, allowed install scripts (`allowScripts`, `trustedDependencies`, `onlyBuiltDependencies`), dependency patches (`patchedDependencies`) and `.npm-guard.json` itself.
 
 **Quarantine with Dependabot or Renovate**: they open the PR on the same day the version comes out, so with `min-age` every one of their PRs fails, and the job does not run again by itself once the version ages. Give them the same wait, so the PR arrives already out of quarantine:
 
@@ -270,7 +277,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.36
+      - uses: lucasschiavo95/npm-guard@v0.5.37
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -293,7 +300,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.36
+      - uses: lucasschiavo95/npm-guard@v0.5.37
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -323,6 +330,8 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | References a data collection service (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, Discord webhook, Telegram bot), in the code or in the install script | 40 |
 | Code hidden after 150+ spaces on the same line (off screen in the editor and in the diff) | 40 |
 | Run of 16+ invisible characters, hiding code inside text that looks empty (GlassWorm) | 40 |
+| Address written backwards or in rot13 | 40 |
+| Decodes content, writes it to a file and runs that file | 40 |
 | A new version added an install script (the previous one had none) | 30 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
 | Passwords, cookies or cards saved in the browser (`Login Data`, `logins.json`, `key4.db`…) or the key that decrypts them (Keychain, DPAPI, Linux keyring) | 30 |
@@ -336,7 +345,8 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key (`.bashrc`/`.zshrc` only count when they show up in a new version) | 25 |
 | Wallet addresses for more than one cryptocurrency in the same file | 25 |
 | Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) **and** the network, in the same file | 25 |
-| Obfuscated identifiers (`_0x…` style) | 25 |
+| Obfuscated code (`_0x…`, obfuscator.io) | 25 |
+| Runs text as code and hands it `require` | 25 |
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
 | The install script runs a file that downloads, decodes or runs commands | 30 |
 | Installs an executable (`bin`) named after a system command (`node`, `npm`, `git`…), which runs instead of the real one | 30 |
@@ -415,7 +425,7 @@ It uses Node's built-in test runner, with **no extra dependencies**, and runs **
 - **Hidden install scripts**: a script that only exists in the `package.json` inside the tarball, a `binding.gyp` that runs commands (npm runs `node-gyp` on its own) and scripts of bundled dependencies (`bundleDependencies`).
 - **Unreadable files**: code hidden after thousands of nested parentheses (which overflows the parser's stack) or written in syntax the parser does not read (Flow, JSX) is still analyzed, as text.
 - **Data theft and self-spreading malware**: browser passwords, crypto wallets, clipboard address swaps, persistence, npm publishing and GitHub runners, each rule with cases that must alert and legitimate cases measured in real projects (axios, @sentry/node, dotenvx, nx, webpack, @octokit, puppeteer, playwright).
-- **Scoring, typosquatting, tarball and lockfile** (`package-lock.json` v1, v2 and v3, `pnpm-lock.yaml`, classic and Berry `yarn.lock`, `bun.lock`).
+- **Scoring, typosquatting, tarball and lockfile** (`package-lock.json` v1 to v4, `pnpm-lock.yaml`, classic and Berry `yarn.lock`, `bun.lock`).
 - **End-to-end `scan`**: version diff, `--base`, allowlist, tampered lockfile, cache and one failing package not taking down the rest.
 - **Odd inputs**: a hand-edited allowlist, packages named `constructor` or `toString`, a binary `bun.lockb`, a registry that never answers, a PR with hundreds of alerts and the script that comments on the PR.
 - **Precision and `baseline`**: prose and URLs are not "sensitive files", an update that keeps the same behavior does not alert, one that starts reading `~/.ssh` alerts HIGH, and `baseline` accepts build tools but not packages with strong signals.
@@ -445,11 +455,13 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **Typosquatting by edit distance only**: it compares against the 5,000 most downloaded packages and ignores popular names shorter than 5 letters to avoid false positives. Imitations with a prefix or suffix (`plain-crypto-js` vs `crypto-js`, `react-dom-builtin`, `express-v4`) are not caught by this rule, but the other signals usually catch them: of the 76 malicious packages in Datadog's dataset named after a popular package plus an affix that pretends to be the same package (`-js`, `-v4`, `-latest`, `plain-`, `node-`…), 74 are HIGH counting the version's age (install script, newly created package). A rule for these names was measured and dropped: it would add 1 case and flag legitimate names such as `dedent-js` and `http-proxy-3`.
 - **The worm rule sees the usual way of publishing.** `worm-publish` catches `npm publish` (and equivalents) together with a search for the maintainer's packages or a rewritten install script. Malware that publishes by calling the registry API directly (a `PUT` on the package), without the CLI, is not caught by it; the other signals (token, network, new install script) still apply.
 - **The OSV lookup leaves your machine**: it sends `api.osv.dev` the name and version of npm registry dependencies (mirror ones and those with no URL in the lockfile, which may be private, are not sent). Turn it off with `--no-osv` or `osv: false`. If OSV does not answer, the analysis goes on without that layer and the report says so.
+- **Patches are not analyzed.** A `patchedDependencies` entry (npm 12, pnpm and bun) or yarn's `patch:` protocol changes the package's code after the download, with a file from your repository. The report warns when a PR adds or changes one; the content of the `.patch` is for you to review.
 - **Dependencies outside the npm registry** (git, URL, loose tarball) are not analyzed. On a PR (`--base`), the ones that **started** coming from outside the registry alert as high risk; the ones already in the base are only listed.
 - **Registry mirrors** (Artifactory, Nexus, Verdaccio, npmmirror): the package is analyzed from npm, as long as the lockfile has the sha512 hash, and that hash must be the one published on npm (otherwise it is high risk). The same goes for a `package-lock.json` without `resolved` (npm's `omit-lockfile-registry-resolved` option). A **private** package on the mirror, not on npm, shows up in the not-analyzed list. If nothing could be analyzed, the result warns instead of saying all is well.
 - **Tested against real malware, with caveats.** It ran on 721 samples from [Datadog's public dataset](https://github.com/DataDog/malicious-software-packages-dataset) (2024 to 2026), read as text only, on an isolated machine:
   - **compromised legitimate libraries**, compared with the previous version, as in a PR: **180 of 206 HIGH** and 201 (98%) with an alert. Counting the version's age on the day after discovery (`recent-release`), **200** HIGH; with the 3-day quarantine (`min-age: 3`), **204**;
   - **packages made to attack**, scored as on the day they were found: **366 of 499 HIGH** and 481 (96%) with an alert. Counting the version's age, **421** HIGH; with the 3-day quarantine, **471**. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;
+  - **on the newest samples the result is worse.** In 275 malicious packages from August to October 2026 (one per name, drawn at random), **116 HIGH** and 199 (72%) with an alert; counting the version's age, 144 and 232 (84%). Most of the ones that pass have no malicious code in the package itself (families with a company's name and version 100.0.0, spam with no JavaScript, only a binary), but some do: less common obfuscators and encrypted code split across several packages;
   - **a backdoor added to a library that already used the network is only caught if the address is written in the call.** `xrpl` and `@solana/web3.js` started sending private keys to a new domain with a `fetch("https://…")`, and `new-endpoint` flags it (MEDIUM; HIGH counting the version's age). An address built at run time, or a domain the library already called, gets through;
   - the dataset was built mostly with GuardDog, another detection tool, so the numbers may favor tools that look for similar patterns. The 9 attack reproductions in the automated tests are rebuilt from public reports.
 - **Tested in a real Action**, in a test repository on GitHub, with real PRs: a common dependency, a dependency with an install script (fails, then gets approved in `.npm-guard.json`), a Dependabot PR, a monorepo with pnpm and yarn in subfolders (one job per lockfile), a tampered lockfile (`resolved` and integrity swapped: HIGH 100, fails the job and shows up in Code scanning) and a PR with 1,295 new dependencies. The problems found there (a lockfile source swap that skipped analysis, an alert that did not show up in Code scanning, one lockfile's comment overwritten by another's, and the cache not being saved on a failing PR) were fixed.

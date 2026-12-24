@@ -215,6 +215,20 @@ Weak on their own; they add up with other signals.
 - **Example:** `eval(atob("Y29uc29sZS5sb2coMSk="))`.
 - **What to do:** this is the classic _dropper_ pattern. Decode the string and see what it holds.
 
+### `drop-and-run`
+**40 points.** The code decodes base64 (or encrypted) content, writes it to a file and loads or runs **that same file**.
+
+- **Example:** `get-power` (2026) carried the malware in `parse.ts.map`, which looks like a source map. `index.js` decoded it to `parsetmp.js`, called `require` on it and deleted both.
+- **Legitimate when:** rarely. Some tools embed a binary and extract it to run it.
+- **What to do:** decode the content without running it and read what comes out. `baseline` never accepts this signal.
+
+### `eval-require`
+**25 points.** Runs text as code and hands it `require`: `new Function("require", code)(require)`, also written `new (Function.constructor)(…)`. With `require`, that text can read files, use the network and run commands. Adds to `eval`.
+
+- **Example:** `express-session-handler`, `hardhat-core` and other 2026 packages that imitate well-known libraries: they fetch a JSON and run one of its fields this way.
+- **Legitimate when:** in tools that load modules on their own (bundlers, test environments).
+- **What to do:** see where the text comes from. If it comes from the network, it is remote code execution.
+
 ### `decode-spawn`
 **10 points.** Decodes base64 and uses `child_process` in the same file, without one going straight into the other.
 
@@ -319,11 +333,18 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 ## Hidden code
 
 ### `obfuscation`
-**25 points.** Identifiers in the `_0x4a3f` style, typical of obfuscators.
+**25 points.** Traces of an obfuscator: identifiers in the `_0x4a3f` style, or the structure obfuscator.io leaves even with other names (the function that holds the string list and replaces itself, and the decoder's alphabet).
 
 - **Example:** `var _0x1a2b=["child_process","exec"];require(_0x1a2b[0])[_0x1a2b[1]](...)`.
 - **Legitimate when:** rare in open-source packages. Some commercial products obfuscate their own code.
 - **What to do:** in a new version of a package that was never obfuscated, it is an alarm (`chalk`/`debug`, 2025).
+
+### `disguised-url`
+**40 points.** An address written backwards (`//:sptth`), in rot13 (`uggcf://`) or both, including when it is built from pieces.
+
+- **Example:** `evm-validation` (2026), a one-line "validation library": it joined pieces of text, undid the rot13, reversed the result and fetched whatever was at that address.
+- **Legitimate when:** practically never. The only reason is to keep the address out of a search for `https://`.
+- **What to do:** undo the change and look at the domain. `baseline` never accepts this signal.
 
 ### `encoded-blob`
 **10 points.** Long base64 or hex strings, or high-entropy strings. Only counts when there is no `obfuscation`.

@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseLockfile } from "../dist/lockfile.js";
 import { readYaml } from "../dist/lock-format.js";
+import { renderMarkdown } from "../dist/report.js";
+import { scanLockfile } from "../dist/scan-lock.js";
 
 const EVIL = "https://evil.invalid/ms-2.1.3.tgz";
 const SRI = "sha512-" + "A".repeat(86) + "==";
@@ -184,4 +186,51 @@ test("leitor de YAML: valores, listas e o que é recusado", () => {
   for (const bad of ["a: 1 # x", "a: b: c", "a: *b", "a: !!str b", "a: 1 ", "a :\n  b: 1", "a: {b: 1 }", "a: {b : 1}", "a: {b: 1", "a: {b: 1}}", "a: {b: 1} c", "a: [b c: d]", "a: {b: 1, b: 2}",
     "a: 1\na: 2", "a: 1\n  b", "a: 'x\n  y'", 'a: "\\x41"', "a: '\t'", "\ta: 1", "a: |\n  b", "a:\n    b: 1\n  c: 2", " a: 1\nb: 2", "- a", "a", "? a\nb: 1", "? a", "a:\n  - b\n  c: 1", "<<: {b: 1}", "a: 1\u2028b: 2", "...", "a: " + "[".repeat(99), "a:\n  " + "- ".repeat(5000) + "x"])
     assert.throws(() => read(bad), /não está no formato que o pnpm grava/, JSON.stringify(bad));
+});
+
+test("nome de pacote que sai de node_modules (CVE-2026-82392 e GHSA-qrv3-253h-g69c do pnpm) é recusado em todos os formatos", () => {
+  const escapes = (tool, text, name) => assert.throws(() => parse(tool, text), /sai da pasta de instalação/, name);
+  const at = (from, to) => { assert.ok(PNPM.includes(from)); return PNPM.replace(from, to); };
+  escapes("pnpm", at("packages:\n", `packages:\n\n  '../../../tmp/x@2.1.3':\n    resolution: {integrity: ${SRI}}\n`), "chave de packages");
+  escapes("pnpm", at("  ms@2.1.3: {}", "  '@a/../../x@2.1.3': {}"), "chave de snapshots");
+  escapes("pnpm", at("  ms@2.1.3: {}", "  ms@2.1.3:\n    dependencies:\n      '..\\x': ms@2.1.3"), "apelido em snapshots");
+  escapes("pnpm", at("    dependencies:\n", "    dependencies:\n      ../../x:\n        specifier: npm:ms@2.1.3\n        version: ms@2.1.3\n"), "apelido do projeto");
+  escapes("pnpm", at("    dependencies:\n", "    configDependencies:\n      '../../x':\n        specifier: 2.1.3\n        version: 2.1.3\n    dependencies:\n"), "configDependencies");
+  const ms = { version: "2.1.3", resolved: "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz", integrity: SRI };
+  for (const k of ["node_modules/../../x", "node_modules/@a/../../ms", "app/node_modules/..", "node_modules/a\\..\\x"])
+    escapes("npm", { lockfileVersion: 3, packages: { "": {}, [k]: { ...ms, name: "ms" } } }, k);
+  escapes("npm", { lockfileVersion: 1, dependencies: { "../x": ms } }, "npm v1");
+  escapes("bun", { lockfileVersion: 1, workspaces: { "": {} }, packages: { "../x": ["ms@2.1.3", "", {}, SRI] } }, "bun");
+  escapes("yarn", `# yarn lockfile v1\n\n\n"../../x@npm:ms@2.1.3":\n  version "2.1.3"\n  resolved "https://registry.yarnpkg.com/ms/-/ms-2.1.3.tgz#${"a".repeat(40)}"\n  integrity ${SRI}\n`, "yarn 1");
+  // Pontos e barras de nomes e pastas normais continuam valendo.
+  const fine = { lockfileVersion: 3, packages: { "": {}, "../irmao/node_modules/ms": ms, "node_modules/lodash.get": { ...ms, name: "ms" }, "node_modules/@a/b..c": { ...ms, name: "ms" } } };
+  assert.equal(parse("npm", fine).deps.length, 1);
+});
+
+test("npm 12: lockfileVersion 4 é lido, e uma versão que ainda não existe é recusada", () => {
+  const packages = { "": {}, "node_modules/ms": { version: "2.1.3", resolved: "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz", integrity: SRI, patched: { path: "patches/ms@2.1.3.patch", integrity: "sha512-x" } } };
+  const r = parse("npm", { lockfileVersion: 4, packages });
+  assert.equal(r.deps.length, 1);
+  assert.deepEqual(r.patches, [{ id: "ms@2.1.3", hash: "sha512-x" }]);
+  for (const v of [5, "3"]) assert.throws(() => parse("npm", { lockfileVersion: v, packages }), /não é suportado/);
+});
+
+test("patch do repositório: o código instalado não é o analisado, então o PR que cria ou troca um avisa", async () => {
+  const write = (tool, text) => { const f = join(mkdtempSync(join(tmpdir(), "ng-patch-")), NAMES[tool]); writeFileSync(f, typeof text === "string" ? text : JSON.stringify(text)); return f; };
+  const pnpm = (extra) => PNPM.replace("\nimporters:", `\n${extra}importers:`);
+  const npm = (patched) => ({ lockfileVersion: 4, packages: { "": {}, "node_modules/ms": { version: "2.1.3", resolved: "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz", integrity: SRI, ...(patched ? { patched } : {}) } } });
+  const bun = (extra) => ({ lockfileVersion: 1, workspaces: { "": {} }, ...extra, packages: { ms: ["ms@2.1.3", "", {}, SRI] } });
+  const cases = [
+    ["pnpm", PNPM, pnpm("patchedDependencies:\n  ms@2.1.3: aaa\n\n"), pnpm("patchedDependencies:\n  ms@2.1.3:\n    hash: bbb\n    path: patches/ms.patch\n\n")],
+    ["npm", npm(), npm({ path: "p", integrity: "a" }), npm({ path: "p", integrity: "b" })],
+    ["bun", bun({}), bun({ patchedDependencies: { "ms@2.1.3": "a.patch" } }), bun({ patchedDependencies: { "ms@2.1.3": "b.patch" } })],
+  ];
+  for (const [tool, none, one, other] of cases) {
+    const scan = (head, base) => scanLockfile(write(tool, head), { concurrency: 1, useCache: false, osv: false, prodOnly: false, baseLock: [write(tool, base)] });
+    assert.deepEqual((await scan(one, none)).patched, ["ms@2.1.3"], `${tool}: patch novo`);
+    assert.deepEqual((await scan(other, one)).patched, ["ms@2.1.3"], `${tool}: outro conteúdo`);
+    for (const [h, b] of [[one, one], [none, one], [none, none]]) assert.equal((await scan(h, b)).patched, undefined, `${tool}: nada novo`);
+    const md = renderMarkdown(await scan(one, none), 1);
+    assert.match(md, /patch (do repositório|from the repository)[^]*`ms@2\.1\.3`/);
+  }
 });

@@ -148,34 +148,20 @@ runs:
         node "$GITHUB_ACTION_PATH/dist/cli.js" "${args[@]}" > "$report"
         code=$?
         set -e
-        # O .npm-guard.json (ao lado do lockfile) vem da branch do PR: um PR malicioso poderia aprovar a própria dependência.
-        dir=$(dirname "$LOCKFILE")
-        if [ "$dir" = "." ]; then cfg=".npm-guard.json"; else cfg="$dir/.npm-guard.json"; fi
-        if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null && ! git diff --quiet "$BASE_SHA" HEAD -- "$cfg" 2>/dev/null; then
-          if [[ "$NPM_GUARD_LANG" == pt* ]]; then
-            printf '\n> ⚠️ **Este PR altera o `.npm-guard.json`** (lista de dependências aprovadas). Revise essa mudança com atenção: dependências aprovadas ali não aparecem neste relatório.\n' >> "$report"
-          else
-            printf '\n> ⚠️ **This PR changes `.npm-guard.json`** (the list of approved dependencies). Review that change carefully: dependencies approved there do not show up in this report.\n' >> "$report"
-          fi
-        fi
-        # .npmrc, .yarnrc, .yarnrc.yml e bunfig.toml escolhem o registry, e o .pnpmfile troca as dependências: um PR que aponta para outro registry (e tira o
-        # `integrity` do lockfile, que o npm não exige) instala pacotes que não são os analisados aqui.
-        if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null; then
-          rcs=()
-          for d in . "$dir"; do
-            for f in .npmrc .yarnrc .yarnrc.yml bunfig.toml .pnpmfile.cjs .pnpmfile.mjs; do
-              p="$d/$f"; p="${p#./}"
-              if ! git diff --quiet "$BASE_SHA" HEAD -- "$p" 2>/dev/null; then rcs+=("\`$p\`"); fi
-            done
+        # A branch do PR também traz a lista de aprovados e a configuração do gerenciador: avisa quando ela muda.
+        # Sem o commit da base (não é PR, ou o fetch falhou), não há com o que comparar.
+        changed="$RUNNER_TEMP/npm-guard-changed"; old="$RUNNER_TEMP/npm-guard-old"
+        if [ -n "$BASE_SHA" ] && git diff --name-only --no-renames --no-ext-diff -z "$BASE_SHA" HEAD > "$changed" 2>/dev/null; then
+          dir=$(dirname "$LOCKFILE")
+          rm -rf "$old"
+          for f in pnpm-workspace.yaml package.json "$dir/pnpm-workspace.yaml" "$dir/package.json"; do
+            mkdir -p "$old/$(dirname "$f")"
+            git show "$BASE_SHA:${f#./}" > "$old/$f" 2>/dev/null || rm -f "$old/$f"
           done
-          if [ ${#rcs[@]} -gt 0 ]; then
-            list=$(printf '%s\n' "${rcs[@]}" | sort -u | paste -sd ',' - | sed 's/,/, /g')
-            if [[ "$NPM_GUARD_LANG" == pt* ]]; then
-              printf '\n> ⚠️ **Este PR altera a configuração do gerenciador de pacotes** (%s), que pode trocar o registry de onde os pacotes são baixados. O npm-guard analisa os pacotes do registry público: revise essa mudança com atenção.\n' "$list" >> "$report"
-            else
-              printf '\n> ⚠️ **This PR changes the package manager configuration** (%s), which can change the registry packages are downloaded from. npm-guard analyzes the packages in the public registry: review that change carefully.\n' "$list" >> "$report"
-            fi
-          fi
+          for d in . "$dir"; do
+            for f in .npmrc .yarnrc .yarnrc.yml pnpm-workspace.yaml; do cat "$d/$f" 2>/dev/null || true; echo; done > "$old/$d/rc"
+          done
+          node "$GITHUB_ACTION_PATH/dist/pr-config.js" "$changed" "$old" "$LOCKFILE" >> "$report"
         fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
