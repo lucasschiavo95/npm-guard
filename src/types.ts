@@ -53,6 +53,11 @@ export interface Report {
   installSteals?: boolean;
   /** true quando o tarball não foi baixado (pacotes de binário por plataforma). */
   metadataOnly?: boolean;
+  /**
+   * true quando a consulta de downloads semanais falhou: sem ela, um pacote conhecido pode ser analisado como se fosse
+   * desconhecido e pontuar pelo que sempre fez. O resultado só é reaproveitado do cache enquanto a API não responder.
+   */
+  downloadsUnknown?: boolean;
   /** Quando esta versão foi publicada (ISO): a idade é calculada a cada scan, fora do cache. */
   publishedAt?: string;
 }

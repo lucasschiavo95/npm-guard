@@ -41,6 +41,8 @@ export const integrityOf = (buf) => "sha512-" + createHash("sha512").update(buf)
  * downloads em lote, cada uma uma lista de nomes), restore() }.
  */
 export function installFakeRegistry(packages, { osv = "ok" } = {}) {
+  // Como a API de downloads responde: "ok", "sem-rede" (a conexão falha) ou um status HTTP. Os testes podem trocar no meio.
+  const downloadsApi = { mode: "ok", calls: 0 };
   const malicious = new Map();
   const osvQueries = [];
   const tarballs = new Map();
@@ -91,6 +93,9 @@ export function installFakeRegistry(packages, { osv = "ok" } = {}) {
       }) });
     }
     if (url.startsWith("https://api.npmjs.org/downloads/")) {
+      downloadsApi.calls++;
+      if (downloadsApi.mode === "sem-rede") throw new TypeError("fetch failed");
+      if (downloadsApi.mode !== "ok") return new Response("", { status: downloadsApi.mode });
       const n = decodeURIComponent(url.replace(/^.*\/last-week\//, ""));
       // Consulta em lote ("a,b,c"): um objeto por nome, como na API do npm.
       if (n.includes(",")) {
@@ -107,7 +112,7 @@ export function installFakeRegistry(packages, { osv = "ok" } = {}) {
     }
     throw new Error(`fetch inesperado nos testes: ${url}`);
   };
-  return { integrity: (n, v) => integrity.get(`${n}@${v}`), osvQueries, downloadsBulk, restore: () => (globalThis.fetch = original) };
+  return { integrity: (n, v) => integrity.get(`${n}@${v}`), osvQueries, downloadsBulk, downloadsApi, restore: () => (globalThis.fetch = original) };
 }
 
 /** Escreve um package-lock.json (v3) mínimo e devolve o caminho. */

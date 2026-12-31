@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.43
+
+Correções achadas usando o pacote publicado como um usuário novo.
+
+- **Segurança, `npm-guard install` com o yarn:** num projeto do yarn 2+ numa máquina em que o `yarn` é o 1, o yarn ignorava a opção de só atualizar o lockfile: instalava e rodava os scripts dos pacotes **antes** da análise. Agora o npm-guard confere a versão do yarn e para sem instalar nada. Afeta da 0.5.39 à 0.5.42; quem usa npm, pnpm, bun ou o yarn 2+ de verdade não era afetado.
+- **API de downloads do npm fora do ar, bloqueada ou limitando pedidos:** pacotes famosos (`vite`, `typescript`) eram analisados como desconhecidos e alertavam à toa, sem aviso, e o resultado ficava uma semana no cache. Agora os 5 mil mais baixados são reconhecidos por uma lista que vem no pacote, o relatório avisa quantos ficaram sem esse dado, e eles são analisados de novo quando a API volta.
+- **Mais rápido nessa situação:** depois de três falhas seguidas, os outros pacotes não esperam pela API. Um projeto de 242 pacotes caiu de 2min10 para 28 segundos.
+- Com tudo no cache, o `scan` não consulta mais a API de downloads.
+- `npm-guard install` num projeto novo do yarn 2+ (com o `yarn.lock` ainda vazio) usa o yarn; antes, usava o npm e criava um `package-lock.json`.
+
 ## 0.5.42
 
 Três truques achados relendo 516 amostras de malware publicadas de junho a outubro de 2026.
