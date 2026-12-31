@@ -65,6 +65,11 @@ test("um nome definido a partir dele mesmo não trava a composição de caminhos
   const start = performance.now();
   rules(`const a=join(a,"x");const b=join(c,"y"),c=join(b,"z");read(a,b)`);
   rules(Array.from({ length: 400 }, (_, i) => `const v${i}=join(v${i + 1},${`join(v${i + 1},"a")+`.repeat(20)}"b");`).join(""));
+  // Cada variável repete a seguinte: sem limite, o texto cresce 20 vezes por nível e acaba a memória.
+  const code = 'const r=require("module")' + Array.from({ length: 200 }, (_, i) => `;const w${i}=${`w${i + 1}+`.repeat(20)}"/x"`).join("") + ';const w200="a"';
+  const small = spawnSync(process.execPath, ["--max-old-space-size=128", "--input-type=module", "-e",
+    `import{analyzeFile}from${JSON.stringify(new URL("../dist/analyzer.js", import.meta.url).href)};analyzeFile({path:"i.js",content:${JSON.stringify(code)}});console.log("ok")`], { encoding: "utf8" });
+  assert.equal(small.stdout.trim(), "ok", small.stderr.slice(-300));
   // Uma cadeia enorme não pode derrubar a análise para "só texto": seria um esconderijo.
   const chain = rules(Array.from({ length: 5000 }, (_, i) => `const v${i}=join(v${i + 1},"a");`).join("") + `eval(x)`);
   assert.ok(chain.has("eval") && !chain.has("too-deep"));

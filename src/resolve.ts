@@ -22,6 +22,8 @@ const last = (n: acorn.SequenceExpression) => n.expressions[n.expressions.length
 /** Funções que todo programa tem: o `.constructor` de qualquer uma é o `Function`. */
 const BUILT_IN_FNS = new Set(["Object", "String", "Number", "Boolean", "Array", "Date", "RegExp", "Error", "Promise", "Symbol", "Map", "Set", "Proxy", "Buffer",
   "require", "eval", "fetch", "setTimeout", "setInterval", "setImmediate", "parseInt", "isNaN", "atob"]);
+/** O maior texto que Names.compose monta. */
+const MAX_COMPOSED = 1000;
 /** O caractere que ocupa o lugar de um pedaço que só se conhece em execução, em Names.compose. */
 const UNKNOWN = "\u0001";
 
@@ -333,7 +335,9 @@ export class Names {
     if (this.composeDepth > 60) return null; // uma cadeia de milhares de variáveis estouraria a pilha
     this.composed.set(node, null); // uma variável definida a partir dela mesma para aqui
     this.composeDepth++;
-    const text = this.composeNew(node);
+    // Sem o limite, `a = b + b, b = c + c, …` dobraria o texto a cada variável até acabar a memória. Nenhuma regra olha além disso.
+    const all = this.composeNew(node);
+    const text = all && all.length > MAX_COMPOSED ? null : all;
     this.composeDepth--;
     this.composed.set(node, text);
     return text;
