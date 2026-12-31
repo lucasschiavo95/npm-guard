@@ -1,5 +1,5 @@
 import type * as acorn from "acorn";
-import * as walk from "acorn-walk";
+import { walkFull } from "./walk.js";
 
 type Node = acorn.AnyNode;
 type Maybe = Node | null | undefined;
@@ -69,7 +69,7 @@ export class Names {
         }
       }
     };
-    walk.full(ast, (n, _state, type) => {
+    walkFull(ast, (n, type) => {
       const node = n as Node;
       // O acorn-walk chama de "VariablePattern" o identificador que está sendo declarado ou recebendo um valor.
       if (type === "VariablePattern") { const { name } = node as acorn.Identifier; this.bindings.set(name, (this.bindings.get(name) ?? 0) + 1); }

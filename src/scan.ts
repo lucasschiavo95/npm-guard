@@ -5,6 +5,7 @@ import { installPlan } from "./install.js";
 import { disguisedBinaries } from "./native-file.js";
 import { remoteDeps, type RemoteDep } from "./remote-deps.js";
 import { analyzeAll } from "./analyzer.js";
+import { analyzeAllFast } from "./analyzer-pool.js";
 import { buildReport } from "./score.js";
 import type { Finding, Report } from "./types.js";
 import { t } from "./i18n.js";
@@ -58,7 +59,7 @@ async function scanVersion(p: Packument, version: string) {
   const meta = p.versions[version];
   if (!meta) throw new NotOnNpm(t(`Versão ${version} não encontrada em ${p.name}`, `Version ${version} not found in ${p.name}`));
   const buf = await downloadTarball(meta.dist.tarball);
-  const { scripts, remoteDeps: own, ...rest } = analyzePackage(p.name, meta.scripts, readTarball(buf));
+  const { scripts, remoteDeps: own, ...rest } = await analyzePackageFast(p.name, meta.scripts, readTarball(buf));
   // O npm lê as dependências do registry; outros gerenciadores e as embutidas, do tarball: valem as duas listas.
   const remote = [...meta.remoteDeps ?? [], ...own];
   return { ...rest, meta: { ...meta, scripts: { ...meta.scripts, ...scripts }, remoteDeps: remote }, integrityOk: verifyIntegrity(buf, meta.dist.integrity) };
@@ -66,11 +67,26 @@ async function scanVersion(p: Packument, version: string) {
 
 /** O que os arquivos de um pacote fazem, sem rede: `all` é o conteúdo do tarball, `registryScripts` os scripts que o registry publica. */
 export function analyzePackage(name: string, registryScripts: Record<string, string> | undefined, all: Map<string, Buffer>) {
+  const code = packageCode(registryScripts, all);
+  return conclude(name, all, code, analyzeAll(code.files));
+}
+
+/** O mesmo resultado, com os arquivos divididos entre os núcleos da máquina quando são muitos. */
+async function analyzePackageFast(name: string, registryScripts: Record<string, string> | undefined, all: Map<string, Buffer>) {
+  const code = packageCode(registryScripts, all);
+  return conclude(name, all, code, await analyzeAllFast(code.files));
+}
+
+function packageCode(registryScripts: Record<string, string> | undefined, all: Map<string, Buffer>) {
   const { scripts, files: installFiles } = installPlan(registryScripts, all);
-  const { files, skipped } = selectCode(all, installFiles);
+  return { scripts, installFiles, ...selectCode(all, installFiles) };
+}
+
+/** Junta o que cada arquivo faz com o que o pacote é: scripts de instalação, binários, o que só roda em teste… */
+function conclude(name: string, all: Map<string, Buffer>, { scripts, installFiles, files, skipped }: ReturnType<typeof packageCode>, found: Finding[]) {
   const byPath = new Map(files.map((f) => [f.path, f.content]));
   const findings: Finding[] = [];
-  for (const f of analyzeAll(files)) {
+  for (const f of found) {
     // arquivo executado na instalação que não é JavaScript legível (script de shell, binário, dado cifrado…)
     if (f.rule === "unparseable" && f.file && installFiles.has(f.file) && !JS_FILE.test(f.file)) {
       const content = byPath.get(f.file) ?? "";
