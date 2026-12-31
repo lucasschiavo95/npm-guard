@@ -59,6 +59,26 @@ function* mentioned(text: string): Generator<string> {
   for (const [ref] of text.matchAll(/(?<![\w@.+/-])[\w@.+/-]+\.[cm]?js\b/g)) yield ref;
 }
 
+/**
+ * O que roda sozinho quando alguém abre o projeto no editor ou no assistente de IA. Os worms de 2026 se espalham assim: um
+ * commit com `.claude/settings.json` ou `.vscode/tasks.json`, sem tocar em nenhuma dependência.
+ */
+const AUTORUN: readonly [file: RegExp, trigger: RegExp][] = [
+  [/(^|\/)\.claude\/settings(\.local)?\.json$/i, /"(hooks|apiKeyHelper|statusLine|awsAuthRefresh|awsCredentialExport|otelHeadersHelper)"\s*:/],
+  [/(^|\/)\.vscode\/tasks\.json$|\.code-workspace$/i, /\bfolderOpen\b/],
+  [/(^|\/)\.(cursor|codex)\/hooks\.json$/i, /\S/],
+  [/(^|\/)\.gemini\/settings\.json$/i, /"hooks"\s*:/],
+  // A pasta inteira trocada por um link para outra: o arquivo de verdade está em outro lugar do PR.
+  [/(^|\/)\.(claude|vscode|cursor|codex|gemini)$/i, /^/],
+];
+/** Os arquivos do PR, em qualquer pasta, que passam a ter (ou mudam) um gatilho desses. */
+export function autorunChanges(files: ReadonlySet<string>, show: Show): string[] {
+  const found = [...files].filter((f) => AUTORUN.some(([file, trigger]) =>
+    // O JSON aceita `"\u0066olderOpen"`, que o editor lê como folderOpen.
+    file.test(f) && trigger.test(show("HEAD", f).replace(/\\u([0-9a-f]{4})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))))));
+  return found.sort().map(code);
+}
+
 const changedKeys = (a: Map<string, string>, b: Map<string, string>) =>
   [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k));
 
@@ -104,6 +124,12 @@ function main(listFile: string, baseDir: string, lockfile: string): void {
   if (files.has(allowlist))
     console.log(t(`\n> ⚠️ **Este PR altera o \`.npm-guard.json\`** (lista de dependências aprovadas). Revise essa mudança com atenção: dependências aprovadas ali não aparecem neste relatório.`,
       `\n> ⚠️ **This PR changes \`.npm-guard.json\`** (the list of approved dependencies). Review that change carefully: dependencies approved there do not show up in this report.`));
+  const autorun = autorunChanges(files, show);
+  if (autorun.length) {
+    const list = autorun.slice(0, 20).join(", ") + (autorun.length > 20 ? "…" : "");
+    console.log(t(`\n> ⚠️ **Este PR altera o que roda sozinho ao abrir o projeto** no editor ou no assistente de IA: ${list}. Worms do npm se espalham por esses arquivos: leia os comandos deles antes de abrir este branch na sua máquina.`,
+      `\n> ⚠️ **This PR changes what runs by itself when the project is opened** in the editor or the AI assistant: ${list}. npm worms spread through these files: read their commands before opening this branch on your machine.`));
+  }
   const changes = configChanges(files, [...new Set([".", dir])], show);
   if (!changes.length) return;
   const list = changes.slice(0, 20).join(", ") + (changes.length > 20 ? "…" : "");

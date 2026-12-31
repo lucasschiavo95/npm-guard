@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.46
+
+Os worms de 2026 (Mini Shai-Hulud, TanStack, SAP) se escondem na configuração do editor e do assistente de IA, para rodar de novo quando alguém abre o projeto. O npm-guard não via isso.
+
+- **Gatilho em editor ou assistente de IA** (`agent-hook`, 30 pontos; mais 30 quando surge numa versão nova): código que grava um comando automático no VS Code (`folderOpen`), Claude Code, Cursor, Gemini CLI ou Codex.
+- **Na Action:** o comentário avisa quando o PR muda um desses arquivos, mesmo sem tocar em nenhuma dependência. Para receber o aviso, acrescente `.claude/**`, `.vscode/**` e `.cursor/**` aos `paths` do seu workflow.
+- **Logins das ferramentas de IA e do GitHub CLI** (`.claude/.credentials.json`, `.codex/auth.json`, `gh/hosts.yml`…) contam como arquivos sensíveis.
+- **Ganchos do git para a máquina toda** (`git config --global core.hooksPath`) contam como persistência.
+- **Programa comprimido dentro do próprio arquivo** (`packed-code`, 40 pontos): descomprime e executa. Antes ficava em BAIXO.
+- Textos usados como chave de objeto (`{".npmrc": …}`) agora passam por todas as regras, e caminhos montados a partir de uma variável (`join(pasta, "settings.json")`) são seguidos.
+
 ## 0.5.45
 
 Mais malware recente em ALTO, com regras feitas a partir de 471 amostras de abril a outubro de 2026. Conferidas em outras 317 que não serviram para criá-las: de 238 para 248 em ALTO. Em 3.000 pacotes legítimos dos mais baixados, nenhum mudou de nível nem ganhou alerta.

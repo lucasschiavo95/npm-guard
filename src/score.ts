@@ -174,6 +174,10 @@ const SIGNALS = {
     points: 40,
     reason: () => t("Decodifica um conteúdo embutido, grava num arquivo e executa esse arquivo", "Decodes embedded content, writes it to a file and runs that file"),
   },
+  "packed-code": {
+    points: 40,
+    reason: () => t("Descomprime um programa embutido em base64 no próprio arquivo e o executa", "Decompresses a program embedded in the file as base64 and runs it"),
+  },
   "disguised-binary": {
     points: 40,
     reason: (files: string) => t(`Programa executável com nome de arquivo de dados: ${files}`, `Executable program named like a data file: ${files}`),
@@ -206,6 +210,11 @@ const SIGNALS = {
     points: 50,
     reason: () => t("Abre um shell reverso: liga um terminal desta máquina a uma conexão de rede e entrega o controle a quem está do outro lado",
       "Opens a reverse shell: wires a terminal on this machine to a network connection and hands control to whoever is on the other end"),
+  },
+  "agent-hook": {
+    points: 30,
+    reason: (tools: string) => t(`Grava um gatilho num editor ou assistente de IA (${tools}): um comando que roda sozinho quando o projeto é aberto, mesmo depois de remover o pacote`,
+      `Plants a trigger in an editor or AI assistant (${tools}): a command that runs by itself when the project is opened, even after the package is removed`),
   },
   "disguised-require": {
     points: 30,
@@ -272,7 +281,7 @@ export function baseDomain(host: string): string {
 }
 
 /** Comportamentos cujo surgimento numa versão nova vira o sinal `new-<regra>`. */
-const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "browser-credentials", "wallet-path", "persistence", "shell-rc", "npm-publish", "obfuscation"] as const;
+const NEW_BEHAVIOR = ["child_process", "network", "sensitive-path", "browser-credentials", "wallet-path", "persistence", "shell-rc", "npm-publish", "obfuscation", "agent-hook"] as const;
 const NEW_BEHAVIOR_POINTS = 30;
 /**
  * Comportamentos que, quando surgem só no executável de linha de comando (`bin`) de um pacote que também é
@@ -305,7 +314,7 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install", "reverse-shell", "disguised-require", "manifest-payload", "install-inline-exec", "git-optional",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install", "reverse-shell", "disguised-require", "agent-hook", "packed-code", "manifest-payload", "install-inline-exec", "git-optional",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -328,6 +337,8 @@ export interface ScoreInput {
   metadataOnly?: boolean;
 }
 
+const AGENT_NAMES: Readonly<Record<string, string>> = { claude: "Claude Code", vscode: "VS Code", cursor: "Cursor", codex: "Codex", gemini: "Gemini CLI" };
+const AGENT_TOOLS = (detail = "") => detail.split(", ").map((x) => AGENT_NAMES[x] ?? x).join(", ");
 const has = (f: Finding[], rule: string) => f.some((x) => x.rule === rule);
 /** Duas regras no MESMO arquivo: muito mais específico do que "em algum lugar do pacote". */
 const together = (f: Finding[], a: string, b: string[]) => {
@@ -542,11 +553,12 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
   if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
   if (scriptShell || fresh(rule("reverse-shell"))) add("reverse-shell");
+  if (fresh(rule("agent-hook"))) add("agent-hook", AGENT_TOOLS(cur.find((x) => x.rule === "agent-hook")?.detail));
   const payload = cur.find((x) => x.rule === "manifest-payload");
   if (payload && !(prev && has(prev, "manifest-payload"))) add("manifest-payload", payload.detail ?? "");
   if (fresh(rule("hidden-code"))) add("hidden-code");
   if (fresh(rule("invisible-code"))) add("invisible-code");
-  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install", "disguised-require"] as const) if (fresh(rule(r))) add(r);
+  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install", "disguised-require", "packed-code"] as const) if (fresh(rule(r))) add(r);
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);

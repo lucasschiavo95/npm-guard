@@ -256,6 +256,13 @@ Weak on their own; they add up with other signals.
 - **Legitimate when:** rarely. Some tools embed a binary and extract it to run it.
 - **What to do:** decode the content without running it and read what comes out. `baseline` never accepts this signal.
 
+### `packed-code`
+**40 points.** The file carries a whole program, compressed and in base64, decompresses it (`inflateSync`, `gunzipSync`…) and runs it (`module._compile`, `vm`, `eval`).
+
+- **Example:** `scan-store` (2026): 180 thousand characters in a `lib/defaults.js` that claimed to be locale settings.
+- **Legitimate when:** almost never. Embedding compressed WebAssembly is common and does not count, because it is not run as text. None of the 3,000 most downloaded npm packages triggers it.
+- **What to do:** do not install it without knowing what is in there.
+
 ### `disguised-binary`
 **40 points.** A file named like data, text, an image or a font (`.dat`, `.png`, `.txt`, `.map`…) is actually an executable program for Linux, macOS or Windows. The alert shows which ones.
 
@@ -384,7 +391,19 @@ Weak on their own; they add up with other signals.
 - **Example:** `exec("(crontab -l; echo '@reboot node ~/.x.js') | crontab -")`.
 - **Legitimate when:** app auto-start tools (`auto-launch`). The bare word `crontab`, as a parameter name (`@sentry/node` monitors scheduled jobs), does not trigger it.
 - **`.bashrc`, `.zshrc` and `.profile`:** they do not score on their own, because CLIs write shell _completion_ there (`nx`, `cf`). They only count when a new version starts touching them (`new-shell-rc`).
+- **Git hooks:** `git config --global core.hooksPath` (or `init.templateDir`) applies to every repository on the machine and counts. The project's own, as `husky` does, do not.
 - **What to do:** see what gets written. An ordinary library has no reason to schedule itself.
+
+---
+
+### `agent-hook`
+**30 points.** The code plants a trigger in an editor or AI assistant: a command that runs by itself when someone opens the project or starts a conversation.
+- **VS Code:** `.vscode/tasks.json` with `"runOn": "folderOpen"`;
+- **Claude Code, Cursor, Gemini CLI and Codex:** the `hooks` in their settings, such as `SessionStart`.
+
+- **Example:** the 2026 worm that hit TanStack and SAP wrote `.claude/settings.json` and `.vscode/tasks.json` into the victim's projects. Removing the package does not remove the trigger, and it goes along in the next commit.
+- **Legitimate when:** tools that install themselves into Claude Code or Cursor at your request. Only reading these settings does not count, and of the 3,000 most downloaded npm packages only Claude's own SDK triggers it.
+- **What to do:** if you already installed it, look for `folderOpen` and `hooks` in these files, in the project and in your home folder, before opening the editor again.
 
 ---
 
@@ -470,7 +489,7 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 
 ## New behavior
 
-### `new-child_process`, `new-network`, `new-sensitive-path`, `new-browser-credentials`, `new-wallet-path`, `new-persistence`, `new-shell-rc`, `new-npm-publish`, `new-obfuscation`
+### `new-child_process`, `new-network`, `new-sensitive-path`, `new-browser-credentials`, `new-wallet-path`, `new-persistence`, `new-shell-rc`, `new-npm-publish`, `new-obfuscation`, `new-agent-hook`
 **30 points each.** The new version started doing something the previous one did not do in any file.
 
 - **Example:** `widget@1.0.1` started using `network` and `sensitive-path`; `1.0.0` used neither.

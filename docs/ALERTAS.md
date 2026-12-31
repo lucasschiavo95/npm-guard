@@ -256,6 +256,13 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Legítimo quando:** raramente. Algumas ferramentas embutem um binário e o extraem para executar.
 - **O que fazer:** decodifique o conteúdo sem executar e leia o que sai. Este sinal não é aceito pelo `baseline`.
 
+### `packed-code`
+**40 pontos.** O arquivo traz um programa inteiro comprimido e em base64, descomprime (`inflateSync`, `gunzipSync`…) e executa (`module._compile`, `vm`, `eval`).
+
+- **Exemplo:** `scan-store` (2026): 180 mil caracteres num `lib/defaults.js` que dizia ser configuração de idioma.
+- **Legítimo quando:** quase nunca. Embutir WebAssembly comprimido é comum e não conta, porque não é executado como texto. Nenhum dos 3.000 pacotes mais baixados do npm dispara.
+- **O que fazer:** não instale sem saber o que está ali dentro.
+
 ### `disguised-binary`
 **40 pontos.** Um arquivo com nome de dados, texto, imagem ou fonte (`.dat`, `.png`, `.txt`, `.map`…) é na verdade um programa executável do Linux, do macOS ou do Windows. O alerta mostra quais.
 
@@ -384,7 +391,19 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Exemplo:** `exec("(crontab -l; echo '@reboot node ~/.x.js') | crontab -")`.
 - **Legítimo quando:** ferramentas de auto-start de apps (`auto-launch`). A palavra `crontab` solta, como nome de parâmetro (o `@sentry/node` monitora jobs agendados), não dispara.
 - **`.bashrc`, `.zshrc` e `.profile`:** não pontuam sozinhos, porque CLIs gravam o _completion_ ali (`nx`, `cf`). Só contam quando uma versão nova passa a mexer neles (`new-shell-rc`).
+- **Ganchos do git:** `git config --global core.hooksPath` (ou `init.templateDir`) vale para todos os repositórios da máquina e conta. Os do próprio projeto, como faz o `husky`, não.
 - **O que fazer:** veja o que é gravado. Uma biblioteca comum não tem motivo para se agendar.
+
+---
+
+### `agent-hook`
+**30 pontos.** O código grava um gatilho num editor ou assistente de IA: um comando que roda sozinho quando alguém abre o projeto ou começa uma conversa.
+- **VS Code:** `.vscode/tasks.json` com `"runOn": "folderOpen"`;
+- **Claude Code, Cursor, Gemini CLI e Codex:** os ganchos (`hooks`) da configuração, como o `SessionStart`.
+
+- **Exemplo:** o worm de 2026 que atingiu o TanStack e o SAP gravava `.claude/settings.json` e `.vscode/tasks.json` nos projetos da vítima. Remover o pacote não remove o gatilho, e ele vai junto no próximo commit.
+- **Legítimo quando:** ferramentas que se instalam no Claude Code ou no Cursor a seu pedido. Só ler essa configuração não conta, e, dos 3.000 pacotes mais baixados do npm, só o SDK do próprio Claude dispara.
+- **O que fazer:** se já instalou, procure por `folderOpen` e `hooks` nesses arquivos, no projeto e na sua pasta pessoal, antes de abrir o editor de novo.
 
 ---
 
@@ -470,7 +489,7 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 
 ## Comportamento novo
 
-### `new-child_process`, `new-network`, `new-sensitive-path`, `new-browser-credentials`, `new-wallet-path`, `new-persistence`, `new-shell-rc`, `new-npm-publish`, `new-obfuscation`
+### `new-child_process`, `new-network`, `new-sensitive-path`, `new-browser-credentials`, `new-wallet-path`, `new-persistence`, `new-shell-rc`, `new-npm-publish`, `new-obfuscation`, `new-agent-hook`
 **30 pontos cada.** A versão nova passou a fazer algo que a anterior não fazia, em nenhum arquivo.
 
 - **Exemplo:** `widget@1.0.1` passou a usar `network` e `sensitive-path`; a `1.0.0` não usava nenhum dos dois.
