@@ -267,7 +267,7 @@ Sinais fracos sozinhos, que somam com os outros.
 **25 pontos.** O código inicia um processo solto do programa (`detached`), sem janela (`windowsHide`) e sem saída, ou uma janela oculta do PowerShell (`-WindowStyle Hidden`). O processo continua rodando depois que o programa termina, e ninguém vê.
 
 - **Exemplo:** o `sort-btree` (2026), imitação do `sorted-btree`, trazia isso dentro do `BTree.set`: quando o programa gravava a chave 100, o malware começava, sem nenhum script de instalação. O `array-frames` e o `native-runner` faziam o mesmo ao serem importados.
-- **Legítimo quando:** uma ferramenta de linha de comando mantém um servidor em segundo plano ou envia telemetria sem travar o terminal (`playwright`, `@expo/cli`). Numa biblioteca de cálculo, datas ou cores, não tem explicação.
+- **Legítimo quando:** uma ferramenta de linha de comando mantém um servidor em segundo plano ou envia telemetria sem travar o terminal (`playwright`, `@expo/cli`). Numa biblioteca de cálculo, datas ou cores, não tem explicação. Numa atualização, só conta se a versão anterior não executava comandos ou se o código novo veio ofuscado.
 - **O que fazer:** veja qual programa é iniciado e com quais argumentos. Junto com código ofuscado, não instale.
 
 ### `decrypt-drop`

@@ -44,6 +44,11 @@ test("hidden-process: ofuscado é ALTO sozinho; ferramenta que já fazia isso n�
   const tool = `require("child_process").spawn(a,b,{detached:true,windowsHide:true,stdio:"ignore"}).unref()`;
   assert.deepEqual(ids(report(tool, tool)), []);
   assert.equal(report(tool, "module.exports=1").level, "ALTO"); // passou a fazer
+  // Já executava comandos: um processo em segundo plano a mais não alerta (playwright, aws-cdk), a não ser que venha ofuscado.
+  const runner = `require("child_process").execSync("git status")`;
+  assert.deepEqual(ids(report(tool, runner)), []);
+  assert.ok(ids(report(bad, runner)).includes("hidden-process"));
+  assert.equal(report(bad, runner).level, "ALTO");
   assert.equal(report(tool).level, "MÉDIO");
 });
 

@@ -267,7 +267,7 @@ Weak on their own; they add up with other signals.
 **25 points.** The code starts a process detached from the program (`detached`), with no window (`windowsHide`) and no output, or a hidden PowerShell window (`-WindowStyle Hidden`). The process keeps running after the program ends, and nobody sees it.
 
 - **Example:** `sort-btree` (2026), an imitation of `sorted-btree`, had this inside `BTree.set`: when the program stored key 100, the malware started, with no install script at all. `array-frames` and `native-runner` did the same when imported.
-- **Legitimate when:** a command-line tool keeps a server in the background or sends telemetry without blocking the terminal (`playwright`, `@expo/cli`). In a math, date or color library there is no explanation for it.
+- **Legitimate when:** a command-line tool keeps a server in the background or sends telemetry without blocking the terminal (`playwright`, `@expo/cli`). In a math, date or color library there is no explanation for it. In an update, it only counts if the previous version did not run commands or if the new code is obfuscated.
 - **What to do:** check which program is started and with which arguments. Together with obfuscated code, do not install it.
 
 ### `decrypt-drop`
