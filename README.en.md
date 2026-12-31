@@ -424,6 +424,20 @@ A security tool has to be more trustworthy than what it analyzes:
 - The Action **never installs** the PR's dependencies: it only reads the lockfile and downloads the tarballs for analysis.
 - **A PR can approve itself** by editing `.npm-guard.json`. The Action warns in the comment when that happens, but the way to prevent it is to require review from whoever owns security: a `CODEOWNERS` file with `.npm-guard.json @your-team` and the branch rule "Require review from Code Owners".
 
+### Why npm-guard flags itself
+
+If you install it in your project, `scan` will point at npm-guard itself, sometimes as **HIGH**. This is expected: it goes through the same rules as every other package, with no exception.
+
+| Reason | Points | Until when |
+|---|---|---|
+| Runs commands: `npm-guard install` calls npm | 20 | always |
+| Uses the network: it queries the registry and the known-malware database (OSV) | 10 | always |
+| Version published less than 72 hours ago | 20 | 3 days after each version |
+| Package created less than 30 days ago | 15 | only in the project's first month |
+| Fewer than 500 downloads per week | 10 | until it is more widely used |
+
+A security tool that excuses itself would let a compromised version of itself through. Check the [code](https://github.com/lucasschiavo95/npm-guard) and approve the version you installed with `npm-guard allow @lucasschiavo95/npm-guard@<version>`. If you only use it through `npx` or the GitHub Action you will not see this alert, because npm-guard does not enter the lockfile.
+
 ## npm-guard and the alternatives
 
 - **`npm audit`** covers already-known vulnerabilities. npm-guard covers **suspicious behavior**, which is what shows up before anything is catalogued. Use both.

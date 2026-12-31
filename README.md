@@ -427,6 +427,20 @@ Uma ferramenta de segurança tem de ser mais confiável do que aquilo que ela an
 - A Action **nunca instala** as dependências do PR: só lê o lockfile e baixa os tarballs para análise.
 - **Um PR pode aprovar a si mesmo** editando o `.npm-guard.json`. A Action avisa no comentário quando isso acontece, mas o jeito de impedir é exigir revisão de quem cuida da segurança: um `CODEOWNERS` com `.npm-guard.json @sua-equipe` e a regra de branch "Require review from Code Owners".
 
+### Por que o npm-guard alerta sobre ele mesmo
+
+Se você o instalar no projeto, o `scan` vai apontar o próprio npm-guard, às vezes em **ALTO**. É esperado: ele passa pelas mesmas regras que os outros pacotes, sem exceção.
+
+| Motivo | Pontos | Até quando |
+|---|---|---|
+| Executa comandos: o `npm-guard install` chama o npm | 20 | sempre |
+| Usa a rede: consulta o registry e a base de malware conhecido (OSV) | 10 | sempre |
+| Versão publicada há menos de 72 horas | 20 | 3 dias depois de cada versão |
+| Pacote criado há menos de 30 dias | 15 | só no primeiro mês do projeto |
+| Menos de 500 downloads por semana | 10 | até ser mais usado |
+
+Uma ferramenta de segurança que se perdoa deixaria passar uma versão comprometida dela mesma. Confira o [código](https://github.com/lucasschiavo95/npm-guard) e aprove a versão que você instalou com `npm-guard allow @lucasschiavo95/npm-guard@<versão>`. Quem usa só por `npx` ou pela GitHub Action não vê esse alerta, porque o npm-guard não entra no lockfile.
+
 ## npm-guard e as alternativas
 
 - **`npm audit`** cobre vulnerabilidades já conhecidas. O npm-guard cobre **comportamento suspeito**, que é o que aparece antes de qualquer catalogação. Use os dois.
