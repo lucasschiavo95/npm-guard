@@ -204,14 +204,14 @@ Ele usa o gerenciador do projeto (npm, pnpm, yarn 2+ ou bun). Primeiro atualiza 
 
 Quando não instala, o `package.json` e o lockfile voltam ao que eram.
 
-Sem pacote, ele serve para um projeto que você acabou de clonar: analisa todas as dependências antes de instalar. O código **do próprio projeto** não é analisado, mas os scripts que ele roda na instalação aparecem na tela.
+Sem pacote, ele serve para um projeto que você acabou de clonar: analisa todas as dependências antes de instalar. O código **do próprio projeto** não é analisado, mas os scripts que ele roda na instalação aparecem na tela. E se a configuração dele faz o gerenciador rodar código já antes da análise (`.pnpmfile.cjs`, `yarnPath` ou plugins do yarn, `scanner` do bun), o npm-guard mostra quais são e pergunta se você confia no projeto antes de chamar qualquer coisa. Um yarn guardado no repositório igual ao publicado no npm não conta. Fora de um terminal, sem `--yes`, ele não continua.
 
 | Opção | O que faz |
 |---|---|
 | `-D`, `-E` | Como no npm: `devDependency` e versão exata |
 | `--dry-run` | Só analisa, sem instalar nem mudar o projeto |
 | `--ignore-scripts` | Instala sem rodar os scripts de instalação dos pacotes |
-| `-y`, `--yes` | Aceita risco médio sem perguntar (risco alto nunca é aceito) |
+| `-y`, `--yes` | Aceita risco médio e a configuração do projeto sem perguntar (risco alto nunca é aceito): num projeto que não é seu, não use |
 | `--min-age <dias>`, `--no-osv` | Como no `scan` |
 
 O yarn 1 não sabe atualizar o lockfile sem instalar: nele, o `install` para sem fazer nada; use o `check`.
@@ -247,7 +247,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -298,7 +298,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -321,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6

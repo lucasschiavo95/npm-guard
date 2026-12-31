@@ -182,7 +182,7 @@ program
   .option("-E, --save-exact", t("grava a versão exata no package.json", "writes the exact version to package.json"))
   .option("--ignore-scripts", t("não roda os scripts de instalação dos pacotes", "does not run the packages' install scripts"))
   .option("--dry-run", t("só analisa: não instala nem muda o projeto", "only analyzes: installs nothing and leaves the project unchanged"))
-  .option("-y, --yes", t("aceita risco médio sem perguntar (risco alto nunca é aceito)", "accepts medium risk without asking (high risk is never accepted)"))
+  .option("-y, --yes", t("aceita risco médio e a configuração do projeto sem perguntar (risco alto nunca é aceito)", "accepts medium risk and the project's configuration without asking (high risk is never accepted)"))
   .option(t("--min-age <dias>", "--min-age <days>"), MIN_AGE_HELP())
   .option("--no-osv", OSV_HELP())
   .action(async (specs: string[], o: { saveDev?: boolean; saveExact?: boolean; ignoreScripts?: boolean; dryRun?: boolean; yes?: boolean; minAge?: string; osv: boolean }) => {
@@ -194,6 +194,19 @@ program
     }
     const tty = !!process.stdin.isTTY && !!process.stdout.isTTY;
     const { onProgress, clear } = progress();
+    const ask = async (question: string) => {
+      if (o.yes) return true;
+      if (!tty) return false;
+      const rl = createInterface({ input: process.stdin, output: process.stdout });
+      // Ctrl+C ou Ctrl+D na pergunta é um não.
+      const answer = await new Promise<string>((done) => {
+        rl.on("SIGINT", () => done(""));
+        rl.on("close", () => done(""));
+        void rl.question(question).then(done, () => done(""));
+      });
+      rl.close();
+      return /^(s|sim|y|yes)$/i.test(answer.trim());
+    };
     try {
       const r = await safeInstall({
         cwd: process.cwd(), specs, dev: o.saveDev, exact: o.saveExact, ignoreScripts: o.ignoreScripts, dryRun: o.dryRun,
@@ -206,18 +219,13 @@ program
           if (own.length) log(`${c.yellow(t("Este projeto roda na instalação os próprios scripts, que não são analisados (--ignore-scripts não os roda):",
             "This project runs its own scripts on install, which are not analyzed (--ignore-scripts skips them):"))}\n${own.map((x) => `  ${one(x)}`).join("\n")}\n`);
         },
-        confirm: async () => {
-          if (o.yes) return true;
-          if (!tty) return false;
-          const ask = createInterface({ input: process.stdin, output: process.stdout });
-          // Ctrl+C ou Ctrl+D na pergunta é um não.
-          const answer = await new Promise<string>((done) => {
-            ask.on("SIGINT", () => done(""));
-            ask.on("close", () => done(""));
-            void ask.question(t("Instalar mesmo assim? [s/N] ", "Install anyway? [y/N] ")).then(done, () => done(""));
-          });
-          ask.close();
-          return /^(s|sim|y|yes)$/i.test(answer.trim());
+        confirm: () => ask(t("Instalar mesmo assim? [s/N] ", "Install anyway? [y/N] ")),
+        remember: !o.yes,
+        trust: (items) => {
+          log(`${c.yellow(t("A configuração deste projeto roda código próprio já antes da análise, e o npm-guard não analisa esse código:",
+            "This project's configuration runs its own code before the analysis, and npm-guard does not analyze that code:"))}\n${items.map((x) => `  ${one(x)}`).join("\n")}`);
+          log(`${t("Se o projeto não é seu, leia esses arquivos antes de continuar.", "If this is not your project, read these files before going on.")}\n`);
+          return ask(t("Você confia neste projeto? [s/N] ", "Do you trust this project? [y/N] "));
         },
       });
       const undone = t("Nada foi instalado, e o projeto continua como estava.", "Nothing was installed, and the project is unchanged.");

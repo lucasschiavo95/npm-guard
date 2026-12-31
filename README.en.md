@@ -202,14 +202,14 @@ It uses the project's package manager (npm, pnpm, yarn 2+ or bun). First it upda
 
 When it does not install, `package.json` and the lockfile go back to what they were.
 
-With no package, it suits a project you just cloned: it analyzes every dependency before installing. The code **of the project itself** is not analyzed, but the scripts it runs on install are shown.
+With no package, it suits a project you just cloned: it analyzes every dependency before installing. The code **of the project itself** is not analyzed, but the scripts it runs on install are shown. And if its configuration makes the package manager run code before the analysis (`.pnpmfile.cjs`, yarn's `yarnPath` or plugins, bun's `scanner`), npm-guard shows what it is and asks whether you trust the project before calling anything. A yarn stored in the repository that is identical to the one published on npm does not count. Outside a terminal, without `--yes`, it stops.
 
 | Option | What it does |
 |---|---|
 | `-D`, `-E` | As in npm: `devDependency` and exact version |
 | `--dry-run` | Only analyzes, without installing or changing the project |
 | `--ignore-scripts` | Installs without running the packages' install scripts |
-| `-y`, `--yes` | Accepts medium risk without asking (high risk is never accepted) |
+| `-y`, `--yes` | Accepts medium risk and the project's configuration without asking (high risk is never accepted): do not use it on a project that is not yours |
 | `--min-age <days>`, `--no-osv` | As in `scan` |
 
 Yarn 1 cannot update the lockfile without installing: there, `install` stops without doing anything; use `check`.
@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -295,7 +295,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
