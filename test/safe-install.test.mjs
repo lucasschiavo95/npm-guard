@@ -63,6 +63,28 @@ test("sem pacote, o comando é o de instalar o projeto, e os scripts dele são m
   await assert.rejects(safeInstall({ cwd: folder(), specs: [], scan: {}, show() {}, confirm: async () => true, run: async () => assert.fail("rodou") }), /Não há package\.json/);
 });
 
+test("numa subpasta sem package.json (src/), vale o projeto de cima: é nele que o gerenciador grava", async () => {
+  // Antes, o npm mudava o package.json de cima, e o npm-guard não via nem o lockfile nem o que desfazer.
+  const before = { "package.json": '{"name":"p"}', "package-lock.json": '{"lockfileVersion":3,"packages":{}}' };
+  const dir = folder({ ...before, "src/lib/a.js": "" });
+  const cwds = [];
+  const run = async (_argv, cwd) => {
+    cwds.push(cwd);
+    writeFileSync(join(dir, "package.json"), '{"name":"p","dependencies":{"x":"1.0.0"}}');
+    writeFileSync(join(dir, "package-lock.json"), "estragado");
+    return { code: 1, output: "falhou" };
+  };
+  const r = await safeInstall({ cwd: join(dir, "src", "lib"), specs: ["x@1.0.0"], dryRun: true, scan: {}, show() {}, confirm: async () => true, run });
+  assert.deepEqual([r.status, cwds], ["failed", [dir]]);
+  for (const f of Object.keys(before)) assert.equal(readFileSync(join(dir, f), "utf8"), before[f], f);
+  // A configuração que roda código, na pasta de cima, também é vista antes de chamar o gerenciador.
+  const pnpm = folder({ "package.json": {}, "pnpm-lock.yaml": "lockfileVersion: '9.0'\n", ".pnpmfile.cjs": "", "src/a.js": "" });
+  let asked;
+  const refused = await safeInstall({ cwd: join(pnpm, "src"), specs: ["x"], scan: {}, show() {}, confirm: async () => true, trust: async (items) => { asked = items; return false; },
+    run: async (argv) => (argv[1] === "config" ? { code: 0, output: "pnpmfile=undefined\nglobal-pnpmfile=undefined\n" } : assert.fail("rodou")) });
+  assert.deepEqual([refused.status, asked], ["refused", [".pnpmfile.cjs"]]);
+});
+
 test("projeto do yarn 2+ numa máquina com o yarn 1: para antes de instalar qualquer coisa", async () => {
   const BERRY = "__metadata:\n  version: 8\n";
   const go = async (version, lock) => {

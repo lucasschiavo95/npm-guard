@@ -52,6 +52,26 @@ test("disguised-url: endereço ao contrário, em rot13 ou os dois, inteiro ou em
   hasNot("disguised-url", [`"https://exemplo.com//:s"`, `"huggcf://x"`, `"//:sptthx"`, `"a//:b"`]);
 });
 
+test("drop-and-run: o arquivo tem nome sorteado, e o que se segue é a variável (crypto-reader-info, 2026)", () => {
+  const f = `const _f=path.join(os.tmpdir(),"."+Math.random().toString(36).slice(2)+".js");`, src = `const s=zlib.inflateSync(Buffer.from(raw,"base64"));`;
+  has("drop-and-run", [
+    `${src}${f}fs.writeFileSync(_f,s);try{require(_f)}finally{fs.unlinkSync(_f)}`,
+    `${src}${f}fs.writeFile(_f,s,()=>import(_f))`,
+    `${src}${f}fs.writeFileSync(_f,s);cp.spawn("node",[_f])`,
+    `${src}${f}fs.writeFileSync(_f,s);cp.exec("node "+_f+" &")`,
+    `${src}${f}fs.writeFileSync(_f,s);cp.exec(\`node \${_f}\`)`,
+    `${src}const d=fs.mkdtempSync(x);const g=path.join(d,nome);fs.writeFileSync(g,s);cp.execFile(g)`,
+  ]);
+  has("cover-tracks", [`${src}${f}fs.writeFileSync(_f,s);try{require(_f)}finally{fs.unlinkSync(_f)}`]);
+  hasNot("drop-and-run", [
+    `${f}fs.writeFileSync(_f,codigo);require(_f)`, // sem decodificar nada: é o que o vite faz com a própria configuração
+    `${src}${f}fs.writeFileSync(_f,s);require(outro)`,
+    `${src}const p=path.join(raiz,"dados.json");fs.writeFileSync(p,s);require(p)`,
+    `${src}function a(e){fs.writeFileSync(e,s)}function b(e){return require(e)}`, // código minificado: dois \`e\` diferentes
+  ]);
+  hasNot("cover-tracks", [`${src}${f}fs.writeFileSync(_f,s);require(_f);fs.unlinkSync(outro)`]);
+});
+
 test("drop-and-run: decodifica, grava e carrega o mesmo arquivo", () => {
   const drop = (write, run) => `const fs=require("fs"),path=require("path"),cp=require("child_process");const b=Buffer.from(fs.readFileSync(path.join(__dirname,"parse.ts.map"),"utf8"),"base64");${write};${run};`;
   has("drop-and-run", [

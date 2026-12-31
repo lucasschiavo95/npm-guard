@@ -620,6 +620,7 @@ export function buildReport(i: ScoreInput): Report {
     filesScanned: i.filesScanned,
     metadataOnly: i.metadataOnly || undefined,
     resembles: resembles ?? undefined,
+    directDeps: i.meta.directDeps,
     publishedAt: i.packument.time?.[i.version],
   };
 }

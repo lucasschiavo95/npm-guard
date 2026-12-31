@@ -60,3 +60,21 @@ test("--fail-on aceita medium/high", () => {
   const r = cli(["--lang", "en", "check", "--help"]);
   assert.match(r.stdout, /medium\|high/);
 });
+
+test("o check avisa que não analisou as dependências, e só quando o pacote tem alguma", async (t) => {
+  const { printReport } = await import("../dist/report.js");
+  const before = lang();
+  t.after(() => setLang(before));
+  const print = (directDeps) => {
+    const lines = [];
+    const mock = t.mock.method(console, "log", (s) => lines.push(s));
+    try { printReport({ name: "x", version: "1.0.0", score: 0, level: "BAIXO", signals: [], findings: [], filesScanned: 1, directDeps }, false); } finally { mock.mock.restore(); }
+    return lines.join("\n");
+  };
+  setLang("pt");
+  assert.match(print(3), /não as 3 dependências diretas[^]*npm-guard install x@1\.0\.0 --dry-run/);
+  assert.match(print(1), /não a dependência direta que ele traz/);
+  assert.doesNotMatch(print(undefined), /dependência/);
+  setLang("en");
+  assert.match(print(3), /not the 3 direct dependencies/);
+});

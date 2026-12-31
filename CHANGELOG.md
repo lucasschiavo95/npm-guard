@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.49
+
+- **`npm-guard install` numa subpasta do projeto** (como `src/`), sem `package.json` próprio: o npm grava no projeto de cima, e o npm-guard não percebia. Dava erro e deixava o `package.json` e o lockfile alterados, até com `--dry-run`. Agora ele usa a mesma pasta que o npm, o pnpm, o yarn e o bun usam: analisa, instala e desfaz ali. A configuração dessa pasta que roda código também passa a ser mostrada antes.
+- **O `check` avisa que só olhou o pacote pedido** e mostra o comando que analisa também as dependências, sem instalar nada (`npm-guard install <pacote> --dry-run`). Muito ataque põe o malware numa dependência.
+- **Arquivo decodificado, gravado com nome sorteado e executado** conta como `drop-and-run`. O `crypto-reader-info` (2026) passava em BAIXO e agora dá ALTO. Em 2.619 pacotes legítimos, nenhum dispara.
+- **Menos memória em pacotes hostis:** a análise dividida entre núcleos, da 0.5.48, usa um núcleo a cada 2 GB de memória, e não um por GB.
+
 ## 0.5.48
 
 Análise mais rápida. Nenhuma regra mudou: em 1.513 pacotes populares, os 7.474 achados são os mesmos, na mesma linha.

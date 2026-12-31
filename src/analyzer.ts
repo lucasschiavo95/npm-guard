@@ -161,7 +161,10 @@ const isDisguisedUrl = (s: string) => REVERSED_URL.test(s) || (s.length < 300 &&
 /** O alfabeto do decodificador do obfuscator.io: base64 com as minúsculas primeiro, ordem que nenhum outro usa. */
 const OBFUSCATOR_ALPHABET = /['"`]abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\+\/=['"`]/;
 /** Arquivos que fazem sentido gravar para depois carregar ou executar. */
-const RUNNABLE = /(?:^|[\\/])([^\\/\u0001]+\.(?:[cm]?js|node|exe|sh|bat|cmd|ps1|vbs))$/i;
+const RUNNABLE_EXT = "\\.(?:[cm]?js|node|exe|sh|bat|cmd|ps1|vbs)$";
+const RUNNABLE = new RegExp(`(?:^|[\\\\/])([^\\\\/\\u0001]+${RUNNABLE_EXT.slice(0, -1)})$`, "i");
+/** Termina numa extensão que não é de programa (`dados.json`). */
+const DATA_FILE = new RegExp(`(?!${RUNNABLE_EXT})\\.\\w{2,5}$`, "i");
 /** Baixar e executar numa linha só. Fora da instalação não pontua (é o texto de ajuda de muita ferramenta). */
 const isPipeToShell = (s: string) => (/\b(curl|wget)\b/i.test(s) && /\|\s*(sudo\s+)?(sh|bash|zsh|node|python3?)\b/i.test(s)) ||
   (/\bpowershell\b/i.test(s) && /-enc\b|DownloadString|Invoke-WebRequest|\b(iwr|iex)\b/i.test(s));
@@ -622,6 +625,20 @@ export function analyzeFile(file: SourceFile): Finding[] {
   };
   // Nomes dos arquivos que o código grava, dos que carrega ou executa e dos que apaga, e se ele decodifica algo.
   const written = new Map<string, acorn.Node>(), executed = new Set<string>(), removed = new Set<string>();
+  // O mesmo para um nome que só existe em execução (`const f = join(tmpdir(), Math.random() + ".js")`): vale a variável.
+  const writtenVar = new Map<acorn.Node, acorn.Node>(), executedVar = new Set<acorn.Node>(), removedVar = new Set<acorn.Node>();
+  const variable = (a: acorn.AnyNode | null | undefined): acorn.Node | null => {
+    if (a?.type !== "Identifier") return null;
+    const value = names.origin(a), path = names.path(a);
+    // Um arquivo de dados (`dados.json`) gravado e carregado é comum.
+    return value === a || (path && DATA_FILE.test(path)) ? null : value;
+  };
+  /** O arquivo executado: a própria variável, ou ela dentro do comando (`node ${f}`, `"node " + f + " &"`). */
+  const runsVar = (a: acorn.AnyNode | null | undefined, depth = 0): void => {
+    if (a?.type === "TemplateLiteral") for (const e of a.expressions) runsVar(e as acorn.AnyNode, 5);
+    else if (a?.type === "BinaryExpression" && depth < 5) { runsVar(a.left as acorn.AnyNode, depth + 1); runsVar(a.right as acorn.AnyNode, depth + 1); }
+    else { const value = variable(a); if (value) executedVar.add(value); }
+  };
   let decodes = false;
   // `spawn("node")` sem arquivo espera o código pela entrada padrão; e quem lê o usuário e o nome da máquina.
   let nodeStdin: acorn.Node | undefined, stdinFed = false;
@@ -630,6 +647,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     (a?.type === "MemberExpression" && names.propName(a) === "execPath");
   const base = (p: string | null | undefined) => (p ? RUNNABLE.exec(p)?.[1] : undefined);
   const loads = (node: acorn.AnyNode | undefined) => {
+    runsVar(node);
     const p = names.path(node);
     if (p && /[\\/]/.test(p)) executed.add(p.split(/[\\/]/).at(-1)!); // `require("./tmp")` carrega ./tmp.js
   };
@@ -638,13 +656,16 @@ export function analyzeFile(file: SourceFile): Finding[] {
     const args = node.arguments as acorn.AnyNode[];
     if (names.isLoader(node.callee as acorn.AnyNode)) return loads(args[0]);
     if (/^(writeFile|writeFileSync|createWriteStream|appendFile|appendFileSync|rename|renameSync|copyFile|copyFileSync)$/.test(fn)) {
-      const name = base(names.path(args[/^(rename|copy)/.test(fn) ? 1 : 0]));
+      const target = args[/^(rename|copy)/.test(fn) ? 1 : 0];
+      const name = base(names.path(target)), value = variable(target);
       if (name) written.set(name, node);
+      if (value) writtenVar.set(value, node);
       const enc = args[2]?.type === "ObjectExpression" ? args[2].properties.flatMap((p) => (p.type === "Property" && names.keyName(p.key) === "encoding" ? [p.value] : []))[0] : args[2];
       if (/^(base64(url)?|hex)$/.test(names.string(enc) ?? "")) decodes = true;
     } else if (/^(unlink|unlinkSync|rm|rmSync)$/.test(fn)) {
-      const name = base(names.path(args[0]));
+      const name = base(names.path(args[0])), value = variable(args[0]);
       if (name) removed.add(name);
+      if (value) removedVar.add(value);
     } else if (EXEC_FNS.test(fn) || fn === "fork") {
       const list = args[1]?.type === "ArrayExpression" ? (args[1].elements as (acorn.AnyNode | null)[]) : [];
       if (/\bwhoami\b/.test(names.string(args[0]) ?? "")) userNames.push(node);
@@ -653,6 +674,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
         nodeStdin ??= node;
         if (args.some((a) => a.type === "ObjectExpression" && a.properties.some((p) => p.type === "Property" && names.keyName(p.key) === "input"))) stdinFed = true;
       }
+      for (const a of [args[0], ...list]) runsVar(a);
       for (const a of [args[0], ...list]) for (const word of (names.path(a ?? undefined) ?? "").split(/[\s"']+/)) { const name = base(word); if (name) executed.add(name); }
     } else if (names.isBufferFrom(node.callee as acorn.AnyNode) && names.string(args[1]) === "hex") decodes = true;
     else if (fn === "userInfo") userNames.push(node);
@@ -932,9 +954,11 @@ export function analyzeFile(file: SourceFile): Finding[] {
   const who = userNames.find((u) => hostNames.some((h) => Math.abs(u.start - h.start) < 5000));
   if (who) add("machine-id", who);
   const dropped = [...written].find(([name]) => executed.has(name) || executed.has(name.replace(/\.[cm]?js$/, "")));
-  if (dropped && (decodes || findings.some((f) => f.rule === "base64-decode"))) {
-    add("drop-and-run", dropped[1], dropped[0]);
-    if (removed.has(dropped[0])) add("cover-tracks", dropped[1], dropped[0]);
+  const droppedVar = dropped ? undefined : [...writtenVar].find(([value]) => executedVar.has(value));
+  if ((dropped || droppedVar) && (decodes || findings.some((f) => f.rule === "base64-decode"))) {
+    const [name, node] = dropped ?? [t("nome definido em execução", "name set at run time"), droppedVar![1]];
+    add("drop-and-run", node, name);
+    if (dropped ? removed.has(name) : removedVar.has(droppedVar![0])) add("cover-tracks", node, name);
   }
   for (const [rule, [node, s]] of composed) if (!findings.some((f) => f.rule === rule)) add(rule, node, s.replace(/\u0001/g, "…").slice(0, 80));
   return findings;

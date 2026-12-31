@@ -30,6 +30,19 @@ export const validSpec = (spec: string): boolean => SPEC.test(spec);
 const YARN1 = () => new Error(t("O yarn 1 não sabe atualizar o yarn.lock sem instalar, então não dá para analisar antes. Use: npm-guard check <pacote>",
   "Yarn 1 cannot update yarn.lock without installing, so there is no way to analyze first. Use: npm-guard check <package>"));
 
+/**
+ * A pasta que o gerenciador vai usar: numa subpasta sem package.json (`src/`), npm, pnpm, yarn e bun sobem até a mais
+ * próxima que tenha um (o npm para também num node_modules). Tudo tem de olhar para ela: a cópia que desfaz as mudanças,
+ * a configuração que roda código e o lockfile.
+ */
+function projectDir(cwd: string): string {
+  const start = resolve(cwd);
+  for (let up = start; ; up = dirname(up)) {
+    if (existsSync(join(up, "package.json")) || existsSync(join(up, "node_modules"))) return up;
+    if (dirname(up) === up) return start;
+  }
+}
+
 export function findProject(cwd: string): Project {
   // Num workspace, o lockfile fica na raiz. Uma pasta acima que não é um workspace é outro projeto.
   let root = resolve(cwd);
@@ -145,17 +158,18 @@ export type Outcome = { status: "installed" | "analyzed" | "refused" | "blocked"
 
 export async function safeInstall(o: SafeInstall): Promise<Outcome> {
   const exec = o.run ?? run;
-  const { root, manager } = findProject(o.cwd);
-  if (!o.specs.length && !existsSync(join(root, "package.json")))
+  const cwd = projectDir(o.cwd);
+  const { root, manager } = findProject(cwd);
+  if (!o.specs.length && !existsSync(join(cwd, "package.json")))
     throw new Error(t("Não há package.json nesta pasta. Entre na pasta de um projeto, ou diga o pacote: npm-guard install <pacote>",
       "There is no package.json in this folder. Go to a project's folder, or name the package: npm-guard install <package>"));
   // Antes de chamar o gerenciador para qualquer coisa: até um `yarn --version` roda o yarnPath do projeto.
-  const own = await projectCode(o.cwd, root, manager, exec);
+  const own = await projectCode(cwd, root, manager, exec);
   if (own.items.length && !isTrusted(own.hash)) {
     if (!(await o.trust?.(own.items))) return { status: "refused", manager };
     if (o.remember) rememberTrust(own.hash);
   }
-  const files = [...new Set([o.cwd, root].flatMap((d) => ["package.json", "pnpm-workspace.yaml", ...LOCKFILES].map((f) => resolve(d, f))))];
+  const files = [...new Set([cwd, root].flatMap((d) => ["package.json", "pnpm-workspace.yaml", ...LOCKFILES].map((f) => resolve(d, f))))];
   const restore = snapshot(files);
   const tmp = mkdtempSync(join(tmpdir(), "npm-guard-"));
   // Ctrl+C no meio da análise também devolve o projeto ao que era.
@@ -178,13 +192,13 @@ export async function safeInstall(o: SafeInstall): Promise<Outcome> {
     // O yarn que está na máquina pode ser o 1 mesmo num projeto do yarn 2+. Ele ignora o --mode=update-lockfile:
     // instalaria e rodaria os scripts antes da análise.
     if (manager === "yarn") {
-      const v = await exec(["yarn", "--version"], o.cwd, false);
+      const v = await exec(["yarn", "--version"], cwd, false);
       if (v.code) return { status: "failed", manager, output: v.output, code: v.code };
       if (!/^([2-9]|\d\d+)\.\d/m.test(v.output))
         throw new Error(t("Este projeto usa o yarn 2+, mas o yarn desta máquina é o yarn 1, que instalaria antes da análise. Nada foi instalado. Ative o yarn do projeto com: corepack enable",
           "This project uses yarn 2+, but the yarn on this machine is yarn 1, which would install before the analysis. Nothing was installed. Enable the project's yarn with: corepack enable"));
     }
-    const lock = await exec(lockCommand(manager, o.specs, o), o.cwd, false);
+    const lock = await exec(lockCommand(manager, o.specs, o), cwd, false);
     if (lock.code) return { status: "failed", manager, output: lock.output, code: lock.code };
     const now = lockfilesIn(root);
     if (!now.length) throw new Error(t(`O ${manager} não gravou um lockfile, então não há o que analisar.`, `${manager} wrote no lockfile, so there is nothing to analyze.`));
@@ -201,6 +215,6 @@ export async function safeInstall(o: SafeInstall): Promise<Outcome> {
     if (!keep) restore();
     rmSync(tmp, { recursive: true, force: true });
   }
-  const done = await exec(installCommand(manager, o), o.cwd, true);
+  const done = await exec(installCommand(manager, o), cwd, true);
   return done.code ? { status: "failed", manager, code: done.code } : { status: "installed", manager };
 }

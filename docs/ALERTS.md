@@ -252,7 +252,7 @@ Weak on their own; they add up with other signals.
 ### `drop-and-run`
 **40 points.** The code decodes base64 (or encrypted) content, writes it to a file and loads or runs **that same file**.
 
-- **Example:** `get-power` (2026) carried the malware in `parse.ts.map`, which looks like a source map. `index.js` decoded it to `parsetmp.js`, called `require` on it and deleted both.
+- **Example:** `get-power` (2026) carried the malware in `parse.ts.map`, which looks like a source map. `index.js` decoded it to `parsetmp.js`, called `require` on it and deleted both. `crypto-reader-info` (2026) used a name drawn at random on each run, in the temporary folder.
 - **Legitimate when:** rarely. Some tools embed a binary and extract it to run it.
 - **What to do:** decode the content without running it and read what comes out. `baseline` never accepts this signal.
 
