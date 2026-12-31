@@ -233,6 +233,9 @@ on:
       - .yarnrc.yml
       - .yarn/**
       - .npm-extension.*
+      - .claude/**
+      - .vscode/**
+      - .cursor/**
       - pnpm-workspace.yaml
       - package.json
 
@@ -245,7 +248,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.45
+      - uses: lucasschiavo95/npm-guard@v0.5.46
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -264,7 +267,7 @@ jobs:
 
 The same comment is **updated** on every push instead of opening a new one.
 
-The comment also **warns, without failing the job,** when the PR changes what the install downloads or runs outside the lockfile: `.npmrc`, `.yarnrc.yml`, the yarn stored in `.yarn/releases/`, plugins, `.pnpmfile`, `.npm-extension` (npm 12), the settings in `pnpm-workspace.yaml`, allowed install scripts (`allowScripts`, `trustedDependencies`, `onlyBuiltDependencies`), dependency patches (`patchedDependencies`) and `.npm-guard.json` itself.
+The comment also **warns, without failing the job,** when the PR changes what the install downloads or runs outside the lockfile: `.npmrc`, `.yarnrc.yml`, the yarn stored in `.yarn/releases/`, plugins, `.pnpmfile`, `.npm-extension` (npm 12), the settings in `pnpm-workspace.yaml`, allowed install scripts (`allowScripts`, `trustedDependencies`, `onlyBuiltDependencies`), dependency patches (`patchedDependencies`) and `.npm-guard.json` itself. It also warns when the PR changes a command that **runs by itself when the project is opened** in the editor or the AI assistant (`.vscode/tasks.json` with `folderOpen`, the `hooks` of Claude Code, Cursor, Gemini CLI and Codex): the 2026 worms spread through these files, without touching any dependency.
 
 **Quarantine with Dependabot or Renovate**: they open the PR on the same day the version comes out, so with `min-age` every one of their PRs fails, and the job does not run again by itself once the version ages. Give them the same wait, so the PR arrives already out of quarantine:
 
@@ -295,7 +298,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.45
+      - uses: lucasschiavo95/npm-guard@v0.5.46
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.45
+      - uses: lucasschiavo95/npm-guard@v0.5.46
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -344,7 +347,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Tarball or lockfile hash, or the tarball URL in the lockfile, differs from the registry | 50 |
 | Opens a reverse shell: wires a terminal on the machine to a network connection | 50 |
 | Publishes to npm **and** looks up the maintainer's packages or injects an install script, in the same file (self-spreading malware, like Shai-Hulud) | 50 |
-| New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `.bashrc`/`.zshrc`, `npm publish` or obfuscated code | 30 each |
+| New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `.bashrc`/`.zshrc`, editor triggers, `npm publish` or obfuscated code | 30 each |
 | Registers the machine as a GitHub Actions runner or creates a workflow with `toJSON(secrets)` | 40 |
 | References a data collection service (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, Discord webhook, Telegram bot), in the code or in the install script | 40 |
 | Code hidden after 150+ spaces on the same line (off screen in the editor and in the diff) | 40 |
@@ -353,6 +356,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Installs a dependency from a website, outside npm (`"x": "http://…"`) | 40 |
 | Stores a base64-encoded program in a field of `package.json` | 40 |
 | Decodes content, writes it to a file and runs that file | 40 |
+| Decompresses a program embedded in the file and runs it | 40 |
 | Executable program named like a data file (`calc.dat`, `logo.png`) | 40 |
 | A new version added an install script (the previous one had none) | 30 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |
@@ -364,12 +368,13 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Reads the user name **and** the machine name, in the same file that uses the network | 25 |
 | npm removed the original package, almost always for malware, and left an empty placeholder under the name (`0.0.1-security`) | 25 |
 | Install script (`preinstall`/`install`/`postinstall`) | 25 |
-| Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`…) | 25 |
+| Reference to sensitive files (`.ssh`, `.npmrc`, `.aws`, the Claude Code, Codex and GitHub CLI logins…) | 25 |
 | Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key (`.bashrc`/`.zshrc` only count when they show up in a new version) | 25 |
 | Wallet addresses for more than one cryptocurrency in the same file | 25 |
 | Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) **and** the network, in the same file | 25 |
 | Hands `require` to the global scope under another name (`global['r'] = require`) | 40 |
 | Installs another package while running, showing nothing on screen | 30 |
+| Plants a trigger in VS Code, Claude Code, Cursor, Gemini CLI or Codex, which runs by itself when the project is opened | 30 |
 | Loads another package with its name or the `require` disguised | 30 |
 | Obfuscated code (`_0x…`, obfuscator.io, js-confuser) | 25 |
 | Runs text as code and hands it `require` | 25 |

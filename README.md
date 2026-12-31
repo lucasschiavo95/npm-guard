@@ -235,6 +235,9 @@ on:
       - .yarnrc.yml
       - .yarn/**
       - .npm-extension.*
+      - .claude/**
+      - .vscode/**
+      - .cursor/**
       - pnpm-workspace.yaml
       - package.json
 
@@ -247,7 +250,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.45
+      - uses: lucasschiavo95/npm-guard@v0.5.46
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -267,7 +270,7 @@ jobs:
 
 O mesmo comentário é **atualizado** a cada push, em vez de abrir um novo.
 
-O comentário também **avisa, sem reprovar,** quando o PR muda o que a instalação baixa ou executa fora do lockfile: `.npmrc`, `.yarnrc.yml`, o yarn guardado em `.yarn/releases/`, plugins, `.pnpmfile`, `.npm-extension` (npm 12), as configurações do `pnpm-workspace.yaml`, os scripts de instalação liberados (`allowScripts`, `trustedDependencies`, `onlyBuiltDependencies`), patches de dependências (`patchedDependencies`) e o próprio `.npm-guard.json`.
+O comentário também **avisa, sem reprovar,** quando o PR muda o que a instalação baixa ou executa fora do lockfile: `.npmrc`, `.yarnrc.yml`, o yarn guardado em `.yarn/releases/`, plugins, `.pnpmfile`, `.npm-extension` (npm 12), as configurações do `pnpm-workspace.yaml`, os scripts de instalação liberados (`allowScripts`, `trustedDependencies`, `onlyBuiltDependencies`), patches de dependências (`patchedDependencies`) e o próprio `.npm-guard.json`. Avisa também quando o PR muda um comando que **roda sozinho ao abrir o projeto** no editor ou no assistente de IA (`.vscode/tasks.json` com `folderOpen`, os `hooks` do Claude Code, do Cursor, do Gemini CLI e do Codex): os worms de 2026 se espalham por esses arquivos, sem tocar em nenhuma dependência.
 
 **Quarentena com Dependabot ou Renovate**: eles abrem o PR no mesmo dia em que a versão sai, então, com `min-age`, todo PR deles reprova, e o job não roda de novo sozinho quando a versão envelhece. Configure neles a mesma espera, para o PR já chegar fora da quarentena:
 
@@ -298,7 +301,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.45
+      - uses: lucasschiavo95/npm-guard@v0.5.46
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -321,7 +324,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.45
+      - uses: lucasschiavo95/npm-guard@v0.5.46
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -347,7 +350,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
 | Abre um shell reverso: liga um terminal da máquina a uma conexão de rede | 50 |
 | Publica no npm **e** busca os pacotes do mantenedor ou injeta script de instalação, no mesmo arquivo (malware que se espalha, como o Shai-Hulud) | 50 |
-| Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, `npm publish` ou código ofuscado | 30 cada |
+| Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, gatilhos de editor, `npm publish` ou código ofuscado | 30 cada |
 | Registra a máquina como runner do GitHub Actions ou cria workflow com `toJSON(secrets)` | 40 |
 | Cita um serviço de coleta de dados (oastify, Burp Collaborator, interactsh, webhook.site, pipedream, webhook do Discord, bot do Telegram), no código ou no script de instalação | 40 |
 | Código escondido depois de 150+ espaços na mesma linha (fora da tela no editor e no diff) | 40 |
@@ -356,6 +359,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Manda instalar uma dependência de um site, fora do npm (`"x": "http://…"`) | 40 |
 | Guarda um programa em base64 num campo do `package.json` | 40 |
 | Decodifica um conteúdo, grava num arquivo e executa esse arquivo | 40 |
+| Descomprime um programa embutido no próprio arquivo e o executa | 40 |
 | Programa executável com nome de arquivo de dados (`calc.dat`, `logo.png`) | 40 |
 | Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
@@ -367,12 +371,13 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Lê o nome do usuário **e** o da máquina, no mesmo arquivo que usa a rede | 25 |
 | O npm removeu o pacote original, quase sempre por malware, e deixou um marcador vazio com o nome (`0.0.1-security`) | 25 |
 | Script de instalação (`preinstall`/`install`/`postinstall`) | 25 |
-| Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`…) | 25 |
+| Referência a arquivos sensíveis (`.ssh`, `.npmrc`, `.aws`, os logins do Claude Code, do Codex e do GitHub CLI…) | 25 |
 | Persistência: cron, `schtasks`, LaunchAgents, systemd, chave Run do registro (`.bashrc`/`.zshrc` só contam quando surgem numa versão nova) | 25 |
 | Endereços de carteira de mais de uma criptomoeda no mesmo arquivo | 25 |
 | Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks) **e** rede, no mesmo arquivo | 25 |
 | Entrega o `require` ao escopo global com outro nome (`global['r'] = require`) | 40 |
 | Instala outro pacote enquanto roda, sem mostrar nada na tela | 30 |
+| Grava um gatilho no VS Code, Claude Code, Cursor, Gemini CLI ou Codex, que roda sozinho ao abrir o projeto | 30 |
 | Carrega outro pacote com o nome ou o `require` disfarçado | 30 |
 | Código ofuscado (`_0x…`, obfuscator.io, js-confuser) | 25 |
 | Executa texto como código dando a ele o `require` | 25 |

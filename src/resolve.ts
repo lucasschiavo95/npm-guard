@@ -328,21 +328,38 @@ export class Names {
    * `home + "/." + "npm" + "rc"` → "?/.npmrc". null se nada for conhecido ou se não for nenhum dos dois.
    */
   compose(node: Node): string | null {
+    const known = this.composed.get(node);
+    if (known !== undefined) return known;
+    if (this.composeDepth > 60) return null; // uma cadeia de milhares de variáveis estouraria a pilha
+    this.composed.set(node, null); // uma variável definida a partir dela mesma para aqui
+    this.composeDepth++;
+    const text = this.composeNew(node);
+    this.composeDepth--;
+    this.composed.set(node, text);
+    return text;
+  }
+  private readonly composed = new WeakMap<Node, string | null>();
+  private composeDepth = 0;
+
+  /** O primeiro pedaço costuma ter nome: `const pasta = join(casa, ".claude"); join(pasta, "settings.json")`. */
+  private composeNew(node: Node): string | null {
     let parts: Maybe[] = [];
     let sep = "";
     if (node.type === "BinaryExpression" && node.operator === "+") {
       let n: Node = node;
       for (; n.type === "BinaryExpression" && n.operator === "+" && parts.length < 64; n = n.left as Node) parts.push(n.right);
-      parts.push(n);
+      parts.push(this.origin(n));
       parts.reverse();
     } else if (node.type === "CallExpression" && /^(join|resolve)$/.test(this.calleeName(node.callee as Node) ?? "") && node.arguments.length > 1) {
-      parts = node.arguments as Node[];
+      parts = [this.origin(node.arguments[0] as Node), ...node.arguments.slice(1) as Node[]];
       sep = "/";
     } else if (node.type === "TemplateLiteral" && node.expressions.length) {
-      parts = node.quasis.flatMap((q, i) => [q as Node, node.expressions[i]]);
+      parts = node.quasis.flatMap((q, i) => [q as Node, i === 0 ? this.origin(node.expressions[0] as Node) : node.expressions[i]]);
     } else return null;
     let known = false;
     const texts = parts.filter((p) => p !== undefined).map((p) => {
+      // `path.sep` vale a barra: `casa + path.sep + ".claude"`.
+      if (p?.type === "MemberExpression" && this.propName(p) === "sep") return "/";
       const s = p?.type === "TemplateElement" ? p.value.cooked ?? null : this.string(p) ?? (p && this.compose(p));
       if (s) known = true;
       return s ?? UNKNOWN;

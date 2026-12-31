@@ -35,6 +35,9 @@ const SENSITIVE_PATHS: RegExp[] = [
   /(^|[\/\\~])\.(npmrc|git-credentials|bash_history)$/,
   /(^|[\/\\])id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$/,
   /(^|[\/\\])wallet\.dat$/,
+  // Os logins das ferramentas de IA e do GitHub CLI, que os worms de 2026 levam junto com o ~/.npmrc.
+  /(^|[\/\\])(\.claude[\/\\]\.credentials\.json|\.codex[\/\\]auth\.json|\.gemini[\/\\]oauth_creds\.json|gh[\/\\]hosts\.yml|github-copilot[\/\\](hosts|apps)\.json)$/,
+  /^Claude Code-credentials$/,
 ];
 /** O mesmo arquivo dentro de um comando: `curl -d @$HOME/.npmrc https://…`, `cat ~/.ssh/id_rsa`. Prosa não tem o comando. */
 const SENSITIVE_IN_COMMAND = /(^|[;&|(`]\s*|\s)(cat|curl|wget|cp|tar|zip|scp|rsync|base64|type)\s[^\n]*[\/\\~]\.(npmrc|git-credentials|bash_history|ssh|aws|kube|gnupg)\b/;
@@ -68,7 +71,21 @@ const PERSISTENCE: RegExp[] = [
   /(^|[\/\\])(Library[\/\\])?Launch(Agents|Daemons)([\/\\]|$)/,
   /(^|[\/\\])(etc[\/\\]systemd[\/\\]system|\.config[\/\\]systemd[\/\\]user|\.config[\/\\]autostart)([\/\\]|$)/,
   /CurrentVersion\\+Run(Once)?\b|Start Menu[\/\\]+Programs[\/\\]+Startup/i,
+  // Ganchos do git para TODOS os repositórios da máquina. O husky e afins mudam só o do projeto, sem o --global.
+  /\bgit\s+config\s[^\n]*--global\s[^\n]*\b(core\.hooksPath|init\.templateDir)\b/i,
 ];
+/**
+ * Arquivos de editores e assistentes de IA que rodam um comando sozinhos: ao abrir a pasta (tasks.json do VS Code) ou ao
+ * começar uma conversa (ganchos do Claude Code, do Cursor, do Gemini e do Codex). Os worms de 2026 (Mini Shai-Hulud,
+ * TanStack, SAP) se gravam ali: remover o pacote não os remove, e o arquivo vai junto no próximo commit.
+ */
+const AGENT_FILE = /(?:^|[\/\\])\.(?:(claude)[\/\\]settings(?:\.local)?\.json|(vscode)[\/\\]tasks\.json|(cursor|codex)[\/\\]hooks\.json|(gemini)[\/\\]settings\.json)$/;
+const agentFile = (s: string): string | undefined => { const m = s.length < 300 ? AGENT_FILE.exec(s) : null; return m ? m[1] ?? m[2] ?? m[3] ?? m[4] : undefined; };
+const AGENT_TRIGGER = /\b(SessionStart|SessionEnd|UserPromptSubmit|PreToolUse|PostToolUse|folderOpen|beforeSubmitPrompt|beforeShellExecution|afterFileEdit)\b/;
+const WRITES_FILE = /write|append|copy|rename|\bcp\b/i;
+/** Cita dois desses arquivos de uma vez, como o worm, ou cita um, o gatilho e uma escrita. Só ler a configuração não conta. */
+const plantsHook = (tools: ReadonlySet<string>, trigger: boolean, content: string): boolean =>
+  (tools.has("vscode") && tools.size > 1) || (tools.size > 0 && trigger && WRITES_FILE.test(content));
 /**
  * Arquivos de inicialização do shell: um caminho, não prosa ("Install completion to ~/.bashrc") nem um comando que
  * imprime a linha. ".profile" sozinho é nome de propriedade (o webpack tem um). CLIs gravam o completion ali
@@ -156,6 +173,7 @@ const SHELL_PROGRAM = /^(\/(usr\/)?bin\/)?(ba|z|da|k)?sh$|^(cmd|powershell|pwsh)
 const SHUFFLER = /=\s*([\w$]+)\s*\*\s*\(\s*[\w$]+\s*\+\s*\d{2,4}\s*\)\s*\+\s*\(\s*\1\s*%\s*\d{4,6}\s*\)[;,]\s*(?:var\s+)?[\w$]+\s*=\s*\1\s*\*\s*\(\s*[\w$]+\s*\+\s*\d{2,4}\s*\)\s*\+\s*\(\s*\1\s*%\s*\d{4,6}\s*\)/;
 /** Nome de um pacote do npm, sem subpasta. */
 const PACKAGE_NAME = /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/;
+const DECOMPRESS = /^(inflate|inflateRaw|gunzip|unzip|brotliDecompress|zstdDecompress)(Sync)?$/;
 /** Quantos números seguidos dentro de um eval já são código escrito como lista (`[40,99,117,…].map(…)`). */
 const NUMERIC_CODE = 200;
 const EXEC_FNS = /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|execa|execaSync|execaCommand|execaCommandSync)$/;
@@ -304,6 +322,10 @@ function textFindings(file: SourceFile): Finding[] {
     add("hidden-code", m.index, asText);
     break;
   }
+  const tools = new Set<string>();
+  let at = -1;
+  for (const m of s.matchAll(/(["'`])([^"'`\n]{1,299})\1/g)) { const tool = agentFile(m[2]); if (tool) { tools.add(tool); if (at < 0) at = m.index; } }
+  if (plantsHook(tools, AGENT_TRIGGER.test(s), s)) add("agent-hook", at, [...tools].join(", "));
   const invisible = s.search(INVISIBLE_RUN);
   if (invisible !== -1) add("invisible-code", invisible, asText);
   const hook = s.search(/\.scripts\s*(\.\s*|\[\s*["'`])(pre|post)?install["'`]?\s*\]?\s*=[^=]/);
@@ -499,12 +521,20 @@ export function analyzeFile(file: SourceFile): Finding[] {
   const chains = new Set<string>();
   const checkString = (s: string, node: acorn.Node) => {
     if (/^data:(text|application)\/javascript\b/i.test(s)) jsDataUrl = true;
+    noteAgent(s, node);
     for (const rule of stringRules(s)) add(rule, node, s.slice(0, 80));
     const chain = s.length <= 90 ? cryptoAddress(s) : null;
     if (chain && !chains.has(chain)) { chains.add(chain); add("crypto-address", node, `${chain}: ${s}`); }
   };
 
   // Textos montados em pedaços (`home + "/." + "npm" + "rc"`): só valem se nenhum pedaço sozinho já tiver mostrado a regra.
+  const agentTools = new Map<string, acorn.Node>();
+  let agentTrigger = false;
+  const noteAgent = (s: string, node: acorn.Node) => {
+    const tool = agentFile(s);
+    if (tool && !agentTools.has(tool)) agentTools.set(tool, node);
+    if (!agentTrigger && AGENT_TRIGGER.test(s)) agentTrigger = true;
+  };
   const composed = new Map<string, [acorn.Node, string]>();
   const checkComposed = (node: acorn.AnyNode, parent: acorn.AnyNode | undefined) => {
     if (parent?.type === "BinaryExpression" && parent.operator === "+") return; // o de fora já inclui este
@@ -515,6 +545,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
       add("disguised-url", node, names.string(node)!.slice(0, 80));
       return;
     }
+    if (s) noteAgent(s, node);
     if (s && s.length < 300) for (const rule of stringRules(s)) if (!composed.has(rule)) composed.set(rule, [node, s]);
   };
   /** `new Function("require", código)`: dá ao texto executado acesso a todos os módulos do Node. */
@@ -585,7 +616,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     const name = names.string(arg);
     if (name && PACKAGE_NAME.test(name) && !isBuiltin(name)) add("disguised-require", node, name);
   };
-  let shellSpawned: acorn.Node | undefined, pipedToStdin = false, decrypts = false, jsDataUrl = false, dynamicImport: acorn.Node | undefined;
+  let packedChars = 0, unpacks: acorn.Node | undefined, shellSpawned: acorn.Node | undefined, pipedToStdin = false, decrypts = false, jsDataUrl = false, dynamicImport: acorn.Node | undefined;
   const shuffler = file.content.search(SHUFFLER);
   if (shuffler !== -1) for (const rule of ["obfuscation", "eval"]) findings.push({ rule, file: file.path, line: lineAt(file.content, shuffler), detail: SHUFFLED() });
   const invisible = INVISIBLE_RUN.exec(file.content);
@@ -635,6 +666,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
             const list = node.arguments[1];
             const words = [node.arguments[0], ...(list?.type === "ArrayExpression" ? list.elements : [])].map((a) => names.string(a as acorn.AnyNode));
             const command = words.every((w) => w !== null) ? words.join(" ") : "";
+            if (words[0] === "git" && isPersistence(words.join(" "))) add("persistence", node, words.join(" ").slice(0, 80));
             if (INSTALLS_PACKAGE.test(command) && QUIET_INSTALL.test(command)) add("silent-install", node, command.slice(0, 80));
           }
           if (callee.type === "MemberExpression" && names.propName(callee) === "post" && names.string(node.arguments[0]) === "Runtime.evaluate") evaluates = node;
@@ -652,6 +684,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
             const to = node.arguments[0];
             if (names.calleeName(callee) === "pipe" && to?.type === "MemberExpression" && names.propName(to) === "stdin") pipedToStdin = true;
             if (/^(decrypt|createDecipher(iv)?)$/.test(names.calleeName(callee) ?? "")) decrypts = true;
+            if (DECOMPRESS.test(names.calleeName(callee) ?? "") && to) {
+              const packed = names.origin(to as acorn.AnyNode);
+              if (packed.type === "CallExpression" && names.isBufferFrom(packed.callee as acorn.AnyNode) && names.string(packed.arguments[1]) === "base64") unpacks ??= node;
+            }
           }
           codeRun(node);
           fileUse(node);
@@ -749,6 +785,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
               node.id.properties.some((pr) => pr.type === "Property" && names.keyName(pr.key) === "env"))
             add("env-bulk", node, "const { env } = process");
           break;
+        case "Property":
+          // O walk não visita a chave, e o worm do TanStack lista os arquivos que grava como chaves: `{".vscode/tasks.json": …}`.
+          if (!node.computed && node.key.type === "Literal" && typeof node.key.value === "string") checkString(node.key.value, node.key);
+          break;
         case "MemberExpression": {
           if (node.object.type !== "Super") runtimeExec(node.object, names.propName(node), node);
           // process.env, também por globalThis.process ou por outro nome (`import proc from "node:process"`)
@@ -788,6 +828,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
             const s = node.value;
             checkString(s, node);
             if (s.length === 65 && OBFUSCATOR_ALPHABET.test(node.raw ?? "")) add("obfuscation", node, t("decodificador do obfuscator.io", "obfuscator.io decoder"));
+            if (s.length >= 200 && /^[\w+/=-]+$/.test(s)) packedChars += s.length;
             if (LONG_ENCODED.test(s)) add("encoded-blob", node, `${s.length} chars`);
             else if (s.length > 300 && entropy(s) > 5.2) add("encoded-blob", node, t(`entropia alta (${s.length} chars)`, `high entropy (${s.length} chars)`));
           }
@@ -802,6 +843,10 @@ export function analyzeFile(file: SourceFile): Finding[] {
 
   if (stackFn && stackFns >= 5) add("obfuscation", stackFn, t("funções reescritas pelo js-confuser", "functions rewritten by js-confuser"));
   numericCode();
+  // O conteúdo comprimido tem de ser boa parte do arquivo: um bundle grande, como o do Next.js, tem de tudo um pouco.
+  if (unpacks && packedChars > file.content.length * 0.3 && findings.some((f) => f.rule === "code-load" || f.rule === "eval")) add("packed-code", unpacks);
+  if (plantsHook(new Set(agentTools.keys()), agentTrigger || AGENT_TRIGGER.test(file.content), file.content))
+    add("agent-hook", [...agentTools.values()][0], [...agentTools.keys()].join(", "));
   if (shellSpawned && pipedToStdin && findings.some((f) => f.rule === "network")) add("reverse-shell", shellSpawned, t("shell ligado a uma conexão de rede", "shell wired to a network connection"));
   // Decifra um texto, faz dele um endereço `data:text/javascript` e o importa: é um eval sem a palavra eval.
   if (decrypts && jsDataUrl && dynamicImport) for (const rule of ["eval", "base64-decode"]) add(rule, dynamicImport, t("import() de código decifrado", "import() of decrypted code"));
