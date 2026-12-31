@@ -250,7 +250,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.47
+      - uses: lucasschiavo95/npm-guard@v0.5.48
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -301,7 +301,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.47
+      - uses: lucasschiavo95/npm-guard@v0.5.48
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -324,7 +324,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.47
+      - uses: lucasschiavo95/npm-guard@v0.5.48
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -549,6 +549,8 @@ src/
   registry.ts       registry.npmjs.org e api.npmjs.org
   tarball.ts        download, verificação de hash e leitor de tar/gzip mínimo
   analyzer.ts       regras de detecção por AST
+  analyzer-pool.ts  divide pacotes grandes entre os núcleos da máquina (analyzer-worker.ts)
+  walk.ts           percorre a árvore de cada arquivo
   resolve.ts        o que um nome ou texto vale: constantes, pedaços, codificados e apelidos de require/fetch/process
   remote-deps.ts    dependências que vêm de um site ou do git, fora do npm
   native-file.ts    programa executável com nome de arquivo de dados

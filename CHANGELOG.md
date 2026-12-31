@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.48
+
+Análise mais rápida. Nenhuma regra mudou: em 1.513 pacotes populares, os 7.474 achados são os mesmos, na mesma linha.
+
+- **Pacotes grandes são divididos entre os núcleos da máquina** (até 4, e um por GB de memória). Se não der para usar mais de um núcleo, a análise segue como antes.
+- **Menos trabalho por arquivo**, o que ajuda também em máquinas de um núcleo só: cada trecho do código é visitado uma vez, a linha só é calculada para os achados e textos curtos repetidos são testados uma vez.
+- Numa máquina de 4 núcleos, `check next` (82 MB de JavaScript por versão) caiu de 31 para 15 segundos, e o `scan` de um projeto com 573 pacotes, sem cache, de 111 para 48 segundos.
+
 ## 0.5.47
 
 Com o npm 12 bloqueando scripts de instalação, o malware passou a rodar no uso normal do pacote. Estas regras pegam o que essas amostras (a família do `indexed-btree` e a campanha MALFEX, de 2026) têm em comum.

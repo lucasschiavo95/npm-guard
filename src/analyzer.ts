@@ -1,5 +1,5 @@
 import * as acorn from "acorn";
-import * as walk from "acorn-walk";
+import { walkAncestors } from "./walk.js";
 import type { Finding } from "./types.js";
 import type { SourceFile } from "./tarball.js";
 import { createHash } from "node:crypto";
@@ -202,7 +202,18 @@ const STRING_RULES: [rule: string, test: (s: string) => boolean, max: number][] 
   ["exfil-endpoint", (s) => EXFIL_ENDPOINT.test(s), 2000], ["pipe-to-shell", isPipeToShell, 2000],
   ["reverse-shell", (s) => REVERSE_SHELL.test(s), 2000], ["hidden-process", (s) => HIDDEN_WINDOW.test(s), 2000],
 ];
-const stringRules = (s: string) => STRING_RULES.filter(([, test, max]) => s.length < max && test(s)).map(([rule]) => rule);
+const testRules = (s: string): readonly string[] => STRING_RULES.filter(([, test, max]) => s.length < max && test(s)).map(([rule]) => rule);
+/** Textos curtos ("use strict", "default", "div"…) se repetem milhares de vezes num pacote grande: cada um é testado uma vez só. */
+const tested = new Map<string, readonly string[]>();
+function stringRules(s: string): readonly string[] {
+  if (s.length > 60) return testRules(s);
+  let rules = tested.get(s);
+  if (!rules) {
+    if (tested.size >= 50_000) tested.clear();
+    tested.set(s, rules = testRules(s));
+  }
+  return rules;
+}
 
 /** Comandos que leem a área de transferência (macOS, Linux, Windows). */
 const CLIPBOARD_CMD = /\bpbpaste\b|\bxclip\b[^"'`]*\s-o(ut)?\b|\bxsel\b[^"'`]*\s(-o|--output)\b|\bwl-paste\b|\bGet-Clipboard\b/;
@@ -265,7 +276,8 @@ type Parsed = { ast: acorn.Node } | { error: "syntax" | "depth" };
 const tooDeep = (e: unknown) => e instanceof RangeError || /stack/i.test((e as Error)?.message ?? "");
 
 function parse(code: string): Parsed {
-  const base = { ecmaVersion: "latest" as const, locations: true, allowReturnOutsideFunction: true, allowHashBang: true };
+  // Sem `locations`: guardar linha e coluna de cada nó custava um quarto do tempo, e só a linha dos achados é usada.
+  const base = { ecmaVersion: "latest" as const, allowReturnOutsideFunction: true, allowHashBang: true };
   let depth = false;
   for (const sourceType of ["module", "script"] as const) {
     try {
@@ -294,6 +306,17 @@ const TEXT_RULES: [rule: string, re: RegExp][] = [
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
   ["hidden-process", HIDDEN_TEXT],
 ];
+
+/** Linha (1-based) de muitas posições do mesmo texto. Quebras de linha como no JavaScript, que tem também U+2028 e U+2029. */
+function lineFinder(s: string): (index: number) => number {
+  let starts: number[] | undefined;
+  return (index) => {
+    if (!starts) { starts = [0]; for (const m of s.matchAll(/\r\n|[\r\n\u2028\u2029]/g)) starts.push(m.index + m[0].length); }
+    let low = 0, high = starts.length;
+    while (high - low > 1) { const mid = (low + high) >> 1; if (starts[mid] <= index) low = mid; else high = mid; }
+    return low + 1;
+  };
+}
 
 /** Linha (1-based) de uma posição do texto. */
 function lineAt(s: string, index: number): number {
@@ -418,7 +441,7 @@ function isStringArray(self: string | undefined, fn: acorn.Node | null | undefin
 function envAliasKeys(names: Names, scope: acorn.Node, name: string): (string | undefined)[] | null {
   const keys: (string | undefined)[] = [];
   let ok = true, decls = 0;
-  walk.fullAncestor(scope, (n, _state, anc) => {
+  walkAncestors(scope, (n, anc) => {
     const node = n as acorn.AnyNode;
     if (!ok || node.type !== "Identifier" || node.name !== name) return;
     const p = anc[anc.length - 2] as acorn.AnyNode | undefined;
@@ -493,8 +516,9 @@ const BINDING_NET = new Set(["tcp_wrap", "udp_wrap", "cares_wrap", "tls_wrap", "
 
 export function analyzeFile(file: SourceFile): Finding[] {
   const findings: Finding[] = [];
+  const lineOf = lineFinder(file.content);
   const add = (rule: string, node: acorn.Node, detail?: string) =>
-    findings.push({ rule, file: file.path, line: node.loc?.start.line, detail });
+    findings.push({ rule, file: file.path, line: lineOf(node.start), detail });
 
   // Grande demais para a árvore (memória e tempo): só o texto. O sinal `skipped-file` diz que foi assim.
   if (file.textOnly) return textFindings(file);
@@ -665,7 +689,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     detail: t(`${[...invisible[0]].length} caracteres invisíveis seguidos`, `${[...invisible[0]].length} invisible characters in a row`) });
 
   try {
-    walk.fullAncestor(ast, (n, _state, ancestorNodes) => {
+    walkAncestors(ast, (n, ancestorNodes) => {
       const node = n as acorn.AnyNode;
       const ancestors = ancestorNodes as acorn.AnyNode[];
       // Uma instrução que começa depois de 150 espaços na mesma linha (o ataque ao @react-native-aria, em 2025,
@@ -896,7 +920,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
   // A chave está no próprio código, então não protege nada de ninguém: só esconde o conteúdo de quem analisa o pacote.
   if (lockedPayload && writes) add("decrypt-drop", lockedPayload);
   if (unpacks && packedChars > file.content.length * 0.3 && findings.some((f) => f.rule === "code-load" || f.rule === "eval")) add("packed-code", unpacks);
-  if (plantsHook(new Set(agentTools.keys()), agentTrigger || AGENT_TRIGGER.test(file.content), file.content))
+  if (agentTools.size && plantsHook(new Set(agentTools.keys()), agentTrigger || AGENT_TRIGGER.test(file.content), file.content))
     add("agent-hook", [...agentTools.values()][0], [...agentTools.keys()].join(", "));
   if (shellSpawned && pipedToStdin && findings.some((f) => f.rule === "network")) add("reverse-shell", shellSpawned, t("shell ligado a uma conexão de rede", "shell wired to a network connection"));
   // Decifra um texto, faz dele um endereço `data:text/javascript` e o importa: é um eval sem a palavra eval.
@@ -924,15 +948,32 @@ export function analyzeFile(file: SourceFile): Finding[] {
 const analyzed = new Map<string, Finding[]>();
 const ANALYZED_MAX = 20_000;
 
+const cacheKey = (file: SourceFile): string =>
+  `${lang()}\0${file.loose ? 1 : 0}${file.textOnly ? 1 : 0}\0${file.path}\0${createHash("sha256").update(file.content).digest("base64")}`;
+
+function remember(key: string, findings: Finding[]): void {
+  if (analyzed.size >= ANALYZED_MAX) analyzed.delete(analyzed.keys().next().value!);
+  analyzed.set(key, findings);
+}
+
+/**
+ * Os achados de cada arquivo, na ordem dos arquivos, um a um. `analyzeAllWith` faz o mesmo com os arquivos que ainda não
+ * foram vistos entregues a `many`, que os divide entre os núcleos da máquina (ver analyzer-pool.ts).
+ */
 export function analyzeAll(files: SourceFile[]): Finding[] {
   return files.flatMap((file) => {
-    const key = `${lang()}\0${file.loose ? 1 : 0}${file.textOnly ? 1 : 0}\0${file.path}\0${createHash("sha256").update(file.content).digest("base64")}`;
+    const key = cacheKey(file);
     let findings = analyzed.get(key);
-    if (!findings) {
-      findings = analyzeFile(file);
-      if (analyzed.size >= ANALYZED_MAX) analyzed.delete(analyzed.keys().next().value!);
-      analyzed.set(key, findings);
-    }
+    if (!findings) remember(key, findings = analyzeFile(file));
     return findings.map((f) => ({ ...f }));
   });
+}
+
+export async function analyzeAllWith(files: SourceFile[], many: (files: SourceFile[]) => Promise<Finding[][]>): Promise<Finding[]> {
+  const keys = files.map(cacheKey);
+  const found = keys.map((k) => analyzed.get(k));
+  const missing = files.map((_, i) => i).filter((i) => !found[i]);
+  const fresh = missing.length ? await many(missing.map((i) => files[i])) : [];
+  missing.forEach((i, n) => remember(keys[i], found[i] = fresh[n]));
+  return found.flatMap((list) => list!.map((f) => ({ ...f })));
 }
