@@ -247,7 +247,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.44
+      - uses: lucasschiavo95/npm-guard@v0.5.45
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -298,7 +298,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.44
+      - uses: lucasschiavo95/npm-guard@v0.5.45
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -321,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.44
+      - uses: lucasschiavo95/npm-guard@v0.5.45
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -345,6 +345,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 |---|---|
 | Versão listada como **malware conhecido** no OSV (avisos `MAL-…`) | 100 |
 | Hash do tarball ou do lockfile, ou URL do tarball no lockfile, diferente do registry | 50 |
+| Abre um shell reverso: liga um terminal da máquina a uma conexão de rede | 50 |
 | Publica no npm **e** busca os pacotes do mantenedor ou injeta script de instalação, no mesmo arquivo (malware que se espalha, como o Shai-Hulud) | 50 |
 | Versão nova passou a usar rede, `child_process`, caminhos sensíveis, senhas do navegador, dados de carteiras, persistência, `.bashrc`/`.zshrc`, `npm publish` ou código ofuscado | 30 cada |
 | Registra a máquina como runner do GitHub Actions ou cria workflow com `toJSON(secrets)` | 40 |
@@ -353,6 +354,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Sequência de 16+ caracteres invisíveis, que esconde código num texto que parece vazio (GlassWorm) | 40 |
 | Endereço disfarçado: de trás para a frente, em rot13, base64… | 40 |
 | Manda instalar uma dependência de um site, fora do npm (`"x": "http://…"`) | 40 |
+| Guarda um programa em base64 num campo do `package.json` | 40 |
 | Decodifica um conteúdo, grava num arquivo e executa esse arquivo | 40 |
 | Programa executável com nome de arquivo de dados (`calc.dat`, `logo.png`) | 40 |
 | Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
@@ -371,8 +373,10 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Usa ferramenta que vasculha o disco atrás de segredos (TruffleHog, Gitleaks) **e** rede, no mesmo arquivo | 25 |
 | Entrega o `require` ao escopo global com outro nome (`global['r'] = require`) | 40 |
 | Instala outro pacote enquanto roda, sem mostrar nada na tela | 30 |
+| Carrega outro pacote com o nome ou o `require` disfarçado | 30 |
 | Código ofuscado (`_0x…`, obfuscator.io, js-confuser) | 25 |
 | Executa texto como código dando a ele o `require` | 25 |
+| Essa dependência do git é opcional: se falhar, a instalação não avisa (soma com os 15 do git) | 25 |
 | Lê `process.env` inteiro ou variáveis de segredo **e** usa rede, no mesmo arquivo | 25 |
 | O script de instalação executa um arquivo que baixa, decodifica ou executa comandos | 30 |
 | Instala um executável (`bin`) com o nome de um comando do sistema (`node`, `npm`, `git`…), que roda no lugar do verdadeiro | 30 |
@@ -380,7 +384,8 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Arquivo JS grande demais para a análise completa (acima de 5 MB; até 50 MB, verificado como texto), novo ou alterado | 20 |
 | Executa comandos no sistema: `child_process`, `process.execve`, `node:ffi`, `Bun.spawn`… | 20 |
 | Script de instalação que baixa ou executa comandos ou pacotes (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), direto ou por outro script do pacote (`npm run x`) | 20 |
-| Decodifica base64 **e** executa, no mesmo arquivo | 20 |
+| Script de instalação que é um programa escrito na própria linha (`node -e`) e executa comandos | 20 |
+| Decodifica um conteúdo (base64, cifra ou lista de números) **e** executa, no mesmo arquivo | 20 |
 | Apaga o arquivo que decodificou e executou | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Manda instalar uma dependência direto de um repositório git, fora do npm | 15 |
@@ -388,6 +393,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Versão publicada há menos de 72 horas | 20 |
 | Pacote com menos de 30 dias | 15 |
 | Versão nova passou a usar `child_process` ou rede **só no executável** (`bin`) de um pacote que também é biblioteca (no lugar dos 30 pontos) | 10 |
+| Script de instalação que esconde tudo o que mostraria na tela (`> /dev/null 2>&1`) | 10 |
 | Módulos de rede | 10 |
 | Compila código em tempo de execução (`vm`, `module._compile`) | 10 |
 | Blobs codificados longos (tabelas de dados embutidas) | 10 |
@@ -490,6 +496,7 @@ O npm-guard é uma **heurística**: pontuação alta pede revisão manual; pontu
   - **bibliotecas legítimas comprometidas**, comparadas com a versão anterior, como num PR: **180 de 206 em ALTO** e 201 (98%) com alerta. Contando a idade da versão no dia seguinte à descoberta (`recent-release`), **200** em ALTO; com a quarentena de 3 dias (`min-age: 3`), **204**;
   - **pacotes criados para atacar**, avaliados como no dia em que foram descobertos: **366 de 499 em ALTO** e 481 (96%) com alerta. Contando a idade da versão, **421** em ALTO; com a quarentena de 3 dias, **471**. Os que passam quase sempre não têm código que rode na instalação (só reservam o nome, são spam ou trazem só um binário) ou deixam o código malicioso numa dependência, que o `scan` do lockfile analisa à parte;
   - **nas amostras mais novas o resultado é pior.** Em 275 pacotes maliciosos de agosto a outubro de 2026 (um por nome, sorteados), **116 em ALTO** e 199 (72%) com alerta; contando a idade da versão, 144 e 232 (84%). Em outras 256 do mesmo período, que o projeto nunca tinha visto, foi pior ainda: **113 em ALTO** e 133 (52%) com alerta, sem contar a idade. A maior parte dos que passam não tem código malicioso no próprio pacote (famílias com nome de empresa e versão 100.0.0, spam sem JavaScript, só um binário), mas alguns têm: ofuscadores menos comuns e um código cifrado dividido entre vários pacotes;
+  - **com as regras da 0.5.45**, em 317 pacotes de abril a junho de 2026 que o projeto nunca tinha visto (um por nome): **248 em ALTO** (antes, 238) e 270 (85%) com alerta, sem contar a idade da versão. Boa parte é de campanhas que o projeto já conhecia por outros pacotes, então espere menos numa campanha nova;
   - **um backdoor acrescentado a uma biblioteca que já usava rede só é pego se o endereço estiver escrito na chamada.** O `xrpl` e o `@solana/web3.js` passaram a mandar chaves privadas para um domínio novo com um `fetch("https://…")`, e o `new-endpoint` acusa (MÉDIO; ALTO contando a idade da versão). Um endereço montado em tempo de execução, ou um domínio que a biblioteca já chamava, passa;
   - o acervo foi montado principalmente com o GuardDog, outra ferramenta de detecção, então os números podem favorecer quem procura padrões parecidos. As 9 reproduções de ataques dos testes automáticos são reconstruídas a partir dos relatórios públicos.
 - **Testado numa Action de verdade**, num repositório de teste no GitHub, com PRs reais: dependência comum, dependência com script de instalação (reprova e depois é aprovada no `.npm-guard.json`), PR do Dependabot, monorepo com pnpm e yarn em subpastas (um job por lockfile), lockfile adulterado (o `resolved` e a integridade trocados: ALTO 100, reprova e aparece no Code scanning) e PR com 1.295 dependências novas. Os problemas encontrados ali (a troca de origem no lockfile que passava sem análise, o alerta que não aparecia no Code scanning, o comentário de um lockfile sobrescrito pelo de outro e o cache que não era salvo num PR reprovado) foram corrigidos.

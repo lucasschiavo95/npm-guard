@@ -350,6 +350,12 @@ export class Names {
     return known ? texts.join(sep) : null;
   }
 
+  /** O valor que um nome guarda, se ele só recebe um (`const x = [...].join("")`); qualquer outra coisa volta como está. */
+  origin(node: Node): Node {
+    for (let hops = 0; hops < 5 && node.type === "Identifier" && this.only(node.name); hops++) node = this.inits.get(node.name)![0];
+    return node;
+  }
+
   // --- Nomes de propriedades e de quem é chamado ---
 
   /** Nome da propriedade em `a.b` ou `a["b"]`; null se for dinâmica. */

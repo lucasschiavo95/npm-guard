@@ -2,7 +2,7 @@ import type { RemoteDep } from "./remote-deps.js";
 import { INSTALL_SCRIPTS, levelOf, type Finding, type Report, type Signal } from "./types.js";
 import { versionsByDate, type Packument, type VersionMeta } from "./registry.js";
 import { findLookalike } from "./typosquat.js";
-import { analyzeFile, EXFIL_ENDPOINT } from "./analyzer.js";
+import { analyzeFile, EXFIL_ENDPOINT, REVERSE_SHELL } from "./analyzer.js";
 import { mirrorTarball } from "./lockfile.js";
 import { t } from "./i18n.js";
 
@@ -202,6 +202,34 @@ const SIGNALS = {
     reason: () => t("Instala outro pacote enquanto roda, sem mostrar nada na tela (esse pacote não aparece nas dependências)",
       "Installs another package while running, showing nothing on screen (that package is not listed in the dependencies)"),
   },
+  "reverse-shell": {
+    points: 50,
+    reason: () => t("Abre um shell reverso: liga um terminal desta máquina a uma conexão de rede e entrega o controle a quem está do outro lado",
+      "Opens a reverse shell: wires a terminal on this machine to a network connection and hands control to whoever is on the other end"),
+  },
+  "disguised-require": {
+    points: 30,
+    reason: () => t("Carrega outro pacote com o nome ou o `require` disfarçado, para a dependência não aparecer numa busca",
+      "Loads another package with its name or the `require` disguised, so the dependency does not show up in a search"),
+  },
+  "manifest-payload": {
+    points: 40,
+    reason: (field: string) => t(`Guarda um programa em base64 no campo "${field}" do package.json`, `Stores a base64-encoded program in the "${field}" field of package.json`),
+  },
+  "install-inline-exec": {
+    points: 20,
+    reason: () => t("O script de instalação é um programa escrito na própria linha (node -e) que executa comandos",
+      "The install script is a program written inline (node -e) that runs commands"),
+  },
+  "install-silenced": {
+    points: 10,
+    reason: () => t("O script de instalação esconde tudo o que mostraria na tela (> /dev/null 2>&1)", "The install script hides everything it would print (> /dev/null 2>&1)"),
+  },
+  "git-optional": {
+    points: 25,
+    reason: () => t("A dependência do git é opcional: se algo falhar, a instalação não avisa. Foi assim que o worm de maio de 2026 (TanStack, @antv) rodou o próprio código",
+      "The git dependency is optional: if something fails, the install says nothing. This is how the May 2026 worm (TanStack, @antv) ran its code"),
+  },
   obfuscation: { points: 25, reason: () => t("Código ofuscado (obfuscator.io, js-confuser e parecidos)", "Obfuscated code (obfuscator.io, js-confuser and similar)") },
   "encoded-blob": {
     points: 10,
@@ -231,7 +259,7 @@ const SIGNALS = {
     reason: () => t("Lê process.env inteiro ou variáveis de segredo e usa rede no mesmo arquivo (possível exfiltração)",
       "Reads all of process.env or secret variables and uses the network in the same file (possible exfiltration)"),
   },
-  "decode-exec": { points: 20, reason: () => t("Decodifica base64 e executa código no mesmo arquivo", "Decodes base64 and runs code in the same file") },
+  "decode-exec": { points: 20, reason: () => t("Decodifica um conteúdo (base64, cifra ou lista de números) e executa código no mesmo arquivo", "Decodes content (base64, cipher or list of numbers) and runs code in the same file") },
   "decode-spawn": { points: 10, reason: () => t("Decodifica base64 e usa child_process no mesmo arquivo", "Decodes base64 and uses child_process in the same file") },
 } as const;
 
@@ -277,9 +305,13 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install", "reverse-shell", "disguised-require", "manifest-payload", "install-inline-exec", "git-optional",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
+
+/** Um comando do sistema dentro de um `node -e` no script de instalação. */
+const INLINE_EXEC = /child_process|\bexec(File)?(Sync)?\s*\(|\bspawn(Sync)?\s*\(/;
+const SILENCED = />\s*(\/dev\/null|nul)\s+2>\s*(&1|\/dev\/null|nul)|&>\s*\/dev\/null/i;
 
 export interface ScoreInput {
   packument: Packument;
@@ -437,6 +469,7 @@ export function buildReport(i: ScoreInput): Report {
   if (i.weeklyDownloads !== null && i.weeklyDownloads < 500) add("low-downloads", i.weeklyDownloads);
   if (!i.meta.repository) add("no-repo");
 
+  let scriptShell = false; // o próprio script de instalação abre um shell reverso
   let scriptExfil = false; // o próprio script de instalação manda dados para um serviço de coleta
   const installScripts = INSTALL_SCRIPTS.filter((k) => i.meta.scripts?.[k]);
   if (installScripts.length) {
@@ -447,6 +480,11 @@ export function buildReport(i: ScoreInput): Report {
     if (prevBody === "") add("new-install-script", i.version);
     const danger = dangerAt(body);
     if (danger !== -1) add("install-script-dangerous", excerpt(body, danger));
+    if (prevBody !== body) {
+      if (danger !== -1 && NODE_INLINE.test(body) && INLINE_EXEC.test(body)) add("install-inline-exec");
+      if (SILENCED.test(body)) add("install-silenced");
+    }
+    scriptShell = REVERSE_SHELL.test(body) && !(prevBody && REVERSE_SHELL.test(prevBody));
     scriptExfil = EXFIL_ENDPOINT.test(body) && !(prevBody && EXFIL_ENDPOINT.test(prevBody));
   }
 
@@ -454,6 +492,7 @@ export function buildReport(i: ScoreInput): Report {
     const known = new Set(i.prevMeta?.remoteDeps?.map((d) => d.origin));
     const added = new Map((i.meta.remoteDeps ?? []).filter((d) => d.kind === kind && !known.has(d.origin)).map((d) => [d.name, `${d.name} (${d.url.slice(0, 100)})`]));
     if (added.size) add(id, [...added.values()].slice(0, 3).join(", ") + (added.size > 3 ? t(` e mais ${added.size - 3}`, ` and ${added.size - 3} more`) : ""));
+    if (kind === "git" && i.meta.remoteDeps?.some((d) => d.optional && added.has(d.name))) add("git-optional");
   }
 
   // O marcador é publicado pela conta do npm: "nunca tinha publicado" é verdade, mas só confunde.
@@ -502,9 +541,12 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh((f) => together(f, "npm-publish", ["maintainer-enum", "install-hook-inject"]))) add("worm-publish");
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
   if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
+  if (scriptShell || fresh(rule("reverse-shell"))) add("reverse-shell");
+  const payload = cur.find((x) => x.rule === "manifest-payload");
+  if (payload && !(prev && has(prev, "manifest-payload"))) add("manifest-payload", payload.detail ?? "");
   if (fresh(rule("hidden-code"))) add("hidden-code");
   if (fresh(rule("invisible-code"))) add("invisible-code");
-  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install"] as const) if (fresh(rule(r))) add(r);
+  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install", "disguised-require"] as const) if (fresh(rule(r))) add(r);
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.45
+
+Mais malware recente em ALTO, com regras feitas a partir de 471 amostras de abril a outubro de 2026. Conferidas em outras 317 que não serviram para criá-las: de 238 para 248 em ALTO. Em 3.000 pacotes legítimos dos mais baixados, nenhum mudou de nível nem ganhou alerta.
+
+- **Shell reverso** (`reverse-shell`, 50 pontos): `bash -i >& /dev/tcp/…`, `nc -e /bin/sh`, ou um shell ligado a uma conexão de rede. Antes ficava em MÉDIO.
+- **O worm do `binding.gyp`** (autotel, awaitly, `@redhat-cloud-services`): o código guardado como uma lista enorme de números dentro de um `eval` agora conta como conteúdo decodificado. De MÉDIO para ALTO.
+- **O worm de maio de 2026** (TanStack, `@antv`): dependência do git em `optionalDependencies` (`git-optional`, 25 pontos), que falha sem avisar.
+- **Script de instalação:** programa escrito na própria linha (`node -e "…"`) que executa comandos (`install-inline-exec`, 20 pontos) e saída toda escondida (`install-silenced`, 10 pontos).
+- **Dependência disfarçada** (`disguised-require`, 30 pontos): `module['require']("x")` ou `import()` de um nome montado em pedaços.
+- **Programa em base64 num campo do `package.json`** (`manifest-payload`, 40 pontos).
+- `Function` montado com letras embaralhadas conta como ofuscação e `eval`; `import()` de um código decifrado na hora conta como `eval`.
+
 ## 0.5.44
 
 - **Segurança, `npm-guard install` num projeto que não é seu:** a configuração do próprio projeto podia rodar código **antes** da análise, mesmo com `--dry-run`: um `git=` no `.npmrc` com uma dependência git, `.pnpmfile.cjs`, `pnpmfile` no `.npmrc` (pnpm 9 e 10), `yarnPath` e plugins do yarn, `scanner` do bun. Afeta da 0.5.39 à 0.5.43. O `scan` e a Action só leem o lockfile e não eram afetados. Agora:

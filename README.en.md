@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.44
+      - uses: lucasschiavo95/npm-guard@v0.5.45
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -295,7 +295,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.44
+      - uses: lucasschiavo95/npm-guard@v0.5.45
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.44
+      - uses: lucasschiavo95/npm-guard@v0.5.45
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -342,6 +342,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 |---|---|
 | Version listed as **known malware** in OSV (`MAL-…` advisories) | 100 |
 | Tarball or lockfile hash, or the tarball URL in the lockfile, differs from the registry | 50 |
+| Opens a reverse shell: wires a terminal on the machine to a network connection | 50 |
 | Publishes to npm **and** looks up the maintainer's packages or injects an install script, in the same file (self-spreading malware, like Shai-Hulud) | 50 |
 | New version started using network, `child_process`, sensitive paths, browser passwords, wallet data, persistence, `.bashrc`/`.zshrc`, `npm publish` or obfuscated code | 30 each |
 | Registers the machine as a GitHub Actions runner or creates a workflow with `toJSON(secrets)` | 40 |
@@ -350,6 +351,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Run of 16+ invisible characters, hiding code inside text that looks empty (GlassWorm) | 40 |
 | Disguised address: backwards, in rot13, base64… | 40 |
 | Installs a dependency from a website, outside npm (`"x": "http://…"`) | 40 |
+| Stores a base64-encoded program in a field of `package.json` | 40 |
 | Decodes content, writes it to a file and runs that file | 40 |
 | Executable program named like a data file (`calc.dat`, `logo.png`) | 40 |
 | A new version added an install script (the previous one had none) | 30 |
@@ -368,8 +370,10 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) **and** the network, in the same file | 25 |
 | Hands `require` to the global scope under another name (`global['r'] = require`) | 40 |
 | Installs another package while running, showing nothing on screen | 30 |
+| Loads another package with its name or the `require` disguised | 30 |
 | Obfuscated code (`_0x…`, obfuscator.io, js-confuser) | 25 |
 | Runs text as code and hands it `require` | 25 |
+| That git dependency is optional: if it fails, the install says nothing (adds to the 15 for git) | 25 |
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
 | The install script runs a file that downloads, decodes or runs commands | 30 |
 | Installs an executable (`bin`) named after a system command (`node`, `npm`, `git`…), which runs instead of the real one | 30 |
@@ -377,7 +381,8 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | JS file too large for full analysis (over 5 MB; up to 50 MB, checked as text), new or changed | 20 |
 | Runs system commands: `child_process`, `process.execve`, `node:ffi`, `Bun.spawn`… | 20 |
 | Install script that downloads or runs commands or packages (`curl`, `wget`, `sh`, `npx`, `git clone`, `python -c`…), directly or through another of its scripts (`npm run x`) | 20 |
-| Decodes base64 **and** executes, in the same file | 20 |
+| Install script that is a program written inline (`node -e`) and runs commands | 20 |
+| Decodes content (base64, cipher or list of numbers) **and** executes, in the same file | 20 |
 | Deletes the file it decoded and ran | 20 |
 | `eval` / `new Function` / `new module.constructor` | 15 |
 | Installs a dependency straight from a git repository, outside npm | 15 |
@@ -385,6 +390,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Version published less than 72 hours ago | 20 |
 | Package younger than 30 days | 15 |
 | New version started using `child_process` or the network **only in the executable** (`bin`) of a package that is also a library (instead of the 30 points) | 10 |
+| Install script that hides everything it would print (`> /dev/null 2>&1`) | 10 |
 | Network modules | 10 |
 | Compiles code at runtime (`vm`, `module._compile`) | 10 |
 | Long encoded blobs (embedded data tables) | 10 |
@@ -487,6 +493,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
   - **compromised legitimate libraries**, compared with the previous version, as in a PR: **180 of 206 HIGH** and 201 (98%) with an alert. Counting the version's age on the day after discovery (`recent-release`), **200** HIGH; with the 3-day quarantine (`min-age: 3`), **204**;
   - **packages made to attack**, scored as on the day they were found: **366 of 499 HIGH** and 481 (96%) with an alert. Counting the version's age, **421** HIGH; with the 3-day quarantine, **471**. The ones that pass almost always have no code that runs on install (they only squat the name, are spam or ship only a binary) or keep the malicious code in a dependency, which the lockfile `scan` analyzes separately;
   - **on the newest samples the result is worse.** In 275 malicious packages from August to October 2026 (one per name, drawn at random), **116 HIGH** and 199 (72%) with an alert; counting the version's age, 144 and 232 (84%). In another 256 from the same period, which the project had never seen, it was worse still: **113 HIGH** and 133 (52%) with an alert, not counting age. Most of the ones that pass have no malicious code in the package itself (families with a company's name and version 100.0.0, spam with no JavaScript, only a binary), but some do: less common obfuscators and encrypted code split across several packages;
+  - **with the 0.5.45 rules**, in 317 packages from April to June 2026 that the project had never seen (one per name): **248 HIGH** (238 before) and 270 (85%) with an alert, not counting the version's age. Many belong to campaigns the project already knew from other packages, so expect less on a new campaign;
   - **a backdoor added to a library that already used the network is only caught if the address is written in the call.** `xrpl` and `@solana/web3.js` started sending private keys to a new domain with a `fetch("https://…")`, and `new-endpoint` flags it (MEDIUM; HIGH counting the version's age). An address built at run time, or a domain the library already called, gets through;
   - the dataset was built mostly with GuardDog, another detection tool, so the numbers may favor tools that look for similar patterns. The 9 attack reproductions in the automated tests are rebuilt from public reports.
 - **Tested in a real Action**, in a test repository on GitHub, with real PRs: a common dependency, a dependency with an install script (fails, then gets approved in `.npm-guard.json`), a Dependabot PR, a monorepo with pnpm and yarn in subfolders (one job per lockfile), a tampered lockfile (`resolved` and integrity swapped: HIGH 100, fails the job and shows up in Code scanning) and a PR with 1,295 new dependencies. The problems found there (a lockfile source swap that skipped analysis, an alert that did not show up in Code scanning, one lockfile's comment overwritten by another's, and the cache not being saved on a failing PR) were fixed.
