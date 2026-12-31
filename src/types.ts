@@ -35,6 +35,8 @@ export interface Report {
   signals: Signal[];
   findings: Finding[];
   filesScanned: number;
+  /** Quantas dependências diretas o pacote traz: o `check` avisa que elas não foram analisadas. */
+  directDeps?: number;
   /** Versão anterior usada na comparação (só o comportamento novo pontua). */
   comparedWith?: string;
   /** true quando a comparação é de uma dependência NOVA com uma versão estabelecida do próprio pacote. */

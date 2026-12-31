@@ -252,7 +252,7 @@ Sinais fracos sozinhos, que somam com os outros.
 ### `drop-and-run`
 **40 pontos.** O código decodifica um conteúdo em base64 (ou cifrado), grava num arquivo e carrega ou executa **esse mesmo arquivo**.
 
-- **Exemplo:** o `get-power` (2026) trazia o malware em `parse.ts.map`, com cara de source map. O `index.js` o decodificava para `parsetmp.js`, dava `require` nele e apagava os dois.
+- **Exemplo:** o `get-power` (2026) trazia o malware em `parse.ts.map`, com cara de source map. O `index.js` o decodificava para `parsetmp.js`, dava `require` nele e apagava os dois. O `crypto-reader-info` (2026) usava um nome sorteado a cada execução, na pasta temporária.
 - **Legítimo quando:** raramente. Algumas ferramentas embutem um binário e o extraem para executar.
 - **O que fazer:** decodifique o conteúdo sem executar e leia o que sai. Este sinal não é aceito pelo `baseline`.
 

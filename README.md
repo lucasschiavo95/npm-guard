@@ -184,7 +184,7 @@ npm-guard check axios@1.7.0 -v      # -v mostra arquivo:linha de cada ocorrênci
 npm-guard check algum-pacote --diff # compara com a versão anterior
 ```
 
-O `check` olha só o pacote pedido, não as dependências que ele traz.
+O `check` olha só o pacote pedido, não as dependências que ele traz. Muito ataque põe o malware numa dependência: para analisar tudo sem instalar nada, use `npm-guard install <pacote> --dry-run`.
 
 ### Instalar uma dependência nova com segurança
 
@@ -250,7 +250,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.48
+      - uses: lucasschiavo95/npm-guard@v0.5.49
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -301,7 +301,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.48
+      - uses: lucasschiavo95/npm-guard@v0.5.49
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -324,7 +324,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.48
+      - uses: lucasschiavo95/npm-guard@v0.5.49
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6

@@ -11,6 +11,8 @@ const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
 export interface VersionMeta {
   version: string;
   scripts?: Record<string, string>;
+  /** Quantas dependências diretas esta versão traz. */
+  directDeps?: number;
   repository?: { url?: string } | string;
   deprecated?: string;
   /** Conta que publicou esta versão ("GitHub Actions" quando sai por Trusted Publishing). */
@@ -96,6 +98,7 @@ function compact(p: Packument): Packument {
       ...(isPrebuilt(p.name, m, all) ? { prebuilt: true } : {}),
       ...(isPlaceholder(p.name, m) ? { placeholder: true } : {}),
       ...(remote.length ? { remoteDeps: remote } : {}),
+      ...(Object.keys((m as { dependencies?: object }).dependencies ?? {}).length ? { directDeps: Object.keys((m as { dependencies?: object }).dependencies!).length } : {}),
     };
   }
   return { name: p.name, "dist-tags": p["dist-tags"] ?? {}, versions, time: p.time ?? {}, maintainers: p.maintainers };

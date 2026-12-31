@@ -85,6 +85,11 @@ export function printReport(r: Report, verbose: boolean): void {
     const rest = r.findings.length - LIMITS.verboseFindings;
     if (rest > 0) log(c.dim(t(`  … e mais ${rest}`, `  … and ${rest} more`)));
   }
+  if (r.directDeps) {
+    const n = r.directDeps, all = `npm-guard install ${r.name}@${r.version} --dry-run`;
+    log(c.dim("\n" + one(t(`Só este pacote foi analisado, não ${n === 1 ? "a dependência direta que ele traz" : `as ${n} dependências diretas que ele traz`}. Para analisar tudo, sem instalar: ${all}`,
+      `Only this package was analyzed, not the ${n === 1 ? "direct dependency" : `${n} direct dependencies`} it brings. To analyze everything without installing: ${all}`))));
+  }
   log(c.dim("\n" + DISCLAIMER() + "\n"));
 }
 

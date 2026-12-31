@@ -20,9 +20,9 @@ const BATCH_CHARS = 400_000, BATCH_FILES = 60;
 interface Batch { files: SourceFile[]; done: (found: Finding[][]) => void }
 interface Slot { worker: Worker; batch?: Batch }
 
-/** Um worker por GB de memória da máquina, ou do limite do container (Node 20+; 0 ou um número enorme quando não há). */
+/** Um worker a cada 2 GB de memória da máquina, ou do limite do container (Node 20+; 0 ou um número enorme quando não há). */
 const memory = Math.min(totalmem(), process.constrainedMemory?.() || Infinity);
-const size = Math.min(MAX_WORKERS, availableParallelism?.() ?? cpus().length, Math.floor(memory / 2 ** 30));
+const size = Math.min(MAX_WORKERS, availableParallelism?.() ?? cpus().length, Math.round(memory / 2 ** 31));
 const queue: Batch[] = [];
 const slots = new Set<Slot>();
 let broken = size < 2;
@@ -50,7 +50,8 @@ function open(): void {
     worker = new Worker(new URL("./analyzer-worker.js", import.meta.url), {
       workerData: { lang: lang() }, execArgv: [],
       // A pilha do processo principal: com a de 4 MB dos workers, `too-deep` dependeria do tamanho do pacote.
-      resourceLimits: { stackSizeMb: 1.15 },
+      // Um arquivo hostil de 5 MB leva um worker a cerca de 1 GB no total. Se passar do limite, o worker cai e o lote dele é analisado neste processo.
+      resourceLimits: { stackSizeMb: 1.15, maxOldGenerationSizeMb: 1024 },
     });
   } catch {
     broken = true;
