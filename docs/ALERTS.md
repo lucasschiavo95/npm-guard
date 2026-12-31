@@ -263,6 +263,20 @@ Weak on their own; they add up with other signals.
 - **Legitimate when:** almost never. Embedding compressed WebAssembly is common and does not count, because it is not run as text. None of the 3,000 most downloaded npm packages triggers it.
 - **What to do:** do not install it without knowing what is in there.
 
+### `hidden-process`
+**25 points.** The code starts a process detached from the program (`detached`), with no window (`windowsHide`) and no output, or a hidden PowerShell window (`-WindowStyle Hidden`). The process keeps running after the program ends, and nobody sees it.
+
+- **Example:** `sort-btree` (2026), an imitation of `sorted-btree`, had this inside `BTree.set`: when the program stored key 100, the malware started, with no install script at all. `array-frames` and `native-runner` did the same when imported.
+- **Legitimate when:** a command-line tool keeps a server in the background or sends telemetry without blocking the terminal (`playwright`, `@expo/cli`). In a math, date or color library there is no explanation for it. In an update, it only counts if the previous version did not run commands or if the new code is obfuscated.
+- **What to do:** check which program is started and with which arguments. Together with obfuscated code, do not install it.
+
+### `decrypt-drop`
+**40 points.** The code decrypts content (`createDecipheriv`) with a key written in the code itself and saves the result to disk. A key in plain sight protects nothing: it only keeps whoever analyzes the package from seeing the content.
+
+- **Example:** `imgbundle` (2026, MALFEX campaign) decrypted a `banner.jpg` that came from another package, saved the result and deleted the original.
+- **Legitimate when:** rarely, such as tools that open a file format with a public, well-known key. Decrypting with a password received from outside does not count. None of the 3,000 most downloaded npm packages triggers it.
+- **What to do:** find out what comes out of the decryption, without running it. `baseline` never accepts this signal.
+
 ### `disguised-binary`
 **40 points.** A file named like data, text, an image or a font (`.dat`, `.png`, `.txt`, `.map`…) is actually an executable program for Linux, macOS or Windows. The alert shows which ones.
 

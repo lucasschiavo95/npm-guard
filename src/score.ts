@@ -178,6 +178,16 @@ const SIGNALS = {
     points: 40,
     reason: () => t("Descomprime um programa embutido em base64 no próprio arquivo e o executa", "Decompresses a program embedded in the file as base64 and runs it"),
   },
+  "hidden-process": {
+    points: 25,
+    reason: () => t("Inicia um processo escondido em segundo plano: sem janela, sem saída, e que continua rodando depois que o programa termina",
+      "Starts a hidden background process: no window, no output, and it keeps running after the program ends"),
+  },
+  "decrypt-drop": {
+    points: 40,
+    reason: () => t("Decifra um conteúdo com uma chave escrita no próprio código e grava o resultado em disco",
+      "Decrypts content with a key written in the code itself and saves the result to disk"),
+  },
   "disguised-binary": {
     points: 40,
     reason: (files: string) => t(`Programa executável com nome de arquivo de dados: ${files}`, `Executable program named like a data file: ${files}`),
@@ -314,7 +324,7 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install", "reverse-shell", "disguised-require", "agent-hook", "packed-code", "manifest-payload", "install-inline-exec", "git-optional",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install", "reverse-shell", "disguised-require", "agent-hook", "packed-code", "decrypt-drop", "manifest-payload", "install-inline-exec", "git-optional",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -553,12 +563,15 @@ export function buildReport(i: ScoreInput): Report {
   if (fresh(rule("github-backdoor"))) add("github-backdoor");
   if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
   if (scriptShell || fresh(rule("reverse-shell"))) add("reverse-shell");
+  // Uma ferramenta que já executava comandos e passa a deixar um em segundo plano (playwright, aws-cdk) não é novidade
+  // que se note; uma biblioteca que não executava nada é, e qualquer uma cujo código novo veio ofuscado também.
+  if (fresh(rule("hidden-process")) && (!prev || !has(prev, "child_process") || fresh(rule("obfuscation")))) add("hidden-process");
   if (fresh(rule("agent-hook"))) add("agent-hook", AGENT_TOOLS(cur.find((x) => x.rule === "agent-hook")?.detail));
   const payload = cur.find((x) => x.rule === "manifest-payload");
   if (payload && !(prev && has(prev, "manifest-payload"))) add("manifest-payload", payload.detail ?? "");
   if (fresh(rule("hidden-code"))) add("hidden-code");
   if (fresh(rule("invisible-code"))) add("invisible-code");
-  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install", "disguised-require", "packed-code"] as const) if (fresh(rule(r))) add(r);
+  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install", "disguised-require", "packed-code", "decrypt-drop"] as const) if (fresh(rule(r))) add(r);
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);
