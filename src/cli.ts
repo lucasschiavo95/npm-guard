@@ -11,7 +11,7 @@ import { NotOnNpm, parseSpec } from "./registry.js";
 import { distance, findLookalike } from "./typosquat.js";
 import { c, DOWNLOADS_FAILED, log, one, parseLevel, printReport, printScan, renderMarkdown, resemblesNote } from "./report.js";
 import { setLang, t } from "./i18n.js";
-import { mistyped, ownScripts, safeInstall, validSpec } from "./safe-install.js";
+import { mistyped, ownScripts, safeInstall, validSpec, workspaceRoot } from "./safe-install.js";
 import { createInterface } from "node:readline/promises";
 import { renderSarif } from "./sarif.js";
 import { LEVEL_RANK } from "./types.js";
@@ -31,7 +31,13 @@ function lockfilesFor(arg: string | undefined): string[] {
   // usedLockfile antes de conferir: um package-lock.json trocado por npm-shrinkwrap.json não existe mais, e o outro vale.
   if (dir === null && existsSync(usedLockfile(arg!))) return [usedLockfile(arg!)];
   const found = dir === null ? [] : lockfilesIn(dir);
-  if (found.length) return found;
+  if (found.length) {
+    const root = arg === undefined ? workspaceRoot(dir!) : undefined;
+    if (root && lockfilesIn(root).length)
+      console.error(c.yellow(t(`Atenção: esta pasta faz parte do workspace de ${relative(process.cwd(), root)}, e o lockfile usado na instalação é o de lá: npm-guard scan ${relative(process.cwd(), root)}`,
+        `Note: this folder is part of the workspace in ${relative(process.cwd(), root)}, and the lockfile used to install is the one there: npm-guard scan ${relative(process.cwd(), root)}`)));
+    return found;
+  }
   console.error(dir === null || dir === "."
     ? t(`Arquivo não encontrado: ${arg && dir === null ? arg : "package-lock.json"}`, `File not found: ${arg && dir === null ? arg : "package-lock.json"}`)
     : t(`Nenhum lockfile em ${dir}`, `No lockfile in ${dir}`));
@@ -45,13 +51,17 @@ function noLockfileHint(dir: string): string {
   if (existsSync(join(dir, "bun.lockb")))
     return t("Há um bun.lockb (binário), que não é suportado. Gere o bun.lock em texto com: bun install --save-text-lockfile",
       "There is a bun.lockb (binary), which is not supported. Generate the text bun.lock with: bun install --save-text-lockfile");
-  for (let up = resolve(dir); dirname(up) !== up;) {
-    up = dirname(up);
-    if (!lockfilesIn(up).length) continue;
-    const path = relative(process.cwd(), up) || ".";
-    return t(`Há um lockfile em ${path}: rode lá, ou use npm-guard scan ${path}`, `There is a lockfile in ${path}: run there, or use npm-guard scan ${path}`);
+  const up = withLockfile(dir);
+  if (!up) return whereToRun();
+  const path = relative(process.cwd(), up) || ".";
+  return t(`Há um lockfile em ${path}: rode lá, ou use npm-guard scan ${path}`, `There is a lockfile in ${path}: run there, or use npm-guard scan ${path}`);
+}
+/** A pasta mais próxima, a própria ou acima, que tem um lockfile. */
+function withLockfile(dir: string): string | undefined {
+  for (let up = resolve(dir); ; up = dirname(up)) {
+    if (lockfilesIn(up).length) return up;
+    if (dirname(up) === up) return;
   }
-  return whereToRun();
 }
 /** `github:a/b`, uma URL ou `./pasta`: não são nomes do registry npm, e o erro do registry (405) não explicaria. */
 const REGISTRY_NAME = /^(@[^/\s@:]+\/)?[^/\s@:]+$/;
@@ -348,15 +358,15 @@ program
   .command(t("allow <pacote@versao...>", "allow <package@version...>"))
   .description(t("Marca versões exatas como revisadas em .npm-guard.json (uma versão nova é comparada com a aprovada)",
     "Marks exact versions as reviewed in .npm-guard.json (a new version is compared with the approved one)"))
-  .option(t("--lockfile <arquivo>", "--lockfile <file>"), t("grava no .npm-guard.json ao lado deste lockfile (padrão: na pasta atual)",
-    "writes to the .npm-guard.json next to this lockfile (default: in the current folder)"))
+  .option(t("--lockfile <arquivo>", "--lockfile <file>"), t("grava no .npm-guard.json ao lado deste lockfile (padrão: na pasta do projeto)",
+    "writes to the .npm-guard.json next to this lockfile (default: in the project's folder)"))
   .action((specs: string[], o: { lockfile?: string }) => {
     const parsed = specs.map((s) => {
       const { name, version } = parseSpec(s);
       if (!version || NOT_EXACT.test(version)) { console.error(t(`Informe a versão exata: ${name}@1.2.3`, `Give the exact version: ${name}@1.2.3`)); process.exit(2); }
       return { name, version };
     });
-    const f = addAllow(o.lockfile ? dirname(resolve(o.lockfile)) : process.cwd(), parsed);
+    const f = addAllow(o.lockfile ? dirname(resolve(o.lockfile)) : withLockfile(process.cwd()) ?? process.cwd(), parsed);
     console.log(`${t("Aprovado em", "Approved in")} ${f}: ${parsed.map((p) => `${p.name}@${p.version}`).join(", ")}`);
   });
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.50
+
+**Se você usa o `npm-guard install` em um monorepo (workspaces), atualize.**
+
+- **Um pacote podia ser instalado sem ser analisado.** Com npm, pnpm ou bun, se a pasta de um pacote do monorepo tivesse um lockfile próprio, esquecido ali, o `install` analisava esse arquivo, mas o gerenciador usava o da raiz. O resultado dizia "0 novos… Analisado e instalado". Agora vale sempre o lockfile da raiz.
+- **Duas proteções para isso não voltar de outro jeito:** qualquer lockfile que o gerenciador mude em outra pasta também é analisado, e nada é instalado se o pacote pedido não estiver no lockfile analisado.
+- **Monorepo ainda sem lockfile:** dava erro e deixava um `package-lock.json` na raiz.
+- **`package-lock=false` no `.npmrc`:** a instalação usa as versões analisadas; antes o npm as escolhia de novo. Com `save=false`, o `install` dava erro e agora funciona.
+- **pnpm dentro de um pacote do monorepo:** o `install` pedia confirmação à toa, por não conseguir ler a configuração.
+- **`allow` numa subpasta** grava o `.npm-guard.json` ao lado do lockfile. Antes criava um arquivo que nunca era lido.
+- **O `scan`** avisa quando o lockfile da pasta não é o usado na instalação.
+
 ## 0.5.49
 
 - **`npm-guard install` numa subpasta do projeto** (como `src/`), sem `package.json` próprio: o npm grava no projeto de cima, e o npm-guard não percebia. Dava erro e deixava o `package.json` e o lockfile alterados, até com `--dry-run`. Agora ele usa a mesma pasta que o npm, o pnpm, o yarn e o bun usam: analisa, instala e desfaz ali. A configuração dessa pasta que roda código também passa a ser mostrada antes.
