@@ -256,6 +256,20 @@ Weak on their own; they add up with other signals.
 - **Legitimate when:** in tools that load modules on their own (bundlers, test environments).
 - **What to do:** see where the text comes from. If it comes from the network, it is remote code execution.
 
+### `global-require`
+**40 points.** Stores `require` (or `module`) in the global scope under another name: `global['r'] = require`. Code run from text cannot see the file's `require`; this way it can, and it may read files, use the network and run commands.
+
+- **Example:** `tailwindcss-merge`, `sass-formats` and `typeorm-encrypt` (2026), copies of well-known libraries with an obfuscated file that starts like this.
+- **Legitimate when:** rare. None of the 2,279 popular packages we measured does it. `global.require = require`, with the usual name, does not count.
+- **What to do:** look at what comes right after. If it is one huge unreadable line, do not install.
+
+### `silent-install`
+**30 points.** The code runs `npm install <another package>` with its output hidden (`--silent`, `--loglevel silent`…). The installed package shows up neither in the dependencies nor in the lockfile, so nobody reviews it.
+
+- **Example:** `multer-express` and `rbac-auth` (2026): when loaded, they silently install the package that carries the malware.
+- **Legitimate when:** tools that install an add-on at your request, but they usually tell you. `esbuild` and `swc` install their own version, show errors and do not trigger it.
+- **What to do:** analyze the installed package too: `npx @lucasschiavo95/npm-guard check <package>`.
+
 ### `decode-spawn`
 **10 points.** Decodes base64 and uses `child_process` in the same file, without one going straight into the other.
 
@@ -367,7 +381,7 @@ The **Shai-Hulud** pattern (2025): with the npm token of whoever installed it, t
 ## Hidden code
 
 ### `obfuscation`
-**25 points.** Traces of an obfuscator: identifiers in the `_0x4a3f` style, or the structure obfuscator.io leaves even with other names (the function that holds the string list and replaces itself, and the decoder's alphabet).
+**25 points.** Traces of an obfuscator: identifiers in the `_0x4a3f` style, or the structure obfuscator.io leaves even with other names (the function that holds the string list and replaces itself, and the decoder's alphabet). Also functions rewritten by js-confuser (`function (...a) { a.length = 1; … }`).
 
 - **Example:** `var _0x1a2b=["child_process","exec"];require(_0x1a2b[0])[_0x1a2b[1]](...)`.
 - **Legitimate when:** rare in open-source packages. Some commercial products obfuscate their own code.

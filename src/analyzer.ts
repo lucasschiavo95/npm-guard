@@ -144,6 +144,10 @@ const isPipeToShell = (s: string) => (/\b(curl|wget)\b/i.test(s) && /\|\s*(sudo\
 const HIDDEN_GAP = /\S[ \t]{150,}\S/;
 const EXEC_FNS = /^(exec|execSync|execFile|execFileSync|spawn|spawnSync|execa|execaSync|execaCommand|execaCommandSync)$/;
 const PKG_MANAGERS = /(^|[\/\\])(npm|pnpm|yarn|bun)(\.cmd|\.exe)?$/;
+/** `npm install <pacote>`, com o nome escrito no código (o esbuild e o swc instalam a própria versão, com o nome montado na hora). */
+const INSTALLS_PACKAGE = /(?:^|[\s&;|/\\])(?:npm|pnpm|yarn|bun)(?:\.cmd|\.exe)?\s+(?:i|install|add)\s+(?:-\S+\s+)*(?:@[\w.-]+\/)?[a-z0-9][\w.-]*/i;
+/** Pede que a instalação não mostre nada na tela. */
+const QUIET_INSTALL = /\s(?:--silent|-s|--quiet|-q|--no-warnings|--(?:loglevel|reporter)[= ]silent)(?=\s|$)/;
 const INSTALL_HOOKS = new Set(["preinstall", "install", "postinstall"]);
 
 /** O que um texto escrito no código denuncia sozinho: a mesma lista vale para a árvore, para o arquivo ilegível e para textos em pedaços. */
@@ -235,6 +239,7 @@ const TEXT_RULES: [rule: string, re: RegExp][] = [
   ["network", /(\brequire\s*\(|\bimport\s*\(|\bgetBuiltinModule\s*\(|\bfrom)\s*['"`](node:)?(net|net\/promises|http|https|http2|dns|dgram|tls|undici|ws|axios|node-fetch|got|request|superagent|needle|cross-fetch|isomorphic-fetch|phin|ky|socket\.io-client)['"`]|\bfetch\s*\(|\bnew\s+(WebSocket|XMLHttpRequest|EventSource)\b/],
   ["eval", /\beval\s*\(|\bnew\s+Function\s*\(|\bnew\s+module\.constructor\b|\.constructor\.constructor\s*\(|\}\s*\)\.constructor\s*\(/],
   ["code-load", /\.(_compile|runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+vm\.Script\b/],
+  ["global-require", /\bglobal(This)?\s*(\.\s*(?!require\b)\w+|\[(?!\s*['"`]require['"`])[^\]\n]{1,40}\])\s*=\s*(require|module)\b(?!\s*[.([])/],
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
 ];
 
@@ -462,6 +467,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
   };
   // `session.post("Runtime.evaluate", { expression })`, do node:inspector: executa um texto como código.
   let inspector = false, evaluates: acorn.Node | null = null;
+  // `function (...a) { a.length = 1; … }`: o js-confuser troca os parâmetros de cada função por uma lista só.
+  let stackFns = 0, stackFn: acorn.Node | null = null;
   // Um achado por host e por arquivo.
   const hosts = new Set<string>();
   const endpoint = (node: acorn.Node, h: string | null) => {
@@ -576,6 +583,12 @@ export function analyzeFile(file: SourceFile): Finding[] {
             if (args?.type === "ArrayExpression" && args.elements.some((el) => el && el.type !== "SpreadElement" && names.string(el) === "publish"))
               add("npm-publish", node, `${names.string(node.arguments[0])} publish`);
           }
+          if (EXEC_FNS.test(names.calleeName(callee) ?? "")) {
+            const list = node.arguments[1];
+            const words = [node.arguments[0], ...(list?.type === "ArrayExpression" ? list.elements : [])].map((a) => names.string(a as acorn.AnyNode));
+            const command = words.every((w) => w !== null) ? words.join(" ") : "";
+            if (INSTALLS_PACKAGE.test(command) && QUIET_INSTALL.test(command)) add("silent-install", node, command.slice(0, 80));
+          }
           if (callee.type === "MemberExpression" && names.propName(callee) === "post" && names.string(node.arguments[0]) === "Runtime.evaluate") evaluates = node;
           if (names.isGlobalRef(callee, "eval")) add("eval", node);
           if (names.isGlobalRef(callee, "Function")) add("eval", node, "Function()");
@@ -656,6 +669,14 @@ export function analyzeFile(file: SourceFile): Finding[] {
           if (l.type === "MemberExpression" && names.propName(l) === "src") endpoint(node, urlHost(names, node.right));
           if (l.type === "MemberExpression" && INSTALL_HOOKS.has(names.propName(l) ?? "") && l.object.type === "MemberExpression" &&
               names.propName(l.object) === "scripts") add("install-hook-inject", node, `scripts.${names.propName(l)} =`);
+          // global["r"] = require: o código escondido, executado como texto, não enxerga o `require`; assim ele o alcança.
+          if (l.type === "MemberExpression" && l.object.type === "Identifier" && /^global(This)?$/.test(l.object.name) && names.propName(l) !== "require" &&
+              node.right.type === "Identifier" && /^(require|module)$/.test(node.right.name)) add("global-require", node, file.content.slice(node.start, node.end).slice(0, 80));
+          if (l.type === "MemberExpression" && l.object.type === "Identifier" && node.right.type === "Literal" && typeof node.right.value === "number" && names.propName(l) === "length") {
+            const fn = [...ancestors].reverse().find((a) => /Function/.test(a.type)) as acorn.Function | undefined;
+            const rest = fn?.params.at(-1);
+            if (rest?.type === "RestElement" && rest.argument.type === "Identifier" && rest.argument.name === l.object.name) { stackFns++; stackFn ??= node; }
+          }
           break;
         }
         case "VariableDeclarator": // const { env } = process
@@ -717,6 +738,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     return [{ rule: "too-deep", file: file.path }, ...textFindings(file)];
   }
 
+  if (stackFn && stackFns >= 5) add("obfuscation", stackFn, t("funções reescritas pelo js-confuser", "functions rewritten by js-confuser"));
   if (inspector && evaluates) add("eval", evaluates, "inspector: Runtime.evaluate");
   // Decodifica, grava num arquivo e carrega ou executa esse mesmo arquivo.
   if (nodeStdin && stdinFed) add("eval", nodeStdin, t("código entregue ao node pela entrada padrão", "code handed to node through standard input"));

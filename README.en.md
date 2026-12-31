@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.41
+      - uses: lucasschiavo95/npm-guard@v0.5.42
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -295,7 +295,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.41
+      - uses: lucasschiavo95/npm-guard@v0.5.42
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.41
+      - uses: lucasschiavo95/npm-guard@v0.5.42
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -366,7 +366,9 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Persistence: cron, `schtasks`, LaunchAgents, systemd, Windows Run key (`.bashrc`/`.zshrc` only count when they show up in a new version) | 25 |
 | Wallet addresses for more than one cryptocurrency in the same file | 25 |
 | Uses a tool that searches the disk for secrets (TruffleHog, Gitleaks) **and** the network, in the same file | 25 |
-| Obfuscated code (`_0x…`, obfuscator.io) | 25 |
+| Hands `require` to the global scope under another name (`global['r'] = require`) | 40 |
+| Installs another package while running, showing nothing on screen | 30 |
+| Obfuscated code (`_0x…`, obfuscator.io, js-confuser) | 25 |
 | Runs text as code and hands it `require` | 25 |
 | Reads all of `process.env` or secret-like variables **and** uses the network, in the same file | 25 |
 | The install script runs a file that downloads, decodes or runs commands | 30 |

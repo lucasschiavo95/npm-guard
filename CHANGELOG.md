@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.42
+
+Três truques achados relendo 516 amostras de malware publicadas de junho a outubro de 2026.
+
+- **`global-require` (40 pontos):** o pacote guarda o `require` no escopo global com outro nome (`global['r'] = require`), para um código escondido usar arquivos, rede e comandos.
+- **`silent-install` (30 pontos):** o pacote roda `npm install <outro>` ao ser carregado, sem mostrar nada na tela. O pacote instalado não aparece nas dependências.
+- **`obfuscation`** reconhece também o js-confuser.
+
+Sete das amostras subiram de nível: seis passaram a ALTO e uma, a MÉDIO. Em 2.279 pacotes populares, nenhuma das três regras disparou.
+
 ## 0.5.41
 
 Revisão com o Node atual: o 26, que virou LTS em outubro de 2026, e o 27 alfa.
