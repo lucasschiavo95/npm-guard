@@ -108,3 +108,10 @@ test("git-optional: dependência opcional vinda do git, a porta do worm de maio 
 test("o baseline não aceita sozinho os sinais novos que pedem revisão", () => {
   for (const id of ["reverse-shell", "disguised-require", "manifest-payload", "install-inline-exec", "git-optional"]) assert.ok(NEVER_BASELINE.includes(id), id);
 });
+
+test("arquivo feito para travar: milhares de eval sobre a mesma lista gigante terminam logo", () => {
+  const start = performance.now();
+  assert.ok(rules(`const p=[${"1,".repeat(200_000)}1];${"eval(p);".repeat(3000)}`).has("base64-decode"));
+  assert.ok(rules(`eval(${"1,".repeat(200_000)}1)`).has("eval"));
+  assert.ok(performance.now() - start < 15_000);
+});

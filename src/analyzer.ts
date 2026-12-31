@@ -565,16 +565,17 @@ export function analyzeFile(file: SourceFile): Finding[] {
     // CryptoJS.AES.decrypt(…): o mesmo que o createDecipheriv, numa biblioteca muito usada por malware.
     else if (fn === "decrypt" && node.callee.type === "MemberExpression" && /^(AES|DES|TripleDES|RC4|RC4Drop|Rabbit|RabbitLegacy|Blowfish)$/.test(names.calleeName(node.callee.object as acorn.AnyNode) ?? "")) add("base64-decode", node, "CryptoJS");
   };
-  /** O código executado (`eval(…)`) sai de uma lista de números escrita ali: o worm do binding.gyp (2026) guarda 4 MB assim. */
-  const numericCode = (args: readonly acorn.AnyNode[]) => {
-    for (const a of args) {
-      let found: acorn.Node | undefined;
-      const look = (n: acorn.Node) => walk.simple(n, { ArrayExpression(x) {
-        const list = (x as acorn.ArrayExpression).elements;
-        if (list.length >= NUMERIC_CODE && list.every((e) => e?.type === "Literal" && typeof e.value === "number")) found ??= x;
-      } });
-      look(names.origin(a));
-      if (found) return void add("base64-decode", found, t(`código escrito como lista de ${(found as acorn.ArrayExpression).elements.length} números`, `code written as a list of ${(found as acorn.ArrayExpression).elements.length} numbers`));
+  // O código executado (`eval(…)`) sai de uma lista de números escrita ali: o worm do binding.gyp (2026) guarda 4 MB assim.
+  // As listas são anotadas na ordem do arquivo e conferidas no fim: procurar de novo a cada eval travaria num arquivo hostil.
+  const numberLists: acorn.ArrayExpression[] = [], evaluated: acorn.AnyNode[] = [];
+  const numericCode = () => {
+    numberLists.sort((x, y) => x.start - y.start);
+    for (const arg of evaluated) {
+      const code = names.origin(arg);
+      let lo = 0, hi = numberLists.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (numberLists[mid].start < code.start) lo = mid + 1; else hi = mid; }
+      const list = numberLists[lo];
+      if (list && list.end <= code.end) return void add("base64-decode", list, t(`código escrito como lista de ${list.elements.length} números`, `code written as a list of ${list.elements.length} numbers`));
     }
   };
   /** `module['require']("x")`, ou o nome do pacote montado em pedaços: só serve para a dependência não aparecer numa busca. */
@@ -605,6 +606,9 @@ export function analyzeFile(file: SourceFile): Finding[] {
         case "BinaryExpression":
         case "TemplateLiteral":
           checkComposed(node, ancestors[ancestors.length - 2]);
+          break;
+        case "ArrayExpression":
+          if (node.elements.length >= NUMERIC_CODE && node.elements.every((e) => e?.type === "Literal" && typeof e.value === "number")) numberLists.push(node);
           break;
         case "CallExpression": {
           const callee = node.callee;
@@ -637,7 +641,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           if (names.isGlobalRef(callee, "eval")) add("eval", node);
           if (names.isGlobalRef(callee, "Function")) add("eval", node, "Function()");
           if (names.isFunctionCtor(callee)) add("eval", node, "Function() via .constructor");
-          if (names.isGlobalRef(callee, "eval") || names.isGlobalRef(callee, "Function")) numericCode(node.arguments as acorn.AnyNode[]);
+          if (names.isGlobalRef(callee, "eval") || names.isGlobalRef(callee, "Function")) for (const a of node.arguments) evaluated.push(a as acorn.AnyNode);
           if (callee.type === "MemberExpression" && callee.computed && callee.object.type === "Identifier" && callee.object.name === "module" && names.propName(callee) === "require")
             add("disguised-require", node, names.string(node.arguments[0]) ?? "module['require']");
           else if (names.isLoader(callee)) disguisedRequire(node, node.arguments[0] as acorn.AnyNode);
@@ -705,7 +709,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
           break;
         case "NewExpression":
           endpoint(node, requestHost(names, node));
-          if (names.isGlobalRef(node.callee, "Function")) { add("eval", node, "new Function()"); numericCode(node.arguments as acorn.AnyNode[]); }
+          if (names.isGlobalRef(node.callee, "Function")) { add("eval", node, "new Function()"); for (const a of node.arguments) evaluated.push(a as acorn.AnyNode); }
           if (names.isFunctionCtor(node.callee)) add("eval", node, "new Function() via .constructor");
           codeRun(node);
           if (node.callee.type === "MemberExpression" && names.propName(node.callee) === "Script") add("code-load", node, "new vm.Script()");
@@ -797,6 +801,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
   }
 
   if (stackFn && stackFns >= 5) add("obfuscation", stackFn, t("funções reescritas pelo js-confuser", "functions rewritten by js-confuser"));
+  numericCode();
   if (shellSpawned && pipedToStdin && findings.some((f) => f.rule === "network")) add("reverse-shell", shellSpawned, t("shell ligado a uma conexão de rede", "shell wired to a network connection"));
   // Decifra um texto, faz dele um endereço `data:text/javascript` e o importa: é um eval sem a palavra eval.
   if (decrypts && jsDataUrl && dynamicImport) for (const rule of ["eval", "base64-decode"]) add(rule, dynamicImport, t("import() de código decifrado", "import() of decrypted code"));
