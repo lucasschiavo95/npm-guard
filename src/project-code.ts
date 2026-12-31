@@ -36,12 +36,13 @@ const YAML_CODE = { pnpm: ["pnpmfile", "globalPnpmfile", "configDependencies"], 
 /**
  * O pnpm até o 10 também aceita o `pnpmfile` pelo .npmrc, e até um `pnpm config get` já roda esse arquivo. Quem responde
  * é o npm: `npm config get` não roda nada e lê o arquivo como o pnpm (com aspas, escapes e `${VAR}`). A configuração
- * pessoal fica de fora: ela é de quem instala, não do projeto.
+ * pessoal fica de fora: ela é de quem instala, não do projeto. O comando não funciona dentro de um pacote de workspace
+ * sem `--workspaces=false`; o .npmrc da raiz é lido à parte.
  */
 async function npmrcPnpmfiles(cwd: string, exec: Run): Promise<[line: string, target?: string][]> {
   const none = join(cacheDir(), "no-config");
   try {
-    const { code, output } = await exec(["npm", "config", "get", "pnpmfile", "global-pnpmfile", `--userconfig=${none}`, `--globalconfig=${none}-global`], cwd, false);
+    const { code, output } = await exec(["npm", "config", "get", "pnpmfile", "global-pnpmfile", `--userconfig=${none}`, `--globalconfig=${none}-global`, "--workspaces=false"], cwd, false);
     if (code === 0)
       return [...output.matchAll(/^((?:global-)?pnpmfile)=(.*?)\r?$/gm)].filter(([, , v]) => v && v !== "undefined" && v !== "null").map(([line, , v]) => [line.trim(), v]);
   } catch { /* sem o npm na máquina */ }

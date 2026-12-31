@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findProject, installCommand, lockCommand, mistyped, ownScripts, safeInstall, validSpec, verdict } from "../dist/safe-install.js";
@@ -85,6 +87,42 @@ test("numa subpasta sem package.json (src/), vale o projeto de cima: é nele que
   assert.deepEqual([refused.status, asked], ["refused", [".pnpmfile.cjs"]]);
 });
 
+test("monorepo: vale o lockfile da raiz, mesmo com um lockfile esquecido na pasta do pacote", async () => {
+  const ws = (patterns, files = {}) => folder({ "package.json": { workspaces: patterns }, "pk/a/package.json": {}, "pk/fora/package.json": {}, ...files });
+  const rootOf = (dir, sub) => (findProject(join(dir, sub)).root === dir ? "raiz" : "pasta");
+  for (const p of [["pk/*"], ["./pk/a/"], ["pk/**"], ["**"], { packages: ["pk/*"] }, ["{pk,apps}/*"], ["pk/?"]])
+    for (const files of [{}, { "pk/a/package-lock.json": "{}" }, { "package-lock.json": "{}", "pk/a/package-lock.json": "{}" }]) assert.equal(rootOf(ws(p, files), "pk/a"), "raiz", JSON.stringify([p, files]));
+  for (const p of [["pk/*", "!pk/fora"], ["pk/a"], ["apps/*"], [], ["pk"], ["*"], ["p.*/fora"], ["**".repeat(300)]]) assert.equal(rootOf(ws(p, { "package-lock.json": "{}" }), "pk/fora"), "pasta", JSON.stringify(p));
+  for (const yaml of ["packages:\n  - pk/*\n", "packages:\n- 'pk/*' # c\n\n# x\n- \"!pk/fora\"\ncatalog:\n  a: 1\n", "packages: ['pk/a', \"x\"]\r\n"]) {
+    const dir = folder({ "package.json": {}, "pnpm-workspace.yaml": yaml, "pk/a/package.json": {}, "pk/fora/package.json": {} });
+    assert.equal(rootOf(dir, "pk/a"), "raiz", yaml);
+    if (yaml.includes("fora") || yaml.includes("[")) assert.equal(rootOf(dir, "pk/fora"), "pasta", yaml);
+  }
+  // O yarn usa o yarn.lock mais próximo.
+  assert.equal(rootOf(ws(["pk/*"], { "yarn.lock": "__metadata:\n", "pk/a/yarn.lock": "__metadata:\n" }), "pk/a"), "pasta");
+});
+
+test("o que o gerenciador gravou em outra pasta também é analisado; e pacote fora do lockfile nunca é instalado", async () => {
+  const lock = (name) => JSON.stringify({ lockfileVersion: 3, packages: name ? { [`node_modules/${name}`]: { version: "1.0.0", resolved: `https://registry.npmjs.org/${name}/-/${name}-1.0.0.tgz`, integrity: "sha512-x" } } : {} });
+  // O pnpm-workspace.yaml só com configurações não diz que `a` faz parte: a raiz fica desconhecida até o gerenciador gravar.
+  const dir = folder({ "package.json": {}, "pnpm-workspace.yaml": "autoInstallPeers: true\n", "a/package.json": {}, "a/package-lock.json": lock() });
+  const go = (write) => {
+    const ran = [], shown = [];
+    return safeInstall({ cwd: join(dir, "a"), specs: ["ruim@1.0.0"], scan: { concurrency: 1, useCache: false, prodOnly: false, osv: false }, show: (r) => shown.push(r.entries.map((e) => e.dep.name)), confirm: async () => false,
+      run: async (argv) => { ran.push(argv.join(" ")); write(); return { code: 0, output: "" }; } }).catch((e) => e).then((r) => ({ r, ran, shown }));
+  };
+  const fake = installFakeRegistry({ ruim: { "1.0.0": { files: { "package.json": '{"name":"ruim","version":"1.0.0"}', "index.js": "1" } } } });
+  try {
+    const other = await go(() => writeFileSync(join(dir, "package-lock.json"), lock("ruim")));
+    assert.deepEqual(other.shown, [["ruim"]]);
+    assert.notEqual(other.r.status, "installed");
+    assert.ok(!existsSync(join(dir, "package-lock.json")));
+    const nowhere = await go(() => {});
+    assert.match(nowhere.r.message, /"ruim" não está no lockfile/);
+    assert.equal(nowhere.ran.length, 1);
+  } finally { fake.restore(); }
+});
+
 test("projeto do yarn 2+ numa máquina com o yarn 1: para antes de instalar qualquer coisa", async () => {
   const BERRY = "__metadata:\n  version: 8\n";
   const go = async (version, lock) => {
@@ -145,7 +183,7 @@ test("instala o que passou; recusa e devolve o projeto ao que era no resto", asy
     const ok = project(before);
     assert.equal((await ok.install("limpo@1.0.0")).status, "installed");
     assert.equal(ok.ran.length, 2);
-    assert.match(ok.ran[1], /^npm install --no-audit --no-fund --git=git$/);
+    assert.match(ok.ran[1], /^npm install --no-audit --no-fund --git=git --package-lock$/);
     assert.match(ok.state()[0], /limpo/);
 
     const cases = [["ruim@1.0.0", {}, "blocked"], ["ruim@1.0.0", { confirm: async () => true }, "blocked"], ["medio@1.0.0", {}, "refused"], ["defora@1.0.0", {}, "blocked"],
@@ -170,4 +208,15 @@ test("instala o que passou; recusa e devolve o projeto ao que era no resto", asy
     const allowed = project({ ...before, ".npm-guard.json": { allow: { ruim: ["1.0.0"] } } });
     assert.equal((await allowed.install("ruim@1.0.0")).status, "installed");
   } finally { reg.restore(); }
+});
+
+test("numa subpasta, o allow grava onde é lido; e o scan avisa quando o lockfile dali não é o usado", () => {
+  const cli = (cwd, ...args) => spawnSync(process.execPath, [fileURLToPath(new URL("../dist/cli.js", import.meta.url)), ...args], { cwd, encoding: "utf8", env: { ...process.env, NPM_GUARD_LANG: "pt" } });
+  const empty = '{"lockfileVersion":3,"packages":{}}';
+  const dir = folder({ "package.json": { workspaces: ["pk/*"] }, "package-lock.json": empty, "pk/a/package.json": {}, "pk/a/package-lock.json": empty, "pk/b/src/x.js": "", "solto/package-lock.json": empty });
+  assert.equal(cli(join(dir, "pk", "b", "src"), "allow", "ms@2.1.3").status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".npm-guard.json"), "utf8")).allow, { ms: ["2.1.3"] });
+  const nested = cli(join(dir, "pk", "a"), "scan");
+  assert.match(nested.stderr, /faz parte do workspace de \.\.[\\/]\.\., e o lockfile usado/);
+  for (const sub of [".", "solto"]) assert.doesNotMatch(cli(join(dir, sub), "scan").stderr, /workspace/);
 });
