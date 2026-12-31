@@ -9,7 +9,7 @@ import { addAllow } from "./config.js";
 import { LOCKFILES, lockfilesIn, usedLockfile } from "./lockfile.js";
 import { NotOnNpm, parseSpec } from "./registry.js";
 import { distance, findLookalike } from "./typosquat.js";
-import { c, log, one, parseLevel, printReport, printScan, renderMarkdown, resemblesNote } from "./report.js";
+import { c, DOWNLOADS_FAILED, log, one, parseLevel, printReport, printScan, renderMarkdown, resemblesNote } from "./report.js";
 import { setLang, t } from "./i18n.js";
 import { mistyped, ownScripts, safeInstall, validSpec } from "./safe-install.js";
 import { createInterface } from "node:readline/promises";
@@ -158,6 +158,7 @@ program
             console.error(c.yellow(t("Aviso: a consulta ao OSV (malware conhecido) falhou.", "Warning: the OSV lookup (known malware) failed.")));
           }
         }
+        if (r.downloadsUnknown) console.error(c.yellow(`${t("Aviso", "Warning")}: ${DOWNLOADS_FAILED(1)}`));
         reports.push(r);
         if (!o.json) printReport(r, !!o.verbose);
         worst = Math.max(worst, LEVEL_RANK[r.level]);

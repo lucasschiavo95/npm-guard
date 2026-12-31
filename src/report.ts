@@ -98,6 +98,9 @@ const DISCLAIMER = () => t("Aviso: heurística, não garantia. Pontuação alta 
 const changedCount = (r: ScanResult) => r.entries.filter((e) => e.status !== "igual").length;
 const OSV_FAILED = () => t("A consulta à base de malware conhecido (OSV) falhou; o resto da análise rodou normalmente.",
   "The known-malware lookup (OSV) failed; the rest of the analysis ran normally.");
+export const DOWNLOADS_FAILED = (n: number) => t(
+  `A consulta de downloads do npm falhou para ${n} pacote(s): sem ela, um pacote conhecido pode aparecer com alerta à toa. Tente de novo mais tarde.`,
+  `The npm download count lookup failed for ${pkgs(n)}: without it, a well-known package may show a needless alert. Try again later.`);
 /** Patch do repositório: legítimo e comum, mas troca o código do pacote depois da análise. Avisa sem reprovar. */
 const patchNote = (r: ScanResult, quote: (s: string) => string): string => {
   const list = r.patched!.slice(0, 10).map(quote).join(", ") + (r.patched!.length > 10 ? "…" : "");
@@ -165,6 +168,7 @@ export function printScan(r: ScanResult, minLevel: number, title = "scan"): void
     log();
   }
   if (r.patched) log(c.yellow(`⚠️  ${one(patchNote(r, (s) => s))}`));
+  if (r.downloadsUnknown) log(c.yellow(`⚠️  ${DOWNLOADS_FAILED(r.downloadsUnknown)}`));
   if (r.osv === "falhou") log(c.yellow(`⚠️  ${OSV_FAILED()}`));
   if (errors.length) {
     log(c.yellow(t(`${errors.length} pacote(s) com erro (rede?). Rode de novo: os que deram certo ficam no cache.`,
@@ -267,6 +271,7 @@ export function renderMarkdown(r: ScanResult, minLevel: number): string {
     out.push("");
   }
   if (r.patched) out.push(`⚠️ ${patchNote(r, code)}`, "");
+  if (r.downloadsUnknown) out.push(`⚠️ ${DOWNLOADS_FAILED(r.downloadsUnknown)}`, "");
   if (r.osv === "falhou") out.push(`⚠️ ${OSV_FAILED()}`, "");
   out.push(t("<sub>Heurística, não garantia: pontuação alta pede revisão manual; baixa não prova que é seguro.</sub>",
     "<sub>A heuristic, not a guarantee: a high score calls for manual review; a low one does not prove it is safe.</sub>"));

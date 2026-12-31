@@ -3,6 +3,7 @@ import { builtinModules } from "node:module";
 import { fetchBody, fetchRetry, FinalError } from "./http.js";
 import { t } from "./i18n.js";
 import { INSTALL_SCRIPTS } from "./types.js";
+import { isPopular } from "./typosquat.js";
 
 const REGISTRY = "https://registry.npmjs.org";
 const DOWNLOADS = "https://api.npmjs.org/downloads/point/last-week";
@@ -129,18 +130,39 @@ export function forgetPackument(name: string): void {
 // Downloads por semana, uma consulta por nome e por execução. A API de downloads limita o número de requisições, e
 // uma resposta que falha muda o resultado (o pacote deixa de contar como estabelecido): falhas não ficam guardadas.
 const downloadsCache = new Map<string, Promise<number | null>>();
+/** Nomes cuja consulta falhou nesta execução (diferente de "o npm não tem esse número"). */
+const downloadsFailed = new Set<string>();
+/** Falhas de rede seguidas. A partir de MAX_FAILURES, a API é dada como inacessível (rede de empresa, API fora do ar) e
+ * ninguém mais espera por ela: com as repetições, cada pacote esperava quase 3 s. Um 429 é passageiro e não conta. */
+let networkFailures = 0;
+const MAX_FAILURES = 3;
+const unreachable = () => networkFailures >= MAX_FAILURES;
+const countFailure = (e: unknown) => { if ((e as Error)?.message !== "HTTP 429") networkFailures++; };
+
+/** Não deu para saber quantos downloads o pacote tem, e ele também não está na lista dos mais baixados. */
+export const downloadsUnknown = (name: string): boolean => downloadsFailed.has(name) && !isPopular(name);
+/** Sem resposta da API, um pacote da lista dos 5 mil mais baixados (src/popular.ts) conta como muito baixado. */
+export const presumedDownloads = (name: string, weekly: number | null): number | null =>
+  weekly === null && downloadsFailed.has(name) && isPopular(name) ? ESTABLISHED.weeklyDownloads : weekly;
 
 export function fetchWeeklyDownloads(name: string): Promise<number | null> {
   let p = downloadsCache.get(name);
   if (!p) {
     p = (async () => {
+      // Sem a API de downloads, a análise segue sem esse sinal.
+      const failed = () => { downloadsFailed.add(name); return null; };
+      if (unreachable()) return failed();
       try {
         const res = await fetchRetry(`${DOWNLOADS}/${name}`, 4);
+        if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
+        networkFailures = 0;
+        downloadsFailed.delete(name);
         if (!res.ok) return null;
         const data = (await res.json()) as { downloads?: number };
         return data.downloads ?? null;
-      } catch {
-        return null; // sem rede para a API de downloads: segue sem esse sinal
+      } catch (e) {
+        countFailure(e);
+        return failed();
       }
     })();
     downloadsCache.set(name, p);
@@ -155,19 +177,22 @@ export function fetchWeeklyDownloads(name: string): Promise<number | null> {
  * dependências novas, são 8 requisições em vez de mil. Uma falha aqui só faz cair na consulta individual.
  */
 export async function prefetchWeeklyDownloads(names: readonly string[]): Promise<void> {
+  networkFailures = 0; // outro scan no mesmo processo: a rede pode ter voltado
   const todo = [...new Set(names)].filter((n) => !n.startsWith("@") && !downloadsCache.has(n));
   for (let i = 0; i < todo.length; i += 128) {
     const chunk = todo.slice(i, i + 128);
-    if (chunk.length < 2) continue; // com um nome só, a API responde no formato individual
+    if (chunk.length < 2 || unreachable()) continue; // com um nome só, a API responde no formato individual
     try {
       const res = await fetchRetry(`${DOWNLOADS}/${chunk.join(",")}`, 4);
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      networkFailures = 0;
       const data = (await res.json()) as Record<string, { downloads?: number } | null>;
       for (const n of chunk) {
         const d = data[n]?.downloads;
         if (typeof d === "number") downloadsCache.set(n, Promise.resolve(d));
       }
-    } catch {
+    } catch (e) {
+      countFailure(e);
       // segue: cada pacote é consultado sozinho quando for analisado
     }
   }

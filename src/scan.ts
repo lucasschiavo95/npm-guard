@@ -1,4 +1,4 @@
-import { establishedReference, fetchPackument, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
+import { downloadsUnknown, establishedReference, fetchPackument, presumedDownloads, NotOnNpm, fetchWeeklyDownloads, parseSpec, previousVersion, type Packument } from "./registry.js";
 import { createHash } from "node:crypto";
 import { binOnlyFiles, testOnlyFiles, downloadTarball, JS_FILE, packageDirs, reachableFrom, readPackageJson, readTarball, selectCode, verifyIntegrity } from "./tarball.js";
 import { installPlan } from "./install.js";
@@ -136,7 +136,7 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   let comparedWith: string | undefined;
   let stoleBefore = false;
   let prev = opts.diffAgainst ?? (opts.diff ? previousVersion(packument, version) : null);
-  const established = !prev && !!opts.establishedDiff && (prev = establishedReference(packument, version, weeklyDownloads)) !== null;
+  const established = !prev && !!opts.establishedDiff && (prev = establishedReference(packument, version, presumedDownloads(name, weeklyDownloads))) !== null;
   if (prev && packument.versions[prev]) {
     const before = await scanVersion(packument, prev);
     prevFindings = before.findings;
@@ -153,5 +153,6 @@ export async function scanPackage(spec: string, opts: ScanOptions = {}): Promise
   if (comparedWith) report.comparedWith = comparedWith;
   if (current.installSteals && !stoleBefore) report.installSteals = true;
   if (comparedWith && established) report.establishedRef = true;
+  if (downloadsUnknown(name)) report.downloadsUnknown = true;
   return report;
 }

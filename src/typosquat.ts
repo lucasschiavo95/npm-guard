@@ -6,6 +6,9 @@ const EXTRA = ["babel-core", "sequelize", "discord.js", "electron", "ethers", "w
 /** Os 5 mil pacotes mais baixados do npm (src/popular.ts) mais alguns alvos conhecidos. */
 export const POPULAR: readonly string[] = [...new Set([...TOP, ...EXTRA])];
 const POPULAR_SET = new Set(POPULAR);
+const TOP_SET = new Set(TOP);
+/** Está entre os 5 mil mais baixados do npm (sem os alvos acrescentados à mão). */
+export const isPopular = (name: string): boolean => TOP_SET.has(name);
 
 /** Pacotes legítimos conhecidos cujo nome é parecido com um popular (não são typosquats). */
 export const KNOWN_LEGIT = new Set(["color", "colord", "preact", "tslint", "colorette", "chalk-template", "yargs-parser", "ora", "execa", "arktype"]);

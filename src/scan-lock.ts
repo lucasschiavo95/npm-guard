@@ -1,9 +1,9 @@
 import { dirname, resolve } from "node:path";
-import { cacheTtlMs, loadCache, saveCache, type CacheData } from "./cache.js";
+import { cacheTtlMs, loadCache, saveCache, type CacheData, type CacheEntry } from "./cache.js";
 import { addAllow, isAllowed, loadConfig, type Config } from "./config.js";
 import { parseLockfiles, sourceOf, type LockDep, type LockFormat, type SkippedDep } from "./lockfile.js";
 import { mapLimit } from "./pool.js";
-import { compareVersions, forgetPackument, NotOnNpm, prefetchWeeklyDownloads } from "./registry.js";
+import { compareVersions, downloadsUnknown, fetchWeeklyDownloads, forgetPackument, NotOnNpm, prefetchWeeklyDownloads } from "./registry.js";
 import { scanPackage } from "./scan.js";
 import { knownMalwareReport, NEVER_BASELINE, NEW_BEHAVIOR_IDS, UNALLOWABLE, withKnownMalware, withReleaseAge } from "./score.js";
 import { knownMalicious } from "./osv.js";
@@ -58,6 +58,8 @@ export interface ScanResult {
   patched?: string[];
   /** Consulta à base de malware conhecido do OSV: feita, falhou (sem rede, fora do ar) ou desligada (`--no-osv`). */
   osv: "ok" | "falhou" | "desligado";
+  /** Quantos pacotes foram analisados sem o número de downloads, porque a consulta falhou. */
+  downloadsUnknown?: number;
 }
 
 export interface LockScanOptions {
@@ -160,12 +162,14 @@ function nextOrigins(entries: Entry[]): Record<string, string> {
   return out;
 }
 
+/** A integridade e a URL do lockfile entram na chave: um lockfile adulterado nunca reaproveita um resultado "limpo". */
+const cacheKey = (d: LockDep) => `${d.name}@${d.version}|${d.integrity ?? ""}|${d.resolved ?? ""}`;
+const isFresh = (hit: CacheEntry | undefined): hit is CacheEntry => !!hit && Date.now() - hit.at < cacheTtlMs;
+
 /** Analisa uma entrada (ou reaproveita o cache) e aplica a allowlist. Erros ficam na própria entrada. */
 async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: boolean, minAgeDays?: number): Promise<void> {
-  // A integridade e a URL do lockfile entram na chave: um lockfile adulterado nunca reaproveita um resultado "limpo".
-  const key = `${e.dep.name}@${e.dep.version}|${e.dep.integrity ?? ""}|${e.dep.resolved ?? ""}`;
-  const hit = cache.reports[key];
-  const fresh = hit && Date.now() - hit.at < cacheTtlMs;
+  const key = cacheKey(e.dep);
+  const hit: CacheEntry | undefined = cache.reports[key];
   // Um pacote atualizado precisa do diff com a MESMA versão. Um pacote novo é comparado com uma versão estabelecida
   // do próprio pacote, quando ele se qualifica (ver establishedReference), e o que já estava no lockfile ("igual")
   // reaproveita esse mesmo relatório; com a origem alterada no lockfile, nunca. Cada caso tem a sua marca no cache:
@@ -181,7 +185,12 @@ async function scanEntry(e: Entry, cache: CacheData, cfg: Config, useCache: bool
   const originRef = e.status === "igual" ? e.origin : undefined;
   const diffAgainst = e.status === "atualizado" ? e.prevVersion : originRef ?? approvedRef;
   const diffedFrom = e.status === "atualizado" ? e.prevVersion : originRef ?? approvedRef ?? (established ? "~estabelecida" : undefined);
-  const usable = useCache && fresh && hit.diffedFrom === diffedFrom;
+  let usable = useCache && isFresh(hit) && hit.diffedFrom === diffedFrom;
+  // Analisado quando a API de downloads não respondia: se agora ela responde, analisa de novo com o dado completo.
+  if (usable && hit.report.downloadsUnknown) {
+    await fetchWeeklyDownloads(e.dep.name);
+    usable = downloadsUnknown(e.dep.name);
+  }
   try {
     if (usable) {
       e.report = hit.report;
@@ -243,7 +252,8 @@ export async function scanLockfile(lockPaths: string | readonly string[], opts: 
   const pending = new Map<string, number>();
   for (const e of entries) pending.set(e.dep.name, (pending.get(e.dep.name) ?? 0) + 1);
 
-  await prefetchWeeklyDownloads(entries.map((e) => e.dep.name));
+  // O que está no cache não precisa do número de downloads (se precisar mesmo assim, é consultado sozinho).
+  await prefetchWeeklyDownloads(entries.filter((e) => !(opts.useCache && isFresh(cache.reports[cacheKey(e.dep)]))).map((e) => e.dep.name));
   let done = 0;
   await mapLimit(entries, opts.concurrency, async (e) => {
     await scanEntry(e, cache, cfg, opts.useCache, opts.minAgeDays);
@@ -272,9 +282,10 @@ export async function scanLockfile(lockPaths: string | readonly string[], opts: 
   // No modo --base, só o que este lockfile passou a não poder analisar: o que já estava na base não é deste PR.
   const skipped = [...privates, ...(baseParsed ? parsed.skipped.filter((s) => !inBase(s)) : parsed.skipped)];
   const oldPatches = new Set(baseParsed?.patches.map((p) => `${p.id}|${p.hash}`));
+  const unknown = analyzed.filter((e) => e.report?.downloadsUnknown).length;
   const patched = [...new Set(parsed.patches.filter((p) => !oldPatches.has(`${p.id}|${p.hash}`)).map((p) => p.id))];
   return { lockfile: abs, ...(files.length > 1 ? { lockfiles: files } : {}), entries: analyzed, skipped, totalInLock: all.length, baseMode, format: parsed.format,
-    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed, ...(patched.length ? { patched } : {}), osv };
+    prodIgnored: opts.prodOnly && !parsed.knowsDev ? true : undefined, newUnanalyzed, ...(patched.length ? { patched } : {}), osv, ...(unknown ? { downloadsUnknown: unknown } : {}) };
 }
 
 /**

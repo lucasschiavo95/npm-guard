@@ -214,7 +214,7 @@ Sem pacote, ele serve para um projeto que você acabou de clonar: analisa todas 
 | `-y`, `--yes` | Aceita risco médio sem perguntar (risco alto nunca é aceito) |
 | `--min-age <dias>`, `--no-osv` | Como no `scan` |
 
-O yarn 1 não sabe atualizar o lockfile sem instalar: nele, use o `check`.
+O yarn 1 não sabe atualizar o lockfile sem instalar: nele, o `install` para sem fazer nada; use o `check`.
 
 ## GitHub Action
 
@@ -247,7 +247,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.42
+      - uses: lucasschiavo95/npm-guard@v0.5.43
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -298,7 +298,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.42
+      - uses: lucasschiavo95/npm-guard@v0.5.43
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -321,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.42
+      - uses: lucasschiavo95/npm-guard@v0.5.43
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -398,7 +398,7 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 
 **Com uma versão anterior para comparar** (`--base`, `--diff` ou o diff automático do `scan`), só o comportamento **novo** pontua. Medido com `--diff`: uma atualização de rotina do `vite`, do `prisma` ou do `webpack` dá **0**, enquanto um pacote que passa a ler `~/.ssh` dá **ALTO**.
 
-**Dependência nova de um pacote estabelecido** (mais de 100 mil downloads por semana e com mais de um ano quando a versão saiu) é comparada com uma versão do próprio pacote publicada **pelo menos 14 dias antes**, de preferência da mesma major. Assim, adicionar `vite` ou `next` a um projeto não dá ALTO pelo que essas ferramentas sempre fizeram, mas uma versão comprometida, com um script de instalação novo ou código que passou a roubar tokens, continua dando. Os 14 dias garantem que uma versão maliciosa nunca sirva de referência para outra da mesma leva (o nx publicou várias em poucas horas), e o comentário do PR mostra com qual versão comparou. Pacotes recém-criados, pouco baixados ou com a origem trocada no lockfile continuam analisados por inteiro.
+**Dependência nova de um pacote estabelecido** (mais de 100 mil downloads por semana e com mais de um ano quando a versão saiu) é comparada com uma versão do próprio pacote publicada **pelo menos 14 dias antes**, de preferência da mesma major. Assim, adicionar `vite` ou `next` a um projeto não dá ALTO pelo que essas ferramentas sempre fizeram, mas uma versão comprometida, com um script de instalação novo ou código que passou a roubar tokens, continua dando. Os 14 dias garantem que uma versão maliciosa nunca sirva de referência para outra da mesma leva (o nx publicou várias em poucas horas), e o comentário do PR mostra com qual versão comparou. Pacotes recém-criados, pouco baixados ou com a origem trocada no lockfile continuam analisados por inteiro. Se a API de downloads do npm não responder, vale a lista dos 5 mil mais baixados que vem no npm-guard, e o relatório avisa quantos pacotes ficaram sem esse dado.
 
 Nesse caso, se a versão está **no ar há mais de 30 dias**, os comportamentos que ferramentas legítimas também passam a ter (rede, `child_process`, `eval`, ler o `.npmrc`) valem **metade**: das 1.416 versões comprometidas do acervo da Datadog com data conhecida, 1.412 foram descobertas em até um dia, e só uma passou de 14. O que quase só um ataque faz (script de instalação novo, domínio novo, código escondido, senhas, carteiras) continua valendo tudo. Numa **atualização** dentro de um PR não há esse desconto.
 

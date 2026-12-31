@@ -26,6 +26,9 @@ const readJson = (file: string): Record<string, unknown> | null => { try { retur
 const SPEC = /^(@[\w.~-]+\/)?[\w.~][\w.~-]*(@(npm:(@[\w.~-]+\/)?[\w.~][\w.~-]*@?)?[\w.^~<>=|* +-]*)?$/;
 export const validSpec = (spec: string): boolean => SPEC.test(spec);
 
+const YARN1 = () => new Error(t("O yarn 1 não sabe atualizar o yarn.lock sem instalar, então não dá para analisar antes. Use: npm-guard check <pacote>",
+  "Yarn 1 cannot update yarn.lock without installing, so there is no way to analyze first. Use: npm-guard check <package>"));
+
 export function findProject(cwd: string): Project {
   // Num workspace, o lockfile fica na raiz. Uma pasta acima que não é um workspace é outro projeto.
   let root = resolve(cwd);
@@ -42,10 +45,10 @@ export function findProject(cwd: string): Project {
   if (found.length > 1 && !(declared && found.includes(declared)))
     throw new Error(t(`Há lockfiles de mais de um gerenciador (${found.join(", ")}). Diga qual usar no "packageManager" do package.json.`,
       `There are lockfiles from more than one package manager (${found.join(", ")}). Say which one to use in package.json's "packageManager".`));
-  const manager = found.length > 1 ? declared! : found[0] ?? declared ?? "npm";
-  if (manager === "yarn" && !(existsSync(join(root, "yarn.lock")) && /^__metadata:/m.test(readFileSync(join(root, "yarn.lock"), "utf8"))))
-    throw new Error(t("O yarn 1 não sabe atualizar o yarn.lock sem instalar, então não dá para analisar antes. Use: npm-guard check <pacote>",
-      "Yarn 1 cannot update yarn.lock without installing, so there is no way to analyze first. Use: npm-guard check <package>"));
+  const yarnLock = existsSync(join(root, "yarn.lock")) ? readFileSync(join(root, "yarn.lock"), "utf8") : null;
+  // Um yarn.lock vazio marca a raiz de um projeto novo do yarn 2+.
+  const manager = found.length > 1 ? declared! : found[0] ?? declared ?? (yarnLock !== null ? "yarn" : "npm");
+  if (manager === "yarn" && yarnLock?.trim() && !/^__metadata:/m.test(yarnLock)) throw YARN1();
   return { root, manager };
 }
 
@@ -156,6 +159,15 @@ export async function safeInstall(o: SafeInstall): Promise<Outcome> {
     const base = old.map((f) => { const copy = join(tmp, f.slice(root.length).replace(/^[\\/]/, "")); writeFileSync(copy, readFileSync(f)); return copy; });
     if (!base.length) { base.push(join(tmp, "package-lock.json")); writeFileSync(base[0], JSON.stringify({ lockfileVersion: 3, packages: {} })); }
 
+    // O yarn que está na máquina pode ser o 1 mesmo num projeto do yarn 2+. Ele ignora o --mode=update-lockfile:
+    // instalaria e rodaria os scripts antes da análise.
+    if (manager === "yarn") {
+      const v = await exec(["yarn", "--version"], o.cwd, false);
+      if (v.code) return { status: "failed", manager, output: v.output, code: v.code };
+      if (!/^([2-9]|\d\d+)\.\d/m.test(v.output))
+        throw new Error(t("Este projeto usa o yarn 2+, mas o yarn desta máquina é o yarn 1, que instalaria antes da análise. Nada foi instalado. Ative o yarn do projeto com: corepack enable",
+          "This project uses yarn 2+, but the yarn on this machine is yarn 1, which would install before the analysis. Nothing was installed. Enable the project's yarn with: corepack enable"));
+    }
     const lock = await exec(lockCommand(manager, o.specs, o), o.cwd, false);
     if (lock.code) return { status: "failed", manager, output: lock.output, code: lock.code };
     const now = lockfilesIn(root);

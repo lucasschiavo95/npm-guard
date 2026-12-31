@@ -212,7 +212,7 @@ With no package, it suits a project you just cloned: it analyzes every dependenc
 | `-y`, `--yes` | Accepts medium risk without asking (high risk is never accepted) |
 | `--min-age <days>`, `--no-osv` | As in `scan` |
 
-Yarn 1 cannot update the lockfile without installing: there, use `check`.
+Yarn 1 cannot update the lockfile without installing: there, `install` stops without doing anything; use `check`.
 
 ## GitHub Action
 
@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.42
+      - uses: lucasschiavo95/npm-guard@v0.5.43
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -295,7 +295,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.42
+      - uses: lucasschiavo95/npm-guard@v0.5.43
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.42
+      - uses: lucasschiavo95/npm-guard@v0.5.43
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -395,7 +395,7 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 
 **When there is a previous version to compare against** (`--base`, `--diff` or the automatic diff of `scan`), only **new** behavior scores. Measured with `--diff`: a routine update of `vite`, `prisma` or `webpack` scores **0**, while a package that starts reading `~/.ssh` scores **HIGH**.
 
-**A new dependency on an established package** (more than 100 thousand weekly downloads and over a year old when the version came out) is compared with a version of the same package published **at least 14 days earlier**, preferably from the same major. So adding `vite` or `next` to a project no longer scores HIGH for what those tools have always done, but a compromised version, with a new install script or code that started stealing tokens, still does. The 14 days ensure a malicious version never serves as the reference for another one from the same batch (nx published several within hours), and the PR comment shows which version it compared with. Freshly created packages, rarely downloaded ones and those whose lockfile source changed are still analyzed in full.
+**A new dependency on an established package** (more than 100 thousand weekly downloads and over a year old when the version came out) is compared with a version of the same package published **at least 14 days earlier**, preferably from the same major. So adding `vite` or `next` to a project no longer scores HIGH for what those tools have always done, but a compromised version, with a new install script or code that started stealing tokens, still does. The 14 days ensure a malicious version never serves as the reference for another one from the same batch (nx published several within hours), and the PR comment shows which version it compared with. Freshly created packages, rarely downloaded ones and those whose lockfile source changed are still analyzed in full. If npm's download API does not respond, the list of the 5,000 most downloaded packages shipped with npm-guard is used, and the report says how many packages were left without that number.
 
 In that case, if the version has been **live for more than 30 days**, behaviors that legitimate tools also start having (network, `child_process`, `eval`, reading `.npmrc`) count **half**: of the 1,416 compromised versions in Datadog's dataset with a known date, 1,412 were discovered within a day, and only one took more than 14. What almost only an attack does (a new install script, a new domain, hidden code, passwords, wallets) still counts in full. An **update** in a PR gets no such discount.
 

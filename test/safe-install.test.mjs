@@ -29,6 +29,9 @@ test("o gerenciador é o do lockfile; sem lockfile, o do packageManager ou o npm
   assert.equal(of({ "bun.lock": "{}" }), "bun");
   assert.equal(of({ "yarn.lock": "__metadata:\n  version: 8\n" }), "yarn");
   assert.throws(() => of({ "yarn.lock": "# yarn lockfile v1\n" }), /yarn 1/);
+  assert.equal(of({ "yarn.lock": "" }), "yarn", "projeto novo do yarn 2+");
+  assert.equal(of({ "package.json": { packageManager: "yarn@4.19.0" } }), "yarn");
+  assert.equal(of({ "yarn.lock": "", "package-lock.json": "{}" }), "npm");
   assert.throws(() => of({ "bun.lockb": "x" }), /bun\.lockb/);
   assert.throws(() => of({ "package-lock.json": "{}", "bun.lock": "{}" }), /mais de um gerenciador \(npm, bun\)/);
   assert.equal(of({ "package-lock.json": "{}", "bun.lock": "{}", "package.json": { packageManager: "bun@1.3.0" } }), "bun");
@@ -58,6 +61,26 @@ test("sem pacote, o comando é o de instalar o projeto, e os scripts dele são m
   assert.deepEqual(ownScripts(root), ["postinstall: node x.js", "prepare: husky"]);
   assert.deepEqual(ownScripts(folder({ "package.json": {} })), []);
   await assert.rejects(safeInstall({ cwd: folder(), specs: [], scan: {}, show() {}, confirm: async () => true, run: async () => assert.fail("rodou") }), /Não há package\.json/);
+});
+
+test("projeto do yarn 2+ numa máquina com o yarn 1: para antes de instalar qualquer coisa", async () => {
+  const BERRY = "__metadata:\n  version: 8\n";
+  const go = async (version, lock) => {
+    const cwd = folder({ "package.json": {}, "yarn.lock": lock }), ran = [];
+    const run = async (argv) => { ran.push(argv.join(" ")); return argv[1] === "--version" ? version : { code: 1, output: "fim do teste" }; };
+    const r = await safeInstall({ cwd, specs: ["a@1.0.0"], scan: {}, show() {}, confirm: async () => true, run }).catch((e) => e);
+    return { r, ran, lock: readFileSync(join(cwd, "yarn.lock"), "utf8") };
+  };
+  for (const lock of [BERRY, ""]) for (const output of ["1.22.22\n", "0.32.1\n", ""]) {
+    const { r, ran, lock: after } = await go({ code: 0, output }, lock);
+    assert.match(r.message, /yarn 1/);
+    assert.deepEqual(ran, ["yarn --version"]);
+    assert.equal(after, lock);
+  }
+  // O yarn 1 num projeto com "packageManager" de outra versão recusa sozinho: a mensagem dele aparece.
+  const refused = await go({ code: 1, output: "error This project's package.json defines…" }, BERRY);
+  assert.deepEqual([refused.r.status, refused.ran.length], ["failed", 1]);
+  for (const output of ["4.19.0\n", "10.0.1\n", "aviso\n3.8.7\n"]) assert.match((await go({ code: 0, output }, BERRY)).ran[1], /^yarn add --mode=update-lockfile/);
 });
 
 test("nome digitado quase igual ao de um pacote bem mais baixado: pergunta; vindo como dependência de outro, não", () => {
