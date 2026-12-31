@@ -37,6 +37,19 @@ function shadowedCommands(name: string, bin: unknown): string[] {
   return names.filter((n) => SYSTEM_COMMANDS.has(n));
 }
 
+/**
+ * Um programa inteiro em base64 num campo de texto do package.json (a descrição, por exemplo). Ele fica no registry, e
+ * outro programa o busca com `npm view <pacote> description | base64 -d | sh`: o arquivo malicioso nem precisa existir.
+ */
+function manifestPayload(pkg: object | null | undefined): string | null {
+  for (const [field, v] of Object.entries(pkg ?? {})) {
+    if (typeof v !== "string" || v.length < 200 || !/^[\w+/=\s-]+$/.test(v)) continue;
+    const text = Buffer.from(v, "base64").toString("latin1");
+    if (/^#!|\b(curl|wget|base64|child_process|eval|exec)\b/.test(text) && !/[\x00-\x08\x0e-\x1f]/.test(text.slice(0, 200))) return field;
+  }
+  return null;
+}
+
 /** Regras de leitura de credenciais ou carteiras, e de rede: juntas no que a instalação carrega, são o padrão de roubo. */
 const SECRET_RULES: readonly string[] = ["sensitive-path", "browser-credentials", "wallet-path"];
 const NETWORK_RULES: readonly string[] = ["network", "exfil-endpoint"];
@@ -88,6 +101,8 @@ export function analyzePackage(name: string, registryScripts: Record<string, str
   // `exec("curl … | sh")` num .js da instalação é o mesmo que ter isso no script. Em outro arquivo, é texto de ajuda.
   for (const f of findings.filter((x) => x.rule === "pipe-to-shell" && x.file && atInstall.has(x.file)))
     findings.push({ ...f, hash: sha256(f.detail ?? ""), rule: "install-file-dangerous" });
+  const hidden = manifestPayload(readPackageJson(all));
+  if (hidden) findings.push({ rule: "manifest-payload", file: "package.json", detail: hidden });
   for (const cmd of shadowedCommands(name, readPackageJson(all)?.bin)) findings.push({ rule: "bin-shadow", file: "package.json", detail: cmd });
   const does = (rules: readonly string[]) => findings.some((f) => f.file !== undefined && atInstall.has(f.file) && rules.includes(f.rule));
   const installSteals = does(SECRET_RULES) && does(NETWORK_RULES);

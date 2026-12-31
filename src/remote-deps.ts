@@ -6,13 +6,15 @@ export interface RemoteDep {
   url: string;
   /** De onde vem, sem a versão: o site, ou o site e o dono do repositório. É o que se compara entre duas versões. */
   origin: string;
+  /** Em optionalDependencies: se a instalação dela falhar, ninguém vê. */
+  optional?: true;
 }
 
 const FIELDS = ["dependencies", "optionalDependencies", "peerDependencies"] as const;
 const REGISTRIES = new Set(["registry.npmjs.org", "registry.yarnpkg.com"]);
 const GIT_HOSTS: Record<string, string> = { "github.com": "github", "www.github.com": "github", "codeload.github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket", "gist.github.com": "gist" };
 
-function classify(spec: string): Omit<RemoteDep, "name"> | null {
+function classify(spec: string): Omit<RemoteDep, "name" | "optional"> | null {
   const url = spec.trim();
   // `git@github.com:dono/repo` é o mesmo que `ssh://git@github.com/dono/repo`.
   const full = url.replace(/^(?!\w+(?:\+\w+)?:\/\/)(git@)/i, "ssh://$1").replace(/^((?:git\+)?ssh:\/\/[^/:]+):(?!\d+\/)/i, "$1/");
@@ -45,7 +47,7 @@ export function remoteDeps(manifest: unknown): RemoteDep[] {
     if (!deps || typeof deps !== "object") continue;
     for (const [name, spec] of Object.entries(deps)) {
       const found = typeof spec === "string" ? classify(spec) : null;
-      if (found) out.push({ name, ...found });
+      if (found) out.push({ name, ...found, ...(field === "optionalDependencies" ? { optional: true as const } : {}) });
     }
   }
   return out;
