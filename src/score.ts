@@ -192,7 +192,17 @@ const SIGNALS = {
     reason: () => t("Executa texto como código dando a ele o `require` (acesso a arquivos, rede e comandos)",
       "Runs text as code and hands it `require` (access to files, network and commands)"),
   },
-  obfuscation: { points: 25, reason: () => t("Código ofuscado (obfuscator.io e parecidos)", "Obfuscated code (obfuscator.io and similar)") },
+  "global-require": {
+    points: 40,
+    reason: () => t("Entrega o `require` ao escopo global com outro nome, para um código escondido poder usar arquivos, rede e comandos",
+      "Hands `require` to the global scope under another name, so hidden code can use files, network and commands"),
+  },
+  "silent-install": {
+    points: 30,
+    reason: () => t("Instala outro pacote enquanto roda, sem mostrar nada na tela (esse pacote não aparece nas dependências)",
+      "Installs another package while running, showing nothing on screen (that package is not listed in the dependencies)"),
+  },
+  obfuscation: { points: 25, reason: () => t("Código ofuscado (obfuscator.io, js-confuser e parecidos)", "Obfuscated code (obfuscator.io, js-confuser and similar)") },
   "encoded-blob": {
     points: 10,
     reason: () => t("Contém blobs codificados longos (comum em tabelas de dados embutidas)", "Contains long encoded blobs (common in embedded data tables)"),
@@ -267,7 +277,7 @@ export const UNALLOWABLE: ReadonlySet<string> = new Set([...TAMPER, "known-malwa
  * Sinais que o `baseline` nunca aceita automaticamente: pedem revisão humana. Versão recém-publicada e versão
  * que perdeu o provenance também: o baseline aceita o presente, e é justamente aí que um ataque recente estaria.
  */
-const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run",
+const NEVER: readonly SignalId[] = [...TAMPER, "known-malware", "typosquat", "removed-package", "install-script-dangerous", "install-file-dangerous", "opaque-install-file", "bin-shadow", "invisible-code", "disguised-url", "disguised-binary", "drop-and-run", "global-require", "silent-install",
   "provenance-lost", "recent-release", "release-quarantine"];
 export const NEVER_BASELINE: readonly string[] = NEVER;
 
@@ -494,7 +504,7 @@ export function buildReport(i: ScoreInput): Report {
   if (scriptExfil || fresh(rule("exfil-endpoint"))) add("exfil-endpoint");
   if (fresh(rule("hidden-code"))) add("hidden-code");
   if (fresh(rule("invisible-code"))) add("invisible-code");
-  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require"] as const) if (fresh(rule(r))) add(r);
+  for (const r of ["disguised-url", "drop-and-run", "cover-tracks", "eval-require", "global-require", "silent-install"] as const) if (fresh(rule(r))) add(r);
   // Ferramentas como o dotenvx integram o Gitleaks; o Shai-Hulud rodava o TruffleHog e mandava o resultado pela rede.
   if (fresh((f) => together(f, "secret-scanner", ["network"]))) add("secret-scanner");
   const chains = mixedChains(cur);

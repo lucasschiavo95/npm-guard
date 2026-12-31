@@ -256,6 +256,20 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Legítimo quando:** em ferramentas que carregam módulos por conta própria (bundlers, ambientes de teste).
 - **O que fazer:** veja de onde vem o texto. Se vem da rede, é execução remota de código.
 
+### `global-require`
+**40 pontos.** Guarda o `require` (ou o `module`) no escopo global com outro nome: `global['r'] = require`. Um código executado como texto não enxerga o `require` do arquivo; assim ele o alcança e pode ler arquivos, usar a rede e rodar comandos.
+
+- **Exemplo:** `tailwindcss-merge`, `sass-formats` e `typeorm-encrypt` (2026), cópias de bibliotecas conhecidas com um arquivo ofuscado que começa assim.
+- **Legítimo quando:** raro. Nenhum dos 2.279 pacotes populares em que medimos faz isso. `global.require = require`, com o nome normal, não conta.
+- **O que fazer:** veja o que vem logo depois. Se for uma linha enorme e ilegível, não instale.
+
+### `silent-install`
+**30 pontos.** O código roda `npm install <outro pacote>` com a saída escondida (`--silent`, `--loglevel silent`…). O pacote instalado não aparece nas dependências nem no lockfile, e por isso ninguém o revisa.
+
+- **Exemplo:** `multer-express` e `rbac-auth` (2026): ao serem carregados, instalam em silêncio o pacote que traz o malware.
+- **Legítimo quando:** ferramentas que instalam um complemento a seu pedido, mas elas costumam avisar. O `esbuild` e o `swc` instalam a própria versão, mostram os erros e não disparam.
+- **O que fazer:** analise também o pacote instalado: `npx @lucasschiavo95/npm-guard check <pacote>`.
+
 ### `decode-spawn`
 **10 pontos.** Decodifica base64 e usa `child_process` no mesmo arquivo, sem que um vá direto para o outro.
 
@@ -367,7 +381,7 @@ O padrão do **Shai-Hulud** (2025): com o token do npm de quem instalou, o malwa
 ## Código escondido
 
 ### `obfuscation`
-**25 pontos.** Marcas de um ofuscador: identificadores no estilo `_0x4a3f`, ou a estrutura que o obfuscator.io deixa mesmo com outros nomes (a função que guarda a lista de textos e se substitui, e o alfabeto do decodificador).
+**25 pontos.** Marcas de um ofuscador: identificadores no estilo `_0x4a3f`, ou a estrutura que o obfuscator.io deixa mesmo com outros nomes (a função que guarda a lista de textos e se substitui, e o alfabeto do decodificador). Também as funções reescritas pelo js-confuser (`function (...a) { a.length = 1; … }`).
 
 - **Exemplo:** `var _0x1a2b=["child_process","exec"];require(_0x1a2b[0])[_0x1a2b[1]](...)`.
 - **Legítimo quando:** raramente em pacotes de código aberto. Alguns produtos comerciais ofuscam o próprio código.
