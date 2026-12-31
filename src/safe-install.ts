@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { lockfilesIn, LOCKFILES } from "./lockfile.js";
+import { isTrusted, projectCode, rememberTrust } from "./project-code.js";
 import { scanLockfile, type LockScanOptions, type ScanResult } from "./scan-lock.js";
 import { parseSpec } from "./registry.js";
 import { INSTALL_SCRIPTS, LEVEL_RANK, type Report } from "./types.js";
@@ -56,16 +57,21 @@ export function findProject(cwd: string): Project {
 const typedName = (spec: string): string => parseSpec(spec.replace(/^.+@npm:/, "")).name;
 
 /** O comando que só atualiza o package.json e o lockfile, sem instalar nem executar nada. Sem pacote, o do projeto inteiro. */
+/**
+ * O `git=` do .npmrc de um projeto troca o git por qualquer programa dele, e o npm o chama ao resolver uma dependência
+ * git, mesmo com --ignore-scripts (o npm considera isso esperado). A linha de comando vale mais que o arquivo.
+ */
+const NO_PROJECT_GIT = "--git=git";
 export function lockCommand(m: Manager, specs: readonly string[], f: InstallFlags): string[] {
   const flags = [...(f.dev ? [m === "bun" ? "--dev" : "-D"] : []), ...(f.exact ? [m === "bun" ? "--exact" : "-E"] : [])];
-  if (m === "npm") return ["npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", ...flags, ...specs];
+  if (m === "npm") return ["npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", NO_PROJECT_GIT, ...flags, ...specs];
   if (m === "yarn") return ["yarn", specs.length ? "add" : "install", "--mode=update-lockfile", ...flags, ...specs];
   return [m, specs.length ? "add" : "install", "--lockfile-only", "--ignore-scripts", ...flags, ...specs];
 }
 /** O comando que instala o que está no lockfile, que é o que foi analisado. */
 export function installCommand(m: Manager, f: InstallFlags): string[] {
   const skip = f.ignoreScripts ? [m === "yarn" ? "--mode=skip-build" : "--ignore-scripts"] : [];
-  if (m === "npm") return ["npm", "install", "--no-audit", "--no-fund", ...skip]; // o `npm ci` apagaria o node_modules inteiro
+  if (m === "npm") return ["npm", "install", "--no-audit", "--no-fund", NO_PROJECT_GIT, ...skip]; // o `npm ci` apagaria o node_modules inteiro
   return [m, "install", m === "yarn" ? "--immutable" : "--frozen-lockfile", ...skip];
 }
 
@@ -129,6 +135,10 @@ export interface SafeInstall extends InstallFlags {
   show: (r: ScanResult, root: string) => void;
   /** Só com risco médio ou pacote privado: instala mesmo assim? */
   confirm: () => Promise<boolean>;
+  /** O próprio projeto tem configuração que roda código antes da análise (ver project-code.ts): continua? Sem resposta, não. */
+  trust?: (items: readonly string[]) => Promise<boolean>;
+  /** Lembra que a pessoa respondeu sim (com --yes ninguém respondeu, então não). */
+  remember?: boolean;
   run?: Run;
 }
 export type Outcome = { status: "installed" | "analyzed" | "refused" | "blocked" | "error" | "failed"; manager: Manager; output?: string; code?: number };
@@ -139,6 +149,12 @@ export async function safeInstall(o: SafeInstall): Promise<Outcome> {
   if (!o.specs.length && !existsSync(join(root, "package.json")))
     throw new Error(t("Não há package.json nesta pasta. Entre na pasta de um projeto, ou diga o pacote: npm-guard install <pacote>",
       "There is no package.json in this folder. Go to a project's folder, or name the package: npm-guard install <package>"));
+  // Antes de chamar o gerenciador para qualquer coisa: até um `yarn --version` roda o yarnPath do projeto.
+  const own = await projectCode(o.cwd, root, manager, exec);
+  if (own.items.length && !isTrusted(own.hash)) {
+    if (!(await o.trust?.(own.items))) return { status: "refused", manager };
+    if (o.remember) rememberTrust(own.hash);
+  }
   const files = [...new Set([o.cwd, root].flatMap((d) => ["package.json", "pnpm-workspace.yaml", ...LOCKFILES].map((f) => resolve(d, f))))];
   const restore = snapshot(files);
   const tmp = mkdtempSync(join(tmpdir(), "npm-guard-"));

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.44
+
+- **Segurança, `npm-guard install` num projeto que não é seu:** a configuração do próprio projeto podia rodar código **antes** da análise, mesmo com `--dry-run`: um `git=` no `.npmrc` com uma dependência git, `.pnpmfile.cjs`, `pnpmfile` no `.npmrc` (pnpm 9 e 10), `yarnPath` e plugins do yarn, `scanner` do bun. Afeta da 0.5.39 à 0.5.43. O `scan` e a Action só leem o lockfile e não eram afetados. Agora:
+  - o `git=` do projeto é anulado na linha de comando, com `--git=git` (vale também para um `git=` da configuração pessoal: o git precisa estar no PATH);
+  - para o resto, o npm-guard mostra o que rodaria e pergunta se você confia no projeto antes de chamar o gerenciador. A resposta vale até esses arquivos mudarem. Fora de um terminal, sem `--yes`, ele para;
+  - um yarn guardado no repositório idêntico ao publicado no npm, como fazem o Babel e o Jest, não gera pergunta.
+- `--yes` também aceita essa configuração: não use num projeto que não é seu.
+
 ## 0.5.43
 
 Correções achadas usando o pacote publicado como um usuário novo.

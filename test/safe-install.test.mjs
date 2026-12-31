@@ -123,7 +123,7 @@ test("instala o que passou; recusa e devolve o projeto ao que era no resto", asy
     const ok = project(before);
     assert.equal((await ok.install("limpo@1.0.0")).status, "installed");
     assert.equal(ok.ran.length, 2);
-    assert.match(ok.ran[1], /^npm install --no-audit --no-fund$/);
+    assert.match(ok.ran[1], /^npm install --no-audit --no-fund --git=git$/);
     assert.match(ok.state()[0], /limpo/);
 
     const cases = [["ruim@1.0.0", {}, "blocked"], ["ruim@1.0.0", { confirm: async () => true }, "blocked"], ["medio@1.0.0", {}, "refused"], ["defora@1.0.0", {}, "blocked"],

@@ -24,8 +24,8 @@ export interface CacheData {
   origins: Record<string, Record<string, string>>;
 }
 
-const dir = () => process.env.NPM_GUARD_CACHE_DIR ?? join(homedir(), ".npm-guard");
-const file = () => join(dir(), "cache.json");
+export const cacheDir = () => process.env.NPM_GUARD_CACHE_DIR ?? join(homedir(), ".npm-guard");
+const file = () => join(cacheDir(), "cache.json");
 
 /** Snapshots como vieram do disco: o que o scan não trocou é do disco na hora de gravar (outro scan pode tê-lo atualizado). */
 const fromDisk = new WeakSet<object>();
@@ -77,7 +77,7 @@ export function saveCache(data: CacheData): void {
     }
     const cutoff = Date.now() - TTL_MS;
     for (const [k, e] of Object.entries(data.reports)) if (!(e?.at >= cutoff)) delete data.reports[k];
-    mkdirSync(dir(), { recursive: true });
+    mkdirSync(cacheDir(), { recursive: true });
     tmp = `${file()}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
     writeFileSync(tmp, JSON.stringify(data));
     renameSync(tmp, file());

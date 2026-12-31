@@ -202,14 +202,14 @@ It uses the project's package manager (npm, pnpm, yarn 2+ or bun). First it upda
 
 When it does not install, `package.json` and the lockfile go back to what they were.
 
-With no package, it suits a project you just cloned: it analyzes every dependency before installing. The code **of the project itself** is not analyzed, but the scripts it runs on install are shown.
+With no package, it suits a project you just cloned: it analyzes every dependency before installing. The code **of the project itself** is not analyzed, but the scripts it runs on install are shown. And if its configuration makes the package manager run code before the analysis (`.pnpmfile.cjs`, yarn's `yarnPath` or plugins, bun's `scanner`), npm-guard shows what it is and asks whether you trust the project before calling anything. A yarn stored in the repository that is identical to the one published on npm does not count. Outside a terminal, without `--yes`, it stops.
 
 | Option | What it does |
 |---|---|
 | `-D`, `-E` | As in npm: `devDependency` and exact version |
 | `--dry-run` | Only analyzes, without installing or changing the project |
 | `--ignore-scripts` | Installs without running the packages' install scripts |
-| `-y`, `--yes` | Accepts medium risk without asking (high risk is never accepted) |
+| `-y`, `--yes` | Accepts medium risk and the project's configuration without asking (high risk is never accepted): do not use it on a project that is not yours |
 | `--min-age <days>`, `--no-osv` | As in `scan` |
 
 Yarn 1 cannot update the lockfile without installing: there, `install` stops without doing anything; use `check`.
@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -295,7 +295,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.43
+      - uses: lucasschiavo95/npm-guard@v0.5.44
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -469,7 +469,7 @@ npm-guard is a **heuristic**: a high score calls for manual review; a low score 
 - **False alarms measured on legitimate packages.** A workflow analyzes 563 pinned versions (the 500 most downloaded npm packages plus 63 large, native or command-line tools) in the three PR scenarios, and fails if any case goes up a level (`scripts/benignos.mjs`, baseline in `bench/benignos.json`):
   - **update within the major**, the typical Dependabot PR: **no HIGH** and 2 MEDIUM out of 481;
   - **major update**: 13 HIGH (2.9%) and 14 MEDIUM out of 452, almost always a new install script, or network and sensitive-file reads the new version started having (pnpm 11 → 12, vite 7 → 8, @sentry/cli 3 → 4);
-  - **new dependency**: 3 HIGH (0.5%) and 5 MEDIUM out of 563. Before the comparison with an established version it was 32 HIGH (5.7%), almost all build tools, deploy CLIs and observability SDKs (vite, next, prisma, wrangler, dd-trace). The 3 left are packages with no reference version (`@sentry/cli`, `@smithy/core`) or rarely downloaded ones (`@apminsight/native-stats`, whose install script runs `npx`).
+  - **new dependency**: 2 HIGH (0.4%) and 5 MEDIUM out of 563. Before the comparison with an established version it was 32 HIGH (5.7%), almost all build tools, deploy CLIs and observability SDKs (vite, next, prisma, wrangler, dd-trace). The 2 left are a package with no reference version (`@sentry/cli`) and a rarely downloaded one (`@apminsight/native-stats`, whose install script runs `npx`).
 - **For a new dependency on an established package, what it already did does not count.** Only what changed since a version from at least 14 days earlier scores. A popular package that was always malicious, or an attack that goes undiscovered for more than 14 days, would not alert this way. On the 219 compromised libraries in Datadog's dataset, treating **all** of them as established (the worst case), HIGH went from 207 to 212 and 3 lost their alert, because it came only from network use the package always had, not from the malicious code. With the 3-day quarantine, 217 HIGH before and after. The discount for versions live for more than 30 days was measured the same way, assuming each of them had survived 31 days: none changed level. The discovery date is the dataset's, which may under-represent attacks that take long to be noticed.
 - **`baseline` accepts what is already in the lockfile.** A package that is already compromised today, with no strong signal, would be accepted. That is why it leaves out packages with strong signals, versions published less than 72 hours ago and versions that lost the provenance badge.
 - **It does not tell intent apart.** It sees behavior. A compromised version of a legitimate library shows the same signals as the original; the **diff** is what helps.
