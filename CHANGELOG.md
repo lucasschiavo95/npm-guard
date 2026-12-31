@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.47
+
+Com o npm 12 bloqueando scripts de instalação, o malware passou a rodar no uso normal do pacote. Estas regras pegam o que essas amostras (a família do `indexed-btree` e a campanha MALFEX, de 2026) têm em comum.
+
+- **Processo escondido** (`hidden-process`, 25 pontos): inicia um processo solto do programa, sem janela e sem saída, ou uma janela oculta do PowerShell. Funciona também em código ofuscado.
+- **Conteúdo decifrado com chave fixa** (`decrypt-drop`, 40 pontos): decifra com uma chave escrita no próprio código e grava o resultado em disco. O `baseline` nunca aceita.
+- **Arquivos com centenas de milhares de variáveis** não travam mais a análise: um arquivo hostil de 5 MB podia levar mais de um minuto, e agora leva cerca de um segundo.
+- Em 287 amostras de agosto a outubro de 2026, 6 que passavam ou ficavam em MÉDIO agora dão ALTO. Em 3.024 pacotes legítimos, nenhum mudou de nível.
+
 ## 0.5.46
 
 Os worms de 2026 (Mini Shai-Hulud, TanStack, SAP) se escondem na configuração do editor e do assistente de IA, para rodar de novo quando alguém abre o projeto. O npm-guard não via isso.

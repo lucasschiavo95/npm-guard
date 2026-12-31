@@ -263,6 +263,20 @@ Sinais fracos sozinhos, que somam com os outros.
 - **Legítimo quando:** quase nunca. Embutir WebAssembly comprimido é comum e não conta, porque não é executado como texto. Nenhum dos 3.000 pacotes mais baixados do npm dispara.
 - **O que fazer:** não instale sem saber o que está ali dentro.
 
+### `hidden-process`
+**25 pontos.** O código inicia um processo solto do programa (`detached`), sem janela (`windowsHide`) e sem saída, ou uma janela oculta do PowerShell (`-WindowStyle Hidden`). O processo continua rodando depois que o programa termina, e ninguém vê.
+
+- **Exemplo:** o `sort-btree` (2026), imitação do `sorted-btree`, trazia isso dentro do `BTree.set`: quando o programa gravava a chave 100, o malware começava, sem nenhum script de instalação. O `array-frames` e o `native-runner` faziam o mesmo ao serem importados.
+- **Legítimo quando:** uma ferramenta de linha de comando mantém um servidor em segundo plano ou envia telemetria sem travar o terminal (`playwright`, `@expo/cli`). Numa biblioteca de cálculo, datas ou cores, não tem explicação.
+- **O que fazer:** veja qual programa é iniciado e com quais argumentos. Junto com código ofuscado, não instale.
+
+### `decrypt-drop`
+**40 pontos.** O código decifra um conteúdo (`createDecipheriv`) com uma chave escrita nele mesmo e grava o resultado em disco. Uma chave que está à vista não protege nada: só impede que quem analisa o pacote veja o conteúdo.
+
+- **Exemplo:** o `imgbundle` (2026, campanha MALFEX) decifrava um `banner.jpg` vindo de outro pacote, gravava o resultado e apagava o original.
+- **Legítimo quando:** raramente, como em ferramentas que abrem um formato de arquivo com chave pública e conhecida. Decifrar com uma senha recebida de fora não conta. Nenhum dos 3.000 pacotes mais baixados do npm dispara.
+- **O que fazer:** descubra o que sai da decifragem, sem executar. Este sinal não é aceito pelo `baseline`.
+
 ### `disguised-binary`
 **40 pontos.** Um arquivo com nome de dados, texto, imagem ou fonte (`.dat`, `.png`, `.txt`, `.map`…) é na verdade um programa executável do Linux, do macOS ou do Windows. O alerta mostra quais.
 

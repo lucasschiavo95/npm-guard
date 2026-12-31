@@ -75,6 +75,13 @@ const PERSISTENCE: RegExp[] = [
   /\bgit\s+config\s[^\n]*--global\s[^\n]*\b(core\.hooksPath|init\.templateDir)\b/i,
 ];
 /**
+ * Processo escondido: solto do programa (detached), sem janela (windowsHide) e sem saída. É como a família do
+ * indexed-btree (set/2026) e os carregadores MALFEX rodam o malware no uso normal do pacote, sem script de instalação;
+ * o obfuscator.io não esconde essas chaves. De 3.024 pacotes legítimos, 5 fazem isso (expo, playwright…).
+ */
+const HIDDEN_WINDOW = /(^|\s)-w(in(dowstyle)?)?\s+hidden\b/i;
+const HIDDEN_TEXT = /\{(?=[^{}]{0,400}\bdetached\b['"]?\s*:\s*(?:true|!0|!!\[\]))(?=[^{}]{0,400}\bwindowsHide\b['"]?\s*:\s*(?:true|!0|!!\[\]))(?![^{}]{0,400}\bstdio\b['"]?\s*:\s*['"](?:inherit|pipe))/;
+/**
  * Arquivos de editores e assistentes de IA que rodam um comando sozinhos: ao abrir a pasta (tasks.json do VS Code) ou ao
  * começar uma conversa (ganchos do Claude Code, do Cursor, do Gemini e do Codex). Os worms de 2026 (Mini Shai-Hulud,
  * TanStack, SAP) se gravam ali: remover o pacote não os remove, e o arquivo vai junto no próximo commit.
@@ -193,7 +200,7 @@ const STRING_RULES: [rule: string, test: (s: string) => boolean, max: number][] 
   ["github-backdoor", (s) => GITHUB_BACKDOOR.test(s) && !API_ROUTE.test(s), 2000], ["secret-scanner", (s) => SECRET_SCANNER.test(s), 2000],
   ["disguised-url", isDisguisedUrl, 2000],
   ["exfil-endpoint", (s) => EXFIL_ENDPOINT.test(s), 2000], ["pipe-to-shell", isPipeToShell, 2000],
-  ["reverse-shell", (s) => REVERSE_SHELL.test(s), 2000],
+  ["reverse-shell", (s) => REVERSE_SHELL.test(s), 2000], ["hidden-process", (s) => HIDDEN_WINDOW.test(s), 2000],
 ];
 const stringRules = (s: string) => STRING_RULES.filter(([, test, max]) => s.length < max && test(s)).map(([rule]) => rule);
 
@@ -244,6 +251,15 @@ function entropy(s: string): number {
 
 /** Resultado do parse: a árvore, ou por que não deu ("syntax": sintaxe que o acorn não lê, como Flow/JSX;
  *  "depth": aninhamento fundo demais para a pilha, o que também serve para esconder código do analisador). */
+/**
+ * O acorn guarda os nomes declarados numa lista e a percorre a cada declaração, para achar nomes repetidos: num arquivo com
+ * 200 mil variáveis, mais de um minuto. Aqui não importa se um nome se repete, então esses passos não fazem nada.
+ */
+const Parser = acorn.Parser.extend((Base) => class extends (Base as unknown as new (...args: unknown[]) => object) {
+  declareName(): void {}
+  checkLocalExport(): void {}
+} as unknown as typeof acorn.Parser);
+
 type Parsed = { ast: acorn.Node } | { error: "syntax" | "depth" };
 
 const tooDeep = (e: unknown) => e instanceof RangeError || /stack/i.test((e as Error)?.message ?? "");
@@ -253,7 +269,7 @@ function parse(code: string): Parsed {
   let depth = false;
   for (const sourceType of ["module", "script"] as const) {
     try {
-      return { ast: acorn.parse(code, { ...base, sourceType }) };
+      return { ast: Parser.parse(code, { ...base, sourceType }) };
     } catch (e) {
       depth ||= tooDeep(e);
     }
@@ -276,6 +292,7 @@ const TEXT_RULES: [rule: string, re: RegExp][] = [
   ["code-load", /\.(_compile|runInThisContext|runInNewContext|runInContext|compileFunction)\s*\(|\bnew\s+vm\.Script\b/],
   ["global-require", /\bglobal(This)?\s*(\.\s*(?!require\b)\w+|\[(?!\s*['"`]require['"`])[^\]\n]{1,40}\])\s*=\s*(require|module)\b(?!\s*[.([])/],
   ["base64-decode", /\batob\s*\(|['"`]base64['"`]|\bcreateDecipher(iv)?\s*\(/],
+  ["hidden-process", HIDDEN_TEXT],
 ];
 
 /** Linha (1-based) de uma posição do texto. */
@@ -286,6 +303,30 @@ function lineAt(s: string, index: number): number {
 }
 
 const SHUFFLED = () => t("Function montado com letras embaralhadas", "Function assembled from shuffled letters");
+
+/** A saída do processo é descartada, ou é um valor montado em execução (o texto cifrado de um código ofuscado). */
+function silentStdio(names: Names, stdio: acorn.AnyNode | undefined): boolean {
+  if (!stdio) return false;
+  const v = names.origin(stdio);
+  if (v.type === "ArrayExpression") return v.elements.every((e) => !!e && names.string(e as acorn.AnyNode) === "ignore");
+  const s = names.string(v);
+  return s === "ignore" || (s === null && v.type !== "ConditionalExpression");
+}
+
+/** Uma chave de criptografia escrita no próprio código: o texto dela, ou o hash de um texto fixo. */
+function fixedKey(names: Names, key: acorn.AnyNode | undefined, hops = 0): boolean {
+  if (!key || hops > 5) return false;
+  const k = names.origin(key);
+  if (names.string(k) !== null) return true;
+  if (k.type !== "CallExpression") return false;
+  const args = k.arguments as acorn.AnyNode[], callee = k.callee as acorn.AnyNode;
+  if (names.isBufferFrom(callee) || /^(scryptSync|pbkdf2Sync)$/.test(names.calleeName(callee) ?? "")) return fixedKey(names, args[0], hops + 1);
+  // createHash("sha256").update("texto fixo").digest(), com ou sem .slice/.subarray no fim
+  if (callee.type !== "MemberExpression") return false;
+  const name = names.propName(callee), of = callee.object as acorn.AnyNode;
+  if (name === "update") return fixedKey(names, args[0], hops + 1);
+  return /^(digest|slice|subarray|substring|substr)$/.test(name ?? "") && fixedKey(names, of, hops + 1);
+}
 
 function textFindings(file: SourceFile): Finding[] {
   const out: Finding[] = [];
@@ -616,7 +657,7 @@ export function analyzeFile(file: SourceFile): Finding[] {
     const name = names.string(arg);
     if (name && PACKAGE_NAME.test(name) && !isBuiltin(name)) add("disguised-require", node, name);
   };
-  let packedChars = 0, unpacks: acorn.Node | undefined, shellSpawned: acorn.Node | undefined, pipedToStdin = false, decrypts = false, jsDataUrl = false, dynamicImport: acorn.Node | undefined;
+  let lockedPayload: acorn.Node | undefined, writes = false, packedChars = 0, unpacks: acorn.Node | undefined, shellSpawned: acorn.Node | undefined, pipedToStdin = false, decrypts = false, jsDataUrl = false, dynamicImport: acorn.Node | undefined;
   const shuffler = file.content.search(SHUFFLER);
   if (shuffler !== -1) for (const rule of ["obfuscation", "eval"]) findings.push({ rule, file: file.path, line: lineAt(file.content, shuffler), detail: SHUFFLED() });
   const invisible = INVISIBLE_RUN.exec(file.content);
@@ -684,6 +725,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
             const to = node.arguments[0];
             if (names.calleeName(callee) === "pipe" && to?.type === "MemberExpression" && names.propName(to) === "stdin") pipedToStdin = true;
             if (/^(decrypt|createDecipher(iv)?)$/.test(names.calleeName(callee) ?? "")) decrypts = true;
+            if (/^createDecipher(iv)?$/.test(names.calleeName(callee) ?? "") && fixedKey(names, node.arguments[1] as acorn.AnyNode | undefined)) lockedPayload ??= node;
+            if (/^(writeFile(Sync)?|createWriteStream)$/.test(names.calleeName(callee) ?? "")) writes = true;
             if (DECOMPRESS.test(names.calleeName(callee) ?? "") && to) {
               const packed = names.origin(to as acorn.AnyNode);
               if (packed.type === "CallExpression" && names.isBufferFrom(packed.callee as acorn.AnyNode) && names.string(packed.arguments[1]) === "base64") unpacks ??= node;
@@ -785,6 +828,12 @@ export function analyzeFile(file: SourceFile): Finding[] {
               node.id.properties.some((pr) => pr.type === "Property" && names.keyName(pr.key) === "env"))
             add("env-bulk", node, "const { env } = process");
           break;
+        case "ObjectExpression": {
+          const option = (key: string) => node.properties.filter((p) => p.type === "Property" && names.keyName(p.key) === key).pop() as acorn.Property | undefined;
+          const on = (key: string) => { const p = option(key); return !!p && names.truthy(p.value as acorn.AnyNode) === true; };
+          if (on("detached") && on("windowsHide") && silentStdio(names, option("stdio")?.value as acorn.AnyNode | undefined)) add("hidden-process", node, "detached + windowsHide");
+          break;
+        }
         case "Property":
           // O walk não visita a chave, e o worm do TanStack lista os arquivos que grava como chaves: `{".vscode/tasks.json": …}`.
           if (!node.computed && node.key.type === "Literal" && typeof node.key.value === "string") checkString(node.key.value, node.key);
@@ -844,6 +893,8 @@ export function analyzeFile(file: SourceFile): Finding[] {
   if (stackFn && stackFns >= 5) add("obfuscation", stackFn, t("funções reescritas pelo js-confuser", "functions rewritten by js-confuser"));
   numericCode();
   // O conteúdo comprimido tem de ser boa parte do arquivo: um bundle grande, como o do Next.js, tem de tudo um pouco.
+  // A chave está no próprio código, então não protege nada de ninguém: só esconde o conteúdo de quem analisa o pacote.
+  if (lockedPayload && writes) add("decrypt-drop", lockedPayload);
   if (unpacks && packedChars > file.content.length * 0.3 && findings.some((f) => f.rule === "code-load" || f.rule === "eval")) add("packed-code", unpacks);
   if (plantsHook(new Set(agentTools.keys()), agentTrigger || AGENT_TRIGGER.test(file.content), file.content))
     add("agent-hook", [...agentTools.values()][0], [...agentTools.keys()].join(", "));

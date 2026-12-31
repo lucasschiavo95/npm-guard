@@ -248,7 +248,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.46
+      - uses: lucasschiavo95/npm-guard@v0.5.47
         with:
           fail-on: high # or "medium"; "none" only comments
 ```
@@ -298,7 +298,7 @@ On Renovate, `"minimumReleaseAge": "3 days"` in `renovate.json`. That way `min-a
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.46
+      - uses: lucasschiavo95/npm-guard@v0.5.47
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: high
@@ -321,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.46
+      - uses: lucasschiavo95/npm-guard@v0.5.47
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -357,6 +357,8 @@ Each signal adds points, capped at 100. **LOW** is up to 24, **MEDIUM** is 25 to
 | Stores a base64-encoded program in a field of `package.json` | 40 |
 | Decodes content, writes it to a file and runs that file | 40 |
 | Decompresses a program embedded in the file and runs it | 40 |
+| Starts a hidden background process (no window, no output) | 25 |
+| Decrypts content with a key written in the code itself and saves it to disk | 40 |
 | Executable program named like a data file (`calc.dat`, `logo.png`) | 40 |
 | A new version added an install script (the previous one had none) | 30 |
 | Reads the clipboard **and** has a hardcoded wallet address, in the same file | 35 |

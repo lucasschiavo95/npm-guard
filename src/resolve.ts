@@ -377,6 +377,17 @@ export class Names {
     return node;
   }
 
+  /** `true`, `!0`, `!![]`: se o valor conta como verdadeiro; null se só se sabe em execução. */
+  truthy(node: Node, hops = 0): boolean | null {
+    if (hops > 6) return null;
+    node = this.origin(node);
+    if (node.type === "Literal") return !!node.value;
+    if (node.type === "ArrayExpression" || node.type === "ObjectExpression") return true;
+    if (node.type !== "UnaryExpression" || node.operator !== "!") return null;
+    const inner = this.truthy(node.argument as Node, hops + 1);
+    return inner === null ? null : !inner;
+  }
+
   // --- Nomes de propriedades e de quem é chamado ---
 
   /** Nome da propriedade em `a.b` ou `a["b"]`; null se for dinâmica. */

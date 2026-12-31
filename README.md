@@ -250,7 +250,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.46
+      - uses: lucasschiavo95/npm-guard@v0.5.47
         with:
           fail-on: alto # ou "medio"; "none" só comenta
           lang: pt # relatório em português (padrão: inglês no GitHub)
@@ -301,7 +301,7 @@ No Renovate, `"minimumReleaseAge": "3 days"` no `renovate.json`. Assim o `min-ag
         lockfile: [apps/web/pnpm-lock.yaml, apps/api/yarn.lock]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.46
+      - uses: lucasschiavo95/npm-guard@v0.5.47
         with:
           lockfile: ${{ matrix.lockfile }}
           fail-on: alto
@@ -324,7 +324,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: lucasschiavo95/npm-guard@v0.5.46
+      - uses: lucasschiavo95/npm-guard@v0.5.47
         with:
           sarif: npm-guard.sarif
       - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -360,6 +360,8 @@ Cada sinal soma pontos, até o limite de 100. **BAIXO** vai até 24, **MÉDIO** 
 | Guarda um programa em base64 num campo do `package.json` | 40 |
 | Decodifica um conteúdo, grava num arquivo e executa esse arquivo | 40 |
 | Descomprime um programa embutido no próprio arquivo e o executa | 40 |
+| Inicia um processo escondido em segundo plano (sem janela e sem saída) | 25 |
+| Decifra um conteúdo com uma chave escrita no próprio código e grava em disco | 40 |
 | Programa executável com nome de arquivo de dados (`calc.dat`, `logo.png`) | 40 |
 | Versão nova passou a ter script de instalação (a anterior não tinha nenhum) | 30 |
 | Lê a área de transferência **e** tem endereço de carteira embutido, no mesmo arquivo | 35 |
